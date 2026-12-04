@@ -1,0 +1,323 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/canarytech-io/saarbar/internal/models"
+	"github.com/canarytech-io/saarbar/internal/store"
+)
+
+// ModelSettings keeps the model providers and the model each task uses, which the settings
+// page shows and changes.
+type ModelSettings interface {
+	Settings() (models.Settings, error)
+	AddProvider(in models.ProviderInput, by string) (store.ModelProvider, error)
+	ChangeProvider(id int64, in models.ProviderInput, by string) (store.ModelProvider, error)
+	RemoveProvider(id int64) error
+	SetTask(task string, in models.TaskInput, by string) error
+	ClearTask(task string) error
+	Catalog(ctx context.Context, id int64) ([]string, error)
+}
+
+var errNoSettings = errors.New("this server keeps no model settings")
+
+// settingsOnly answers a request an admin did not make, or one to a server without
+// settings, and reports whether it may go on.
+func (s *Server) settingsOnly(w http.ResponseWriter, r *http.Request) bool {
+	if !s.adminOnly(w, r) {
+		return false
+	}
+	if s.Models == nil {
+		s.fail(w, http.StatusNotFound, errNoSettings)
+		return false
+	}
+	return true
+}
+
+// failSettings answers a change the settings refused, by why.
+func (s *Server) failSettings(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, models.ErrInvalid):
+		s.fail(w, http.StatusBadRequest, err)
+	case errors.Is(err, store.ErrNotFound):
+		s.fail(w, http.StatusNotFound, errors.New("no such provider"))
+	case errors.Is(err, store.ErrExists):
+		s.fail(w, http.StatusConflict, errors.New("another provider has that name"))
+	case errors.Is(err, store.ErrInUse):
+		s.fail(w, http.StatusConflict, errors.New("a task uses this provider: give the task another first"))
+	case errors.Is(err, models.ErrNoKey):
+		s.fail(w, http.StatusConflict, err)
+	default:
+		s.fail(w, http.StatusInternalServerError, err)
+	}
+}
+
+// providerID reads the provider's id from the path, answering the request when it is none.
+func (s *Server) providerID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.fail(w, http.StatusNotFound, errors.New("no such provider"))
+		return 0, false
+	}
+	return id, true
+}
+
+// handleModelSettings answers the providers, each task's model, and where the configuration
+// names others: GET /v1/settings/models, for an admin.  No key is ever in it.
+func (s *Server) handleModelSettings(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	settings, err := s.Models.Settings()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+// handleAddProvider keeps a new provider: POST /v1/settings/providers.
+func (s *Server) handleAddProvider(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	var in models.ProviderInput
+	if !s.decode(w, r, &in) {
+		return
+	}
+	p, err := s.Models.AddProvider(in, s.who(r))
+	if err != nil {
+		s.failSettings(w, err)
+		return
+	}
+	s.Log.Info("model provider added", "provider", p.Name, "kind", p.Kind, "url", p.URL, "by", s.who(r))
+	s.audit(store.AuditModels, s.who(r), r, fmt.Sprintf("provider %s added: %s at %s%s", p.Name, kindTitles[p.Kind], p.URL, keyNote(p)))
+	writeJSON(w, http.StatusCreated, p)
+}
+
+// handleChangeProvider changes a provider's name, address or key: PATCH
+// /v1/settings/providers/{id}.  A key left out stays; an empty one is removed.
+func (s *Server) handleChangeProvider(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	id, ok := s.providerID(w, r)
+	if !ok {
+		return
+	}
+	var in models.ProviderInput
+	if !s.decode(w, r, &in) {
+		return
+	}
+	p, err := s.Models.ChangeProvider(id, in, s.who(r))
+	if err != nil {
+		s.failSettings(w, err)
+		return
+	}
+	s.Log.Info("model provider changed", "provider", p.Name, "url", p.URL, "key_changed", in.APIKey != nil, "by", s.who(r))
+	detail := fmt.Sprintf("provider %s now at %s", p.Name, p.URL)
+	if in.APIKey != nil {
+		detail += ", its key " + map[bool]string{true: "removed", false: "replaced"}[*in.APIKey == ""]
+	}
+	s.audit(store.AuditModels, s.who(r), r, detail)
+	writeJSON(w, http.StatusOK, p)
+}
+
+// handleRemoveProvider removes a provider no task uses: DELETE /v1/settings/providers/{id}.
+func (s *Server) handleRemoveProvider(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	id, ok := s.providerID(w, r)
+	if !ok {
+		return
+	}
+	if err := s.Models.RemoveProvider(id); err != nil {
+		s.failSettings(w, err)
+		return
+	}
+	s.Log.Info("model provider removed", "provider", id, "by", s.who(r))
+	s.audit(store.AuditModels, s.who(r), r, fmt.Sprintf("provider %d removed", id))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleProviderModels asks a provider which models it serves, which tests it: GET
+// /v1/settings/providers/{id}/models.
+func (s *Server) handleProviderModels(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	id, ok := s.providerID(w, r)
+	if !ok {
+		return
+	}
+	names, err := s.Models.Catalog(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.failSettings(w, err)
+	case err != nil:
+		s.fail(w, http.StatusBadGateway, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"models": names})
+	}
+}
+
+// handleSetTask gives a task its model: PUT /v1/settings/tasks/{task}.  It is used from
+// then on, without a restart.
+func (s *Server) handleSetTask(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	var in models.TaskInput
+	if !s.decode(w, r, &in) {
+		return
+	}
+	task := r.PathValue("task")
+	if err := s.Models.SetTask(task, in, s.who(r)); err != nil {
+		s.failSettings(w, err)
+		return
+	}
+	s.Log.Info("task given a model", "task", task, "provider", in.Provider, "model", in.Model, "by", s.who(r))
+	s.audit(store.AuditModels, s.who(r), r, fmt.Sprintf("%s given %s of provider %d", task, in.Model, in.Provider))
+	s.handleModelSettings(w, r)
+}
+
+// handleClearTask leaves a task without a model, which turns it off: DELETE
+// /v1/settings/tasks/{task}.
+func (s *Server) handleClearTask(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	task := r.PathValue("task")
+	if err := s.Models.ClearTask(task); err != nil {
+		s.failSettings(w, err)
+		return
+	}
+	s.Log.Info("task left without a model", "task", task, "by", s.who(r))
+	s.audit(store.AuditModels, s.who(r), r, task+" left without a model")
+	s.handleModelSettings(w, r)
+}
+
+// keyNote says whether a provider holds a key, for the audit log: never the key.
+func keyNote(p store.ModelProvider) string {
+	if p.APIKey != "" {
+		return ", with a key"
+	}
+	return ""
+}
+
+// handleSettingsDashboard serves the settings page, the admins'.
+func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request) {
+	if !s.adminOnly(w, r) {
+		return
+	}
+	view := settingsView{pageHead: s.pageHead()}
+	articles, err := s.articleSettings()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	view.Articles = articles
+	if s.Models == nil {
+		view.Warning = "This server keeps no model settings."
+		s.render(w, r, "settings.html", view)
+		return
+	}
+	settings, err := s.Models.Settings()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	view.Encryption, view.Drift, view.Kinds = settings.Encryption, settings.Drift, models.Kinds
+	view.Efforts = []string{"", "none", "minimal", "low", "medium", "high"}
+	if !settings.Encryption {
+		view.Warning = "No secret key is set, so no API key can be kept: providers that need none, such as Ollama, " +
+			"work as they are.  Make one with `openssl rand -base64 32`, name its file in `secrets.key_file` " +
+			"or set `SAARBAR_SECRET_KEY`, then restart the server."
+	}
+	for _, p := range settings.Providers {
+		view.Providers = append(view.Providers, providerView{Provider: p, KindTitle: kindTitles[p.Kind],
+			KeyLine: keyLine(p), UsedBy: taskTitles(p.UsedBy)})
+	}
+	for _, t := range settings.Tasks {
+		v := taskView{Task: t, What: taskWhat[t.Task], Reads: t.Task == models.TaskRead,
+			Contexts: t.Task != models.TaskEmbeddings, Embeds: t.Task == models.TaskEmbeddings}
+		for _, p := range settings.Providers {
+			if t.Task == models.TaskEmbeddings && p.Kind == models.KindAnthropic {
+				continue
+			}
+			v.Choices = append(v.Choices, providerChoice{ID: p.ID, Name: p.Name, Selected: p.ID == t.Provider})
+		}
+		view.Tasks = append(view.Tasks, v)
+	}
+	s.render(w, r, "settings.html", view)
+}
+
+type settingsView struct {
+	pageHead
+	Encryption bool
+	Drift      []string
+	Kinds      []string
+	// Efforts are the reasoning efforts offered, the first leaving the default.
+	Efforts   []string
+	Providers []providerView
+	Tasks     []taskView
+	// Articles is the article watch's section, nil where the server runs none.
+	Articles *articleSettingsView
+}
+
+type providerView struct {
+	models.Provider
+	KindTitle, KeyLine, UsedBy string
+}
+
+type taskView struct {
+	models.Task
+	What                    string
+	Reads, Contexts, Embeds bool
+	Choices                 []providerChoice
+}
+
+type providerChoice struct {
+	ID       int64
+	Name     string
+	Selected bool
+}
+
+var kindTitles = map[string]string{models.KindOpenAI: "OpenAI-compatible", models.KindOllama: "Ollama",
+	models.KindAnthropic: "Anthropic"}
+
+var taskWhat = map[string]string{
+	models.TaskRead:       "the article watch, and research campaigns",
+	models.TaskAnswer:     "ask, with the evidence it cites",
+	models.TaskEmbeddings: "search by meaning, and grouping a story's articles",
+}
+
+// keyLine says where a provider's key comes from, never what it is.
+func keyLine(p models.Provider) string {
+	switch p.Key {
+	case "sealed":
+		if p.KeyHint != "" {
+			return "kept, encrypted, ending in " + p.KeyHint
+		}
+		return "kept, encrypted"
+	case "config":
+		return "read from config.yaml's " + p.ConfigKey
+	case "environment":
+		return "ANTHROPIC_API_KEY, or the server's ant auth login"
+	}
+	return "none"
+}
+
+func taskTitles(tasks []string) string {
+	titles := make([]string, len(tasks))
+	for i, t := range tasks {
+		titles[i] = models.TaskTitle(t)
+	}
+	return strings.Join(titles, ", ")
+}

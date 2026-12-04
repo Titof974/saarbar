@@ -1,0 +1,53 @@
+{{template "head" page "advisory watch" .Timezone .Warning}}
+<p class="advisory-filter">{{term "advisory" "Advisories"}} published since a branch's last check that affect a package it installs, told without waiting for the next check.
+{{- with .Repository}} Showing {{.}}{{with $.Branch}}/<span class="mono">{{.}}</span>{{end}} only: <a href="/advisories">every branch</a>.{{end}}</p>
+<details class="about"><summary>How to read this page</summary>
+{{if .Watch.Enabled}}<p>The {{term "osv" "OSV"}} feeds of the ecosystems the branches install are read every {{every .Watch.Period}}.</p>
+<p>An advisory published or modified since is matched against the packages of each branch's last check, and the branch is notified
+without waiting for its next check.</p>{{else}}<p>The advisory watch is off.</p>{{end}}
+{{- if .Exploitation.Enabled}}
+<p>CISA's catalog of {{term "kev" "known exploited vulnerabilities"}} and FIRST's {{term "epss" "EPSS"}} are read every {{every .Exploitation.Period}}:
+what CISA lists is marked exploited and notified first, and a branch is told when CISA lists a vulnerability it installs.</p>{{end}}
+</details>
+{{with .Feeds}}<div class="feed-chips" aria-label="the feeds read">{{range .}}
+  <span class="feed-chip{{if .Error}} failing{{end}}"{{with .Error}} title="{{.}}"{{end}}><span class="state-dot" aria-hidden="true"></span>{{.Name}}
+    <span class="muted">{{if .Error}}failing{{else if .PolledAt}}read <time datetime="{{.PolledAt}}">{{.PolledAt}}</time>{{else}}never read{{end}}</span></span>{{end}}
+</div>{{end}}
+<div class="wrap inset scrolls wide"><table class="grid">
+<thead><tr><th>Matched</th><th>Repository</th><th>Branch</th><th>{{term "severity" "Severity"}}</th><th>Package</th><th>Version</th><th>{{term "fixed-version" "Fixed in"}}</th><th>Advisory</th></tr></thead>
+<tbody>
+{{range $m := .Matches}}
+<tr>
+  <td><time datetime="{{.MatchedAt}}">{{.MatchedAt}}</time></td>
+  <td>{{.Repository}}</td>
+  <td><a class="mono" href="{{dashboardPath .Repository .Branch}}{{if .CheckID}}#check={{.CheckID}}{{end}}">{{.Branch}}</a></td>
+  <td class="exploit"><span class="sev {{.Severity}}">{{.Severity}}</span>{{if kev .Exploitation}} <span class="kev" title="{{.Exploitation.Describe}}">exploited</span>{{end}}{{with epss .Exploitation}} <span class="epss" title="{{$m.Exploitation.Describe}}">EPSS {{.}}</span>{{end}}</td>
+  <td>{{.Ecosystem}} <span class="mono">{{.Package}}</span><div class="muted">{{.SourcePath}}</div></td>
+  <td class="version">{{.Version}}{{if .Undetermined}} <span class="undetermined" title="this version could not be compared with the advisory's ranges: check it by hand">?</span>{{end}}</td>
+  <td class="version">{{or .FixedVersion "—"}}</td>
+  <td class="advisory"><a href="{{osvPage .OSVID}}">{{.OSVID}}</a>{{range .Aliases}} <span class="muted">{{.}}</span>{{end}}<div>{{.Summary}}</div></td>
+</tr>
+{{else}}
+<tr><td colspan="8" class="muted">No advisory has been matched{{if .Watch.Enabled}} since the watch started{{end}}.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+<details class="feeds">
+<summary>Feeds: {{len .Feeds}} read{{range .Feeds}}{{if .Error}} · <span class="failed">{{.Name}} failing</span>{{end}}{{end}}</summary>
+<div class="wrap inset scrolls wide"><table class="grid">
+<thead><tr><th>Feed</th><th>Last reading</th><th>Read up to</th><th>Outcome</th></tr></thead>
+<tbody>
+{{range .Feeds}}
+<tr>
+  <td>{{.Name}}</td>
+  <td>{{with .PolledAt}}<time datetime="{{.}}">{{.}}</time>{{else}}<span class="muted">never</span>{{end}}</td>
+  <td>{{with .Position}}<time datetime="{{.}}">{{.}}</time>{{else}}<span class="muted">not yet</span>{{end}}</td>
+  <td>{{with .Error}}<span class="failed">{{.}}</span>{{else}}{{if .PolledAt}}read{{end}}{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="4" class="muted">No feed is read yet: a feed is read once a check has recorded packages of its ecosystem.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+</details>
+{{template "foot"}}

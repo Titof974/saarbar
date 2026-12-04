@@ -1,0 +1,34 @@
+{{template "head" page "research" .Timezone .Warning}}
+<p class="advisory-filter">Search NVD and the news for what has been said of the packages a branch installs.</p>
+<details class="about"><summary>How to read this page</summary>
+<p>A {{term "research" "research campaign"}} searches, for each package a branch installs, NVD's CVE records and news searches,
+within a window and a budget, and hands what it finds to the article watch: read by its model, matched against the branches,
+notified.</p>
+<p>What research finds is an observation, {{term "confirmed" "unconfirmed"}} until a vulnerability database records it.</p>
+</details>
+{{if .Enabled}}
+<form class="research-form" id="research-form">
+  <label class="project-field" hidden>Project <select id="research-project" class="project-choice"></select></label>
+  <label>Assets <select id="research-asset">
+    <option value="*">every monitored branch</option>
+    {{range .Branches}}<option value="{{.Branch.Repository}}|{{.Branch.Name}}" data-project="{{.Branch.Project}}">{{.Branch.Repository}}/{{.Branch.Name}}</option>{{end}}
+  </select></label>
+  <label>or packages <input id="research-packages" placeholder="lodash, openssl" size="24"></label>
+  <label>window <input id="research-window" type="number" min="1" max="120" value="30" size="4"> days</label>
+  <label>queries <input id="research-queries" type="number" min="1" max="200" value="20" size="4"></label>
+  <label>articles <input id="research-articles" type="number" min="1" value="20" size="4"></label>
+  <label>repeat <select id="research-every"><option value="">once</option><option value="24h">daily</option><option value="168h">weekly</option></select></label>
+  <button type="submit">Plan and run</button>
+  <span id="research-state" class="muted"></span>
+</form>
+{{end}}
+<div class="wrap inset scrolls wide"><table class="grid">
+<thead><tr><th>Campaign</th><th>State</th><th>Plan</th><th>Found</th></tr></thead>
+<tbody id="research-rows"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+</table></div>
+<section id="research-detail" class="feeds" hidden>
+  <h2 id="research-detail-name"></h2>
+  <div class="wrap inset scrolls wide"><table class="grid"><thead><tr><th>Found by</th><th>Article</th><th>Outcome</th></tr></thead><tbody id="research-found"></tbody></table></div>
+</section>
+<script defer src="/static/research.js"></script>
+{{template "foot"}}

@@ -1,0 +1,136 @@
+package store
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestModelProvidersAreKeptAndChanged(t *testing.T) {
+	s := open(t)
+	p, err := s.AddModelProvider(ModelProvider{Name: " Local ", Kind: "ollama", URL: "http://localhost:11434", CreatedBy: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.ID == 0 || p.Name != "Local" || p.UpdatedBy != "ana" || p.CreatedAt == "" {
+		t.Errorf("added = %+v", p)
+	}
+	if _, err := s.AddModelProvider(ModelProvider{Name: "Local", Kind: "openai", CreatedBy: "ana"}); !errors.Is(err, ErrExists) {
+		t.Errorf("a second Local = %v, want ErrExists", err)
+	}
+	if _, err := s.AddModelProvider(ModelProvider{Name: "  ", CreatedBy: "ana"}); err == nil {
+		t.Error("a provider without a name was kept")
+	}
+	cloud, err := s.AddModelProvider(ModelProvider{Name: "Cloud", Kind: "anthropic", APIKey: "v1:k:sealed", KeyHint: "0000", CreatedBy: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.ModelProviders()
+	if err != nil || len(all) != 2 || all[0].Name != "Cloud" || all[0].APIKey != "v1:k:sealed" {
+		t.Fatalf("providers = %+v, %v", all, err)
+	}
+
+	cloud.Name, cloud.KeyHint, cloud.UpdatedBy = "Anthropic", "1111", "bob"
+	if err := s.UpdateModelProvider(cloud); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ModelProvider(cloud.ID)
+	if err != nil || got.Name != "Anthropic" || got.KeyHint != "1111" || got.UpdatedBy != "bob" || got.CreatedBy != "ana" {
+		t.Errorf("changed = %+v, %v", got, err)
+	}
+	cloud.Name = "Local"
+	if err := s.UpdateModelProvider(cloud); !errors.Is(err, ErrExists) {
+		t.Errorf("renaming onto another = %v, want ErrExists", err)
+	}
+	cloud.Name = ""
+	if err := s.UpdateModelProvider(cloud); err == nil {
+		t.Error("a provider was renamed to nothing")
+	}
+	if err := s.UpdateModelProvider(ModelProvider{ID: 99, Name: "Gone"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("changing a provider that is not = %v, want ErrNotFound", err)
+	}
+	if _, err := s.ModelProvider(99); !errors.Is(err, ErrNotFound) {
+		t.Errorf("reading a provider that is not = %v, want ErrNotFound", err)
+	}
+}
+
+func TestATaskHoldsItsProvider(t *testing.T) {
+	s := open(t)
+	p, err := s.AddModelProvider(ModelProvider{Name: "Local", Kind: "ollama", CreatedBy: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetModelTask(ModelTask{Task: "read_articles", Provider: p.ID, Model: "gpt-oss:20b", UpdatedBy: "ana"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetModelTask(ModelTask{Task: "read_articles", Provider: p.ID, Model: "qwen3:30b-a3b",
+		Options: `{"effort":"low"}`, UpdatedBy: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := s.ModelTasks()
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("tasks = %+v, %v", tasks, err)
+	}
+	if tk := tasks[0]; tk.ProviderName != "Local" || tk.Model != "qwen3:30b-a3b" || tk.Options != `{"effort":"low"}` || tk.UpdatedBy != "bob" {
+		t.Errorf("task = %+v", tk)
+	}
+	if err := s.SetModelTask(ModelTask{Task: "embeddings", Provider: 99, Model: "m"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a task given a provider that is not = %v, want ErrNotFound", err)
+	}
+	if err := s.DeleteModelProvider(p.ID); !errors.Is(err, ErrInUse) {
+		t.Errorf("removing a provider a task uses = %v, want ErrInUse", err)
+	}
+	if err := s.ClearModelTask("read_articles"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteModelProvider(p.ID); err != nil {
+		t.Errorf("removing a provider no task uses: %v", err)
+	}
+	if err := s.DeleteModelProvider(p.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removing it again = %v, want ErrNotFound", err)
+	}
+}
+
+func TestModelsAreSeededOnce(t *testing.T) {
+	s := open(t)
+	if seeded, err := s.ModelsSeeded(); err != nil || seeded {
+		t.Fatalf("seeded before = %v, %v", seeded, err)
+	}
+	providers := []ModelProvider{{Name: "Ollama", Kind: "ollama", URL: "http://localhost:11434", Origin: OriginConfig, CreatedBy: "config.yaml"}}
+	tasks := []ModelTask{
+		{Task: "read_articles", ProviderName: "Ollama", Model: "gpt-oss:20b", UpdatedBy: "config.yaml"},
+		{Task: "answer_questions", ProviderName: "Ollama", Model: "gpt-oss:20b", UpdatedBy: "config.yaml"},
+	}
+	done, err := s.SeedModels(providers, tasks)
+	if err != nil || !done {
+		t.Fatalf("seed = %v, %v", done, err)
+	}
+	got, _ := s.ModelTasks()
+	if len(got) != 2 || got[0].ProviderName != "Ollama" || got[0].Options != "{}" {
+		t.Errorf("seeded tasks = %+v", got)
+	}
+	// Once seeded, the configuration is not read again, even with nothing left.
+	if err := s.ClearModelTask("read_articles"); err != nil {
+		t.Fatal(err)
+	}
+	if done, err := s.SeedModels(providers, tasks); err != nil || done {
+		t.Errorf("a second seed = %v, %v; want nothing done", done, err)
+	}
+	if seeded, _ := s.ModelsSeeded(); !seeded {
+		t.Error("not recorded as seeded")
+	}
+}
+
+func TestASeedNamingNoProviderIsUndone(t *testing.T) {
+	s := open(t)
+	_, err := s.SeedModels(nil, []ModelTask{{Task: "read_articles", ProviderName: "Gone", Model: "m"}})
+	if err == nil {
+		t.Fatal("a task naming no provider was seeded")
+	}
+	if seeded, _ := s.ModelsSeeded(); seeded {
+		t.Error("a failed seed is recorded as done")
+	}
+	_, err = s.SeedModels([]ModelProvider{{Name: "A", Kind: "ollama"}, {Name: "A", Kind: "ollama"}}, nil)
+	if err == nil {
+		t.Error("two providers of one name were seeded")
+	}
+}

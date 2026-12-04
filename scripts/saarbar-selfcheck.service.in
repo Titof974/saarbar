@@ -1,0 +1,19 @@
+# Rendered by `make selfcheck-install`, which fills in the paths of the checkout it is run
+# from.  The template carries none of them, so nothing naming one machine is committed.
+[Unit]
+Description=Report a newer osv-scanner release and the vulnerabilities in the saarbar image
+Documentation=file://@ROOT@/guide/running.md
+# The check reads the image and asks two network services, so it wants both.
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+ExecStart=/bin/sh @SCRIPT@ @IMAGE@
+# The script exits 1 when the pin is stale or the image has known vulnerabilities, which
+# is a report rather than a fault: the unit records it without the timer treating it as one.
+SuccessExitStatus=1
+# Output goes to the journal, so it is rotated with everything else.
+StandardOutput=journal
+StandardError=journal

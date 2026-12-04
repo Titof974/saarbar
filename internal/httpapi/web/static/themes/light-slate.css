@@ -1,0 +1,80 @@
+/* The light-slate theme: a cool grey page under white cards with soft shadows, slate text
+   and indigo as the one accent.  The severities are red, orange, amber and grey, which
+   differ in lightness as well as in hue.  The comments of the light theme state the roles
+   of the tokens. */
+:root[data-theme="light-slate"] {
+  color-scheme: light;
+  --bg:    #f6f7f9;
+  --fg:    #0f172a;
+  --muted: #5a6476;
+  --line:  #e3e6eb;
+  --card:  #ffffff;
+
+  --critical: #b42318;
+  --high:     #e8590c;
+  --medium:   #e0a800;
+  --low:      #98a2b3;
+  --unknown:  #8b94a5;
+
+  --accent: #4f46e5;
+  --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --link: #3730a3;
+  --link-hover: #4f46e5;
+  --tab-on-bg: var(--accent-tint);
+  --on-border: var(--accent);
+  --clean:  #a7e3b9;
+  --clean-text: #15803d;
+  --red-text: #b42318;
+  --failure: #912018;
+  --warning-bg: #fef3e2;
+  --warning-fg: #7a3e00;
+
+  --float-bg: #ffffff;
+  --float-blur: none;
+  --float-shadow: 0 8px 24px rgb(16 24 40 / .1), 0 1px 3px rgb(16 24 40 / .06);
+  --float-border: var(--line);
+  --float-field-bg: #f6f7f9;
+  --placeholder: #8b94a5;
+  --float-hover-bg: var(--accent-tint);
+  --float-hover-fg: var(--fg);
+  --radius-float: 12px;
+  --radius-tip: 8px;
+  --dialog-backdrop: rgb(15 23 42 / .25);
+
+  --pressed-bg: rgb(0 0 0 / .06);
+  --pressed-scale: 1;
+
+  --button-bg: #ffffff;
+  --button-border: var(--line);
+  --button-border-width: 1px;
+  --button-shadow: 0 1px 2px rgb(16 24 40 / .05);
+  --button-blur: none;
+  --button-hover-bg: #f1f3f6;
+  --button-radius: 8px;
+
+  --page-image: none;
+  --result-image: none;
+  --header-bg: rgb(246 247 249 / .85);
+  --box-bg: #ffffff;
+  --box-border: var(--line);
+  --box-border-width: 1px;
+  --box-radius: 14px;
+  --box-hover-bg: #f8f9fb;
+  /* The cards stand off the page with a soft shadow. */
+  --card-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 1px 3px rgb(16 24 40 / .06);
+  --tile-hover-border: #c4c9d2;
+  --timeline-bg: #edeff3;
+  --timeline-shadow: inset 0 6px 8px -4px rgb(16 24 40 / .1),
+                     inset 0 -1px 0 rgb(255 255 255 / .8);
+  --scrollbar-color: auto;
+  --timeline-scrollbar-color: #c4c9d2 transparent;
+
+  /* The checkboxes are drawn by the page: white with a grey border, and when checked,
+     indigo with a white check mark, Lucide's check. */
+  --checkbox-appearance: none;
+  --checkbox-size: 14px;
+  --checkbox-border: #c4c9d2;
+  --checkbox-bg: #ffffff;
+  --checkbox-checked-bg: var(--accent);
+  --checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}

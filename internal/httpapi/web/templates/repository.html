@@ -1,0 +1,92 @@
+{{template "head" page .Repository .Timezone .Warning}}
+<nav class="branches">
+{{template "projectMark" (mark .ProjectMarks .Project.Slug)}}<h1 class="repo-name">{{.Repository}}</h1>
+{{template "branchfilter" filter (dashboardPath .Repository .Branch) .Source}}
+<label class="branch-picker">branch
+  <select id="branch">
+  {{range .Branches}}<option value="{{dashboardPath .Branch.Repository .Branch.Name}}{{with $.Source}}?source={{.}}{{end}}"
+    {{if eq .Branch.Name $.Branch}}selected{{end}}>{{.Branch.Name}}{{if requested .Branch}} (requested){{end}}</option>
+  {{end}}</select>
+</label>
+<button id="timeline-toggle" type="button" aria-controls="timeline" aria-expanded="true">Timeline <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16 12 8l7 8z"/></svg></button>
+</nav>
+{{$b := .Current.Branch}}{{$c := .Current.Latest}}
+<section class="branch-band" aria-label="the branch now">
+  <div class="band-findings">
+    {{if not $c}}<span class="muted">never checked</span>
+    {{else if inprogress $c}}<span class="progress">a check is in progress</span>
+    {{else if eq $c.Status "failed"}}<b class="failed">failed</b>{{with failure $c.Error}}<span{{with $c.Error}} title="{{.}}"{{end}}>{{.What}}</span>{{end}}
+    {{else}}<b>{{findingsTotal $c.Counts}}</b> <span class="muted">findings</span>
+    <span class="sevbar" aria-hidden="true">{{range findingsBar $c.Counts}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}</span>
+    {{template "counts" $c.Counts}}{{end}}
+  </div>
+  <dl class="band-facts">
+    <div><dt>last check</dt><dd>{{if $c}}<time datetime="{{$c.QueuedAt}}">{{$c.QueuedAt}}</time>{{else}}never{{end}}</dd></div>
+    <div><dt>checked</dt><dd>{{if $b.Disabled}}disabled{{else if requested $b}}when asked{{else}}every {{period $b.PeriodS $.DefaultPeriod}}{{end}},
+      {{if fromSBOM $b}}from its SBOM{{else if requested $b}}requested by a pipeline{{else}}added from the dashboard{{end}}</dd></div>
+    <div><dt>project</dt><dd><a href="/dashboard?project={{or .Project.Slug "unassigned"}}">{{or .Project.Name "Unassigned"}}</a></dd></div>
+  </dl>
+</section>
+<nav class="page-tabs branch-tabs" role="tablist" aria-label="the branch">
+  <button type="button" role="tab" data-tab="findings" aria-selected="true">findings</button>
+  <button type="button" role="tab" data-tab="checks" aria-selected="false">checks</button>
+  {{if .SBOM}}<button type="button" role="tab" data-tab="sbom" aria-selected="false">SBOM &amp; VEX</button>{{end}}
+  <button type="button" role="tab" data-tab="notify" aria-selected="false">notifications</button>
+</nav>
+<div class="branch-panel" data-panel="findings" role="tabpanel">
+<section id="timeline" aria-label="check history">
+  <div class="side">
+    <button id="older" class="scroll" title="older checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <svg class="scale left" aria-hidden="true"></svg>
+  </div>
+  <ol id="points"></ol>
+  <div class="side">
+    <button id="newer" class="scroll" title="newer checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <svg class="scale right" aria-hidden="true"></svg>
+  </div>
+</section>
+<section id="result"><p class="muted">Loading…</p></section>
+</div>
+<div class="branch-panel" data-panel="checks" role="tabpanel" hidden>
+  <div class="wrap inset scrolls"><table class="grid branch-checks">
+    <thead><tr><th>Check</th><th>Asked</th><th>By</th><th>Result</th><th>Revision</th><th>Took</th></tr></thead>
+    <tbody id="checks-rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+  </table></div>
+</div>
+{{with .SBOM}}
+<div class="branch-panel" data-panel="sbom" role="tabpanel" hidden>
+<section id="sbom" class="sbom-bar" aria-label="the SBOM checked">
+  <span><strong>{{if eq .Format "spdx"}}SPDX{{else}}CycloneDX{{end}}</strong> {{.SpecVersion}}</span>
+  {{if or .Name .Version}}<span>of {{.Name}}{{with .Version}} {{.}}{{end}}</span>{{end}}
+  <span title="the packages without a purl are ones no advisory database can match">{{.Components}} package{{if ne .Components 1}}s{{end}}, {{.Identified}} with a purl</span>
+  <span>uploaded <time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time>{{with .UploadedBy}} by {{.}}{{end}}</span>
+  <a href="{{sbomPath $.Repository $.Branch}}" download>download</a>
+  <label class="replace">replace<input class="upload" data-what="sbom" type="file" accept=".json,application/json" hidden></label>
+</section>
+<section class="sbom-bar" aria-label="the VEX applied">
+  {{with .VEX}}
+  <span><strong>OpenVEX</strong> {{.Statements}} statement{{if ne .Statements 1}}s{{end}}</span>
+  <span>uploaded <time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time>{{with .UploadedBy}} by {{.}}{{end}}</span>
+  <a href="{{vexPath $.Repository $.Branch}}" download>download</a>
+  <label class="replace">replace<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
+  <button id="vex-remove" class="link" type="button">remove</button>
+  {{else}}
+  <span title="what the owner states of the vulnerabilities, published apart from the SBOM">no VEX uploaded</span>
+  <label class="replace">upload OpenVEX<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
+  {{end}}
+  <span id="sbom-replace-state" class="muted"></span>
+</section>
+</div>
+{{end}}
+<div class="branch-panel" data-panel="notify" role="tabpanel" hidden>
+  <section class="branch-targets wrap inset" aria-label="who is told">
+    <p class="muted" id="targets-state">Loading…</p>
+    <ul id="targets-list" class="target-list"></ul>
+  </section>
+  <p class="muted inset">Targets are added and removed from the branch's <b>⋯</b> menu on the <a href="/dashboard">repositories</a> page.</p>
+</div>
+<script type="application/json" id="page-data">{"repository": {{.Repository}}, "branch": {{.Branch}}, "commitBase": {{.CommitBase}},
+  "fixedVersion": {{termShort "fixed-version"}}}</script>
+<script defer src="/static/app.js"></script>
+<script defer src="/static/repository.js"></script>
+{{template "foot"}}

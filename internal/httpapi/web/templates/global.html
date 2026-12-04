@@ -1,0 +1,234 @@
+{{template "head" page "all repositories" .Timezone .Warning}}
+<div class="bar">
+<div class="segmented" role="group" aria-label="which branches are listed">{{range .Sources}}<a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
+<div class="segmented" role="group" aria-label="how they are listed">{{range .Groupings}}<a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
+<span class="bar-actions">
+{{if .Organization}}<button id="add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
+<button id="sbom-open" type="button" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
+</span>
+</div>
+{{if .Organization}}
+<dialog id="adder">
+  <h2 id="adder-title">Add a branch</h2>
+  <section id="adder-form">
+  {{with .Warning}}<p class="warning" role="alert">{{.}}</p>{{end}}
+  <label class="field project-field" hidden>Project, for a repository not monitored yet
+    <select id="adder-project" class="project-choice" data-permission="branches"></select>
+  </label>
+  <label class="field" id="repository-field">Repository of {{.Organization}}
+    <input id="repository-filter" type="search" autocomplete="off" placeholder="filter…">
+  </label>
+  <ol id="repositories" class="picker"></ol>
+  <label class="field" id="branch-field">Branches
+    <input id="branch-filter" type="search" autocomplete="off" placeholder="filter…">
+  </label>
+  <ol id="branches" class="picker"></ol>
+  <label class="field" id="notify-field">Notify by e-mail
+    <textarea id="notify" rows="3" placeholder="one address per line"></textarea>
+  </label>
+  <label class="field">Post to Google Chat (webhook URLs)
+    <textarea id="notify-chat" rows="2" placeholder="one URL per line"></textarea>
+  </label>
+  <p id="adder-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="adder-cancel" type="button">Cancel</button>
+    <button id="adder-add" type="button" disabled>Add</button>
+  </div>
+  </section>
+  <section id="adder-landed" hidden>
+  <p id="adder-landed-what" role="status"></p>
+  <div class="actions">
+    <button id="adder-landed-close" type="button">Close</button>
+  </div>
+  </section>
+</dialog>
+{{end}}
+<dialog id="sbom-uploader">
+  <h2 id="sbom-title">Upload an SBOM</h2>
+  <section id="sbom-form">
+  <p class="muted">CycloneDX or SPDX 2, in JSON.</p>
+  <p class="muted">The SBOM is checked now and on every period, and matched against the advisories,
+  the articles and the exploitation catalog, like a branch.</p>
+  <p class="muted">Uploading again under the same names replaces it.</p>
+  <label class="field project-field" hidden>Project, for a subject not monitored yet
+    <select id="sbom-project" class="project-choice" data-permission="sbom"></select>
+  </label>
+  <label class="field">Subject
+    <input id="sbom-repository" autocomplete="off" placeholder="api-image" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" required>
+  </label>
+  <label class="field">Version or environment
+    <input id="sbom-branch" autocomplete="off" placeholder="production" required>
+  </label>
+  <label class="field">SBOM file
+    <input id="sbom-file" type="file" accept=".json,application/json">
+  </label>
+  <p id="sbom-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="sbom-cancel" type="button">Cancel</button>
+    <button id="sbom-send" type="button">Upload</button>
+  </div>
+  </section>
+  <section id="sbom-landed" hidden>
+  <p id="sbom-landed-what" role="status"></p>
+  <div class="actions">
+    <button id="sbom-landed-close" type="button">Close</button>
+  </div>
+  </section>
+</dialog>
+<dialog id="notifier">
+  <h2 id="notifier-what"></h2>
+  <div id="notifier-tabs" class="tabs"></div>
+  <section id="email-section" class="notify-means">
+  <ul id="notify-list" class="picker"></ul>
+  <p id="notify-none" class="muted">No address is notified.</p>
+  <label class="field">Add e-mail addresses
+    <textarea id="notify-add" rows="2" placeholder="one address per line"></textarea>
+  </label>
+  <div class="actions">
+    <button id="notifier-add" type="button">Add addresses</button>
+  </div>
+  </section>
+  <section id="chat-section" class="notify-means">
+  <ul id="chat-list" class="picker"></ul>
+  <p id="chat-none" class="muted">No space is posted to.</p>
+  <label class="field">Add a webhook URL
+    <input id="chat-add" type="url" autocomplete="off" placeholder="https://chat.googleapis.com/v1/spaces/…">
+  </label>
+  <div class="actions">
+    <button id="chat-add-button" type="button">Add webhook</button>
+  </div>
+  </section>
+  <section id="hook-section" class="notify-means" hidden>
+  <p class="muted">Each message posted as a JSON event, on <span id="hook-hosts"></span>.</p>
+  <ul id="hook-list" class="picker"></ul>
+  <p id="hook-none" class="muted">No webhook is posted to.</p>
+  <label class="field">Add a webhook URL
+    <input id="hook-add" type="url" autocomplete="off" placeholder="https://…">
+  </label>
+  <div class="actions">
+    <button id="hook-add-button" type="button">Add webhook</button>
+  </div>
+  </section>
+  <div id="channel-sections"></div>
+  <p id="notifier-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="notifier-close" type="button">Close</button>
+  </div>
+</dialog>
+<dialog id="confirm">
+  <p id="confirm-what"></p>
+  <p class="muted">The whole check history of this branch goes with it.  This cannot be undone.</p>
+  <div class="actions">
+    <button id="confirm-cancel" type="button">Cancel</button>
+    <button id="confirm-delete" type="button" class="danger">Delete</button>
+  </div>
+</dialog>
+{{with .Overview}}{{$p := .Project}}
+<section class="overview" aria-label="overview">
+  <div class="tile wrap tile-wide">
+    <a class="tile-main" href="/threats{{with .Project}}?project={{.}}{{end}}"><span class="tile-label">{{if eq .Threats 1}}threat affects{{else}}threats affect{{end}} the branches</span><b>{{.Threats}}</b></a>
+    <span class="sevbar" aria-hidden="true">{{range .Severities}}{{if .N}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}{{end}}</span>
+    <div class="tile-sevs">{{range .Severities}}{{if .N}}<a class="sev {{.Level}}" href="/threats?severity={{.Level}}{{with $p}}&amp;project={{.}}{{end}}">{{.N}} {{.Level}}</a>{{end}}{{end}}</div>
+  </div>
+  <a class="tile wrap{{if .Exploited}} alert{{end}}" href="/threats?exploited=1{{with $p}}&amp;project={{.}}{{end}}" title="{{termShort "kev"}}"><span class="tile-label">known exploited</span><b>{{.Exploited}}</b></a>
+  <a class="tile wrap" href="/threats?maturity=HIGH{{with $p}}&amp;project={{.}}{{end}}" title="{{termShort "maturity"}}"><span class="tile-label">of high maturity</span><b>{{.High}}</b></a>
+  <a class="tile wrap{{if .OpenAlerts}} alert{{end}}" href="/threats?alerted=1{{with $p}}&amp;project={{.}}{{end}}" title="{{termShort "alert"}}"><span class="tile-label">open {{if eq .OpenAlerts 1}}alert{{else}}alerts{{end}}</span><b>{{.OpenAlerts}}</b></a>
+  <a class="tile wrap" href="/threats?untriaged=1{{with $p}}&amp;project={{.}}{{end}}" title="{{termShort "triage"}}"><span class="tile-label">not triaged yet</span><b>{{.Untriaged}}</b></a>
+  {{if .Unconfirmed}}<a class="tile wrap" href="/threats?unconfirmed=1{{with $p}}&amp;project={{.}}{{end}}" title="{{termShort "confirmed"}}"><span class="tile-label">from articles only</span><b>{{.Unconfirmed}}</b></a>{{end}}
+</section>
+{{end}}
+<main id="list"><div id="groups">
+{{range .Groups}}
+<section class="wrap project-card{{if and $.Grouped .Project.ID}} p{{projectColour .Project.Slug}}{{end}}"{{if $.Grouped}} data-project="{{.Project.Slug}}" aria-label="{{.Project.Name}}"{{end}}>
+{{if $.Grouped}}<div class="project-head">
+  <button class="fold" type="button" aria-expanded="true" title="fold or unfold the branches of {{.Project.Name}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  {{template "projectMark" .Mark}}
+  <div class="project-name">
+    <a href="/dashboard?project={{.Project.Slug}}{{with $.Source}}&amp;source={{.}}{{end}}">{{.Project.Name}}</a>
+    <small class="muted">{{if eq .Project.ID 0}}in no project: seen by the owners and admins alone{{else}}{{with .Project.Description}}{{.}}{{else}}{{.Project.Slug}}{{end}}{{end}}</small>
+  </div>
+  {{$branch := and .AddBranch $.Organization}}{{if or $branch .UploadSBOM}}{{$slug := ""}}{{$name := ""}}{{$label := "no project"}}{{if .Project.ID}}{{$slug = .Project.Slug}}{{$name = .Project.Name}}{{$label = .Project.Name}}{{end}}<div class="project-actions">
+    {{if $branch}}<button class="row-add" type="button" data-open="adder" data-project="{{$slug}}" data-name="{{$name}}" aria-label="add a branch to {{$label}}" title="add a branch to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg></button>{{end}}
+    {{if .UploadSBOM}}<button class="row-add" type="button" data-open="sbom" data-project="{{$slug}}" data-name="{{$name}}" aria-label="upload an SBOM to {{$label}}" title="upload an SBOM to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>{{end}}
+  </div>{{end}}
+  <div class="project-totals">
+    <span class="muted">{{len .Rows}} {{if eq (len .Rows) 1}}branch{{else}}branches{{end}}{{with .Project.Members}} · <span title="given a role on it, themselves or through a group">{{.}} member{{if ne . 1}}s{{end}}</span>{{end}}{{with .Failed}} · <span class="failed">{{.}} failed</span>{{end}}</span>
+    <span class="sevbar" aria-hidden="true">{{range findingsBar .Totals}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}</span>
+    {{template "counts" .Totals}}
+  </div>
+</div>{{end}}
+<div class="project-body">
+<table class="grid">
+<thead><tr>
+  <th><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Branch</th>
+  <th><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Checked</th>
+  <th><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Result</th>
+  <th class="action"></th></tr></thead>
+<tbody>
+{{range .Rows}}
+{{$b := .Branch}}{{$c := .Latest}}
+<tr{{if .Pending}} data-pending{{end}}>
+  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}</td>
+  <td class="checked">
+    {{- if not $c}}<span class="muted">never</span>
+    {{- else if inprogress $c}}<span class="progress">in progress</span>
+    {{- else}}<time datetime="{{$c.QueuedAt}}">{{$c.QueuedAt}}</time>{{end}}
+    <small class="muted">{{if $b.Disabled}}checks disabled{{else if requested $b}}on request{{else}}every {{period $b.PeriodS $.DefaultPeriod}}{{if .Next}} · next <time datetime="{{.Next}}">{{.Next}}</time>{{else}} · due{{end}}{{end}}</small></td>
+  {{if not $c}}
+    <td class="result muted">never checked</td>
+  {{else if inprogress $c}}
+    <td class="result progress">in progress</td>
+  {{else if eq $c.Status "failed"}}{{$f := failure $c.Error}}
+    <td class="result failed" title="{{with $c.Error}}{{.}}{{end}}"><a
+      href="{{dashboardPath $b.Repository $b.Name}}#check={{$c.ID}}">failed: {{$f.What}}</a>{{with $f.Do}}<small class="muted">{{.}}</small>{{end}}</td>
+  {{else}}
+    <td class="result"><a href="{{dashboardPath $b.Repository $b.Name}}#check={{$c.ID}}"><span class="sevbar" aria-hidden="true">{{range findingsBar $c.Counts}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}</span>{{template "counts" $c.Counts}}</a></td>
+  {{end}}
+  <td class="action">
+    <button class="trigger" type="button"
+      data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}"
+      {{if $b.Disabled}}disabled title="the checks of this branch are disabled"
+      {{else if inprogress $c}}disabled title="a check is already in progress"{{end}}>check now</button>
+    <span class="menu">
+      <button class="more" type="button" aria-haspopup="menu" aria-expanded="false"
+        title="what else can be done to this branch">…</button>
+      <span class="menu-items" hidden>
+        <button class="toggle" type="button"
+          data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}"
+          data-action="{{if $b.Disabled}}enable{{else}}disable{{end}}"
+          >{{if $b.Disabled}}Enable{{else}}Disable{{end}}</button>
+        <button class="notify" type="button"
+          data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Notifications</button>
+        <button class="delete" type="button"
+          data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
+      </span>
+    </span>
+  </td>
+</tr>
+{{else}}
+<tr><td colspan="4" class="muted">{{if $.Grouped}}No branch in this project{{else}}No branch{{end}}{{if $.Source}} of this kind{{end}}.</td></tr>
+{{end}}
+</tbody>
+</table>
+</div>
+</section>
+{{else}}
+{{if $.Start}}<div class="empty-note start">
+{{- if $.Organization}}
+  <p><strong>No branch is checked yet.</strong></p>
+  <p><b>add branch</b>, above, lists {{$.Organization}}'s repositories, and the branches you choose are checked from then on.{{if $.MayUploadSBOM}}  What no repository holds, a container image or a vendor's software, is monitored from its SBOM with <b>upload SBOM</b>.{{end}}</p>
+{{- else if $.MayAddBranches}}
+  <p><strong>No branch is checked yet, and none can be added: no GitHub organization is configured.</strong></p>
+  <p>Whoever runs the server names one as <code>github.organization</code> in its configuration and restarts it; <b>add branch</b> then appears above, listing its repositories.{{if $.MayUploadSBOM}}  Meanwhile, a container image or a vendor's software can be monitored from its SBOM with <b>upload SBOM</b>.{{end}}</p>
+{{- else if $.MayUploadSBOM}}
+  <p><strong>No branch is checked yet.</strong></p>
+  <p>A container image or a vendor's software is monitored from its SBOM with <b>upload SBOM</b>, above.  Branches are added by whoever may add them to your projects.</p>
+{{- else}}
+  <p><strong>Nothing you can see is checked yet.</strong></p>
+  <p>A project's branches appear here once someone who may add them does, or once an owner gives you a role on a project that holds some.</p>
+{{- end}}
+</div>{{else}}<p class="muted">Nothing to show.</p>{{end}}
+{{end}}
+</div></main>
+<script defer src="/static/global.js"></script>
+{{template "foot"}}

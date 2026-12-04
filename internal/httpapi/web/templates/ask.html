@@ -1,0 +1,49 @@
+{{template "head" page "ask" .Timezone .Warning}}
+<div class="ask-page">
+  <aside id="ask-history" class="ask-history" aria-label="your conversations">
+    <div class="ask-history-bar"><h2 class="ask-history-heading">conversations</h2>
+      <button type="button" id="ask-new" class="ask-new" aria-label="new conversation" title="new conversation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" id="ask-history-close" class="trigger ask-history-close" aria-controls="ask-history">close</button></div>
+    <ol id="ask-list" class="ask-list"></ol>
+    <p id="ask-kept" class="muted">Your conversations are yours alone, kept on the server.</p>
+  </aside>
+  <div class="ask-main">
+    <header class="ask-head">
+      <button type="button" id="ask-history-open" class="trigger ask-history-toggle" aria-controls="ask-history" aria-expanded="false">conversations</button>
+      <h2 id="ask-title">New conversation</h2>
+      <span id="ask-model" class="muted"></span>
+    </header>
+    <div class="ask-body">
+      <section id="ask-thread" class="ask-thread" aria-label="the conversation" aria-live="polite">
+        <div id="ask-intro" class="ask-intro">
+          <p class="muted">Ask about the threats: the answer cites the evidence it rests on, and a follow-up keeps to the conversation.</p>
+          <details class="about"><summary>How to read an answer</summary>
+          <p>Asked of the evidence the server holds: the threats, the advisories, the articles, what was found on each branch.
+          The answer cites it as E1, E2…: choose a citation to see its evidence beside the answer.  A sentence citing nothing
+          is marked.  What the model does not cite, such as the graph or the likeness of meaning, only helped find the
+          evidence.  A follow-up is answered from evidence found again, the earlier questions and answers telling the model
+          what it refers to.</p>
+          </details>
+        </div>
+      </section>
+      <aside id="ask-card" class="ask-card" aria-label="the evidence chosen" hidden>
+        <div class="ask-card-head"><span id="ask-card-ref" class="cite lit"></span><span id="ask-card-kind" class="muted"></span>
+          <button type="button" id="ask-card-close" class="ask-card-close" aria-label="close">✕</button></div>
+        <a id="ask-card-source" class="evidence-source" rel="noreferrer noopener"></a>
+        <span id="ask-card-name" class="evidence-source"></span>
+        <p id="ask-card-text" class="evidence-text"></p>
+      </aside>
+    </div>
+    <form id="ask-form" class="ask ask-composer wrap">
+      <textarea id="ask-question" rows="2" aria-label="your question" placeholder="Are we affected by the openssl handshake overflow, and what fixes it?"></textarea>
+      <div class="ask-composer-bar">
+        <label class="muted">about <input id="ask-threat" class="mono" value="{{.Threat}}" placeholder="a threat, optional" size="20"></label>
+        <span id="ask-state" class="muted" role="status"></span>
+        <span class="muted ask-keys">⌘↵ to send</span>
+        <button type="submit" id="ask-send">Ask</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script defer src="/static/ask.js"></script>
+{{template "foot"}}

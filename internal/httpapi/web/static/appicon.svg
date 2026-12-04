@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>sårbar</title>
+  <!-- The centre of the sign-in drawing on its violet: a lime disc halved in black, around a
+       pink core halved in violet, both turned 35 degrees.  Flat shapes only, so that it
+       still reads at 16 pixels. -->
+  <defs>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="#C4B5FF"/>
+    <circle cx="512" cy="512" r="380" fill="#D6FF4F"/>
+    <path d="M512 132A380 380 0 0 1 512 892Z" fill="#0B0B0F" transform="rotate(35 512 512)"/>
+    <circle cx="512" cy="512" r="170" fill="#FFB8E0"/>
+    <path d="M512 342A170 170 0 0 1 512 682Z" fill="#C4B5FF" transform="rotate(35 512 512)"/>
+  </g>
+</svg>

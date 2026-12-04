@@ -1,0 +1,16 @@
+# The local development, over docker-compose.yml: saarbar is built with -watch, and reads
+# the web assets of this repository from disk, so a change of a template or of a static
+# file shows on the next load of the page, without a rebuild of the image.
+#
+#   scripts/restart-container.sh --dev
+services:
+  saarbar:
+    # A tag of its own, so the release image is not replaced by this one.  The project
+    # name keeps the dev images of two checkouts apart.
+    image: ${COMPOSE_PROJECT_NAME:-saarbar}:dev
+    build:
+      args:
+        TAGS: dev
+    command: ["-base-url", "${SAARBAR_BASE_URL:-}", "-watch", "/srv/web"]
+    volumes:
+      - ./internal/httpapi/web:/srv/web:ro

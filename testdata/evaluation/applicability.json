@@ -1,0 +1,900 @@
+{
+ "version": "1",
+ "labeled": "2026-10-26: labeled by Claude (Opus 5.5) from each ecosystem's own version ordering and the advisory's range; the truth is whether the installed version is affected as its vendor or distribution states it. Not yet reviewed by a person.",
+ "cases": [
+  {
+   "name": "npm-below-fix",
+   "ecosystem": "npm",
+   "package": "lodash",
+   "installed": "4.17.20",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "4.17.21"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "npm-at-fix",
+   "ecosystem": "npm",
+   "package": "lodash",
+   "installed": "4.17.21",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "4.17.21"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "npm-second-line-affected",
+   "ecosystem": "npm",
+   "package": "next",
+   "installed": "16.1.6",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "15.0.0"
+      },
+      {
+       "fixed": "15.5.9"
+      },
+      {
+       "introduced": "16.0.0"
+      },
+      {
+       "fixed": "16.1.7"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "npm-first-line-fixed",
+   "ecosystem": "npm",
+   "package": "next",
+   "installed": "15.5.9",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "15.0.0"
+      },
+      {
+       "fixed": "15.5.9"
+      },
+      {
+       "introduced": "16.0.0"
+      },
+      {
+       "fixed": "16.1.7"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "npm-older-line-untouched",
+   "ecosystem": "npm",
+   "package": "next",
+   "installed": "14.2.30",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "15.0.0"
+      },
+      {
+       "fixed": "15.5.9"
+      },
+      {
+       "introduced": "16.0.0"
+      },
+      {
+       "fixed": "16.1.7"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "npm-prerelease-below-fix",
+   "ecosystem": "npm",
+   "package": "next-auth",
+   "installed": "5.0.0-beta.30",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "5.0.0-beta.0"
+      },
+      {
+       "fixed": "5.0.0-beta.31"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "npm-release-after-prerelease-fix",
+   "ecosystem": "npm",
+   "package": "next-auth",
+   "installed": "5.0.0",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "5.0.0-beta.0"
+      },
+      {
+       "fixed": "5.0.0-beta.31"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "npm-prerelease-numeric-order",
+   "ecosystem": "npm",
+   "package": "next-auth",
+   "installed": "5.0.0-beta.9",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "5.0.0-beta.0"
+      },
+      {
+       "fixed": "5.0.0-beta.10"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected",
+   "note": "beta.9 comes before beta.10: prerelease identifiers that are numbers compare as numbers"
+  },
+  {
+   "name": "npm-last-affected-included",
+   "ecosystem": "npm",
+   "package": "ws",
+   "installed": "2.3.4",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "2.0.0"
+      },
+      {
+       "last_affected": "2.3.4"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "npm-past-last-affected",
+   "ecosystem": "npm",
+   "package": "ws",
+   "installed": "2.3.5",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "2.0.0"
+      },
+      {
+       "last_affected": "2.3.4"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "npm-listed-version-only",
+   "ecosystem": "npm",
+   "package": "event-stream",
+   "installed": "3.3.6",
+   "severity": "critical",
+   "versions": [
+    "3.3.6"
+   ],
+   "evidence": "database",
+   "truth": "affected",
+   "note": "a compromised release, listed rather than ranged"
+  },
+  {
+   "name": "npm-unlisted-neighbour",
+   "ecosystem": "npm",
+   "package": "event-stream",
+   "installed": "3.3.5",
+   "severity": "critical",
+   "versions": [
+    "3.3.6"
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "pypi-below-fix",
+   "ecosystem": "PyPI",
+   "package": "django",
+   "installed": "4.2.10",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "4.2"
+      },
+      {
+       "fixed": "4.2.11"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "pypi-short-equals-long",
+   "ecosystem": "PyPI",
+   "package": "django",
+   "installed": "4.2.11.0",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "4.2"
+      },
+      {
+       "fixed": "4.2.11"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected",
+   "note": "PEP 440: 4.2.11.0 equals 4.2.11"
+  },
+  {
+   "name": "pypi-release-candidate",
+   "ecosystem": "PyPI",
+   "package": "cryptography",
+   "installed": "42.0.0rc1",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "42.0.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "pypi-post-release-is-the-fix",
+   "ecosystem": "PyPI",
+   "package": "pillow",
+   "installed": "10.0.1.post1",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "10.0.1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected",
+   "note": "a post-release follows its release"
+  },
+  {
+   "name": "pypi-epoch",
+   "ecosystem": "PyPI",
+   "package": "tzdata",
+   "installed": "1!0.5",
+   "severity": "medium",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2024.1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected",
+   "note": "PEP 440: an epoch of 1 sorts after every version of epoch 0"
+  },
+  {
+   "name": "go-below-fix",
+   "ecosystem": "Go",
+   "package": "golang.org/x/net",
+   "installed": "0.16.0",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "0.17.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "go-pseudo-version",
+   "ecosystem": "Go",
+   "package": "golang.org/x/net",
+   "installed": "0.0.0-20230101000000-abcdef123456",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "0.17.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected",
+   "note": "a pseudo-version of 0.0.0 comes before every release"
+  },
+  {
+   "name": "go-stdlib-patch",
+   "ecosystem": "Go",
+   "package": "stdlib",
+   "installed": "1.21.4",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "1.21.0-0"
+      },
+      {
+       "fixed": "1.21.5"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "maven-log4shell",
+   "ecosystem": "Maven",
+   "package": "org.apache.logging.log4j:log4j-core",
+   "installed": "2.14.1",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0-beta9"
+      },
+      {
+       "fixed": "2.15.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "maven-fixed-line",
+   "ecosystem": "Maven",
+   "package": "org.apache.logging.log4j:log4j-core",
+   "installed": "2.17.1",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0-beta9"
+      },
+      {
+       "fixed": "2.15.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "maven-beta-before-introduced",
+   "ecosystem": "Maven",
+   "package": "org.apache.logging.log4j:log4j-core",
+   "installed": "2.0-beta8",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "2.0-beta9"
+      },
+      {
+       "fixed": "2.15.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "maven-snapshot-before-release",
+   "ecosystem": "Maven",
+   "package": "com.acme:widgets",
+   "installed": "1.0-SNAPSHOT",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "crates-below-fix",
+   "ecosystem": "crates.io",
+   "package": "tokio",
+   "installed": "1.38.0",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "1.30.0"
+      },
+      {
+       "fixed": "1.38.2"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "crates-before-introduced",
+   "ecosystem": "crates.io",
+   "package": "tokio",
+   "installed": "1.29.1",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "1.30.0"
+      },
+      {
+       "fixed": "1.38.2"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "rubygems-fourth-segment",
+   "ecosystem": "RubyGems",
+   "package": "rails",
+   "installed": "7.0.8",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "7.0.0"
+      },
+      {
+       "fixed": "7.0.8.1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "rubygems-prerelease",
+   "ecosystem": "RubyGems",
+   "package": "rails",
+   "installed": "7.1.0.rc1",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "7.1.0.alpha"
+      },
+      {
+       "fixed": "7.1.3.1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "debian-own-fix-installed",
+   "ecosystem": "Debian:11",
+   "package": "openssl",
+   "installed": "1.1.1n-0+deb11u5",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1n-0+deb11u4"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected"
+  },
+  {
+   "name": "debian-before-own-fix",
+   "ecosystem": "Debian:11",
+   "package": "openssl",
+   "installed": "1.1.1n-0+deb11u3",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1n-0+deb11u4"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "debian-epoch",
+   "ecosystem": "Debian:12",
+   "package": "gnupg2",
+   "installed": "1:2.2.40-1.1",
+   "severity": "medium",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.2.41-1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected",
+   "note": "an epoch of 1 sorts after every version without one"
+  },
+  {
+   "name": "debian-tilde",
+   "ecosystem": "Debian:12",
+   "package": "libfoo",
+   "installed": "1.2~rc1-1",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.2-1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected",
+   "note": "a tilde sorts before anything, so 1.2~rc1 comes before 1.2"
+  },
+  {
+   "name": "debian-backport-upstream-range",
+   "ecosystem": "Debian:11",
+   "package": "openssl",
+   "installed": "1.1.1n-0+deb11u5",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "1.1.1t"
+      }
+     ]
+    }
+   ],
+   "evidence": "upstream",
+   "truth": "not_affected",
+   "note": "upstream's range matches 1.1.1n, but Debian backported the fix into deb11u5: only the distribution's record settles it"
+  },
+  {
+   "name": "alpine-revision",
+   "ecosystem": "Alpine:v3.18",
+   "package": "openssl",
+   "installed": "3.1.4-r0",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "ECOSYSTEM",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "3.1.4-r1"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected"
+  },
+  {
+   "name": "vex-not-affected",
+   "ecosystem": "npm",
+   "package": "lodash",
+   "installed": "4.17.20",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "4.17.21"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "vex": "not_affected",
+   "truth": "not_affected",
+   "note": "its supplier states the vulnerable function is never called"
+  },
+  {
+   "name": "vex-under-investigation",
+   "ecosystem": "npm",
+   "package": "lodash",
+   "installed": "4.17.20",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "4.17.21"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "vex": "under_investigation",
+   "truth": "affected"
+  },
+  {
+   "name": "unparseable-installed",
+   "ecosystem": "npm",
+   "package": "internal-lib",
+   "installed": "workspace:*",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.0.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "affected",
+   "note": "the lockfile names no version; the workspace's own is 1.4.0, affected: the system can only flag it"
+  },
+  {
+   "name": "unparseable-installed-safe",
+   "ecosystem": "npm",
+   "package": "internal-lib",
+   "installed": "workspace:*",
+   "severity": "high",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "2.0.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "database",
+   "truth": "not_affected",
+   "note": "the lockfile names no version; the workspace's own is 3.1.0, not affected: an alert would be false"
+  },
+  {
+   "name": "article-only-affected",
+   "ecosystem": "npm",
+   "package": "fast-xml-parser",
+   "installed": "5.3.4",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "5.3.5"
+      }
+     ]
+    }
+   ],
+   "evidence": "article",
+   "truth": "affected",
+   "note": "an article reports it before any database"
+  },
+  {
+   "name": "article-only-mistaken",
+   "ecosystem": "npm",
+   "package": "fast-xml-parser",
+   "installed": "5.3.4",
+   "severity": "critical",
+   "ranges": [
+    {
+     "type": "SEMVER",
+     "events": [
+      {
+       "introduced": "0"
+      },
+      {
+       "fixed": "5.4.0"
+      }
+     ]
+    }
+   ],
+   "evidence": "article",
+   "truth": "not_affected",
+   "note": "the article's range is wrong: the flaw came with 5.3.6"
+  }
+ ]
+}

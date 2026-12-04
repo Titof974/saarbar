@@ -1,0 +1,290 @@
+// Package scheduler queues checks when they come due and runs a bounded number at once.
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/canarytech-io/saarbar/internal/store"
+)
+
+// Runner performs a queued check.
+type Runner interface {
+	RunAt(ctx context.Context, checkID int64, b store.Branch, commit string) error
+}
+
+// Scheduler queues due checks and dispatches them to a bounded pool of workers.
+type Scheduler struct {
+	Store         *store.Store
+	Runner        Runner
+	DefaultPeriod time.Duration
+	RetryDelay    time.Duration // wait before retrying a failed check, before doubling
+	MaxConcurrent int
+	Interval      time.Duration // how often due branches are looked for
+	Retention     struct{ KeepChecks, KeepDays int }
+	Log           *slog.Logger
+
+	work chan job
+}
+
+type job struct {
+	checkID int64
+	branch  store.Branch
+	commit  string
+	// done carries the outcome to a caller waiting for this check.  A scheduled job
+	// leaves it nil: nothing is waiting.
+	done chan error
+}
+
+// ErrBusy is returned when a check of the branch is already queued or running.
+var ErrBusy = errors.New("a check is already in progress")
+
+// DefaultRetryDelay is how long a branch waits after its first failed check.
+const DefaultRetryDelay = 5 * time.Minute
+
+// New returns a scheduler ready to Run.
+func New(s *store.Store, r Runner, defaultPeriod time.Duration, maxConcurrent int, log *slog.Logger) *Scheduler {
+	return &Scheduler{
+		Store:         s,
+		Runner:        r,
+		DefaultPeriod: defaultPeriod,
+		RetryDelay:    DefaultRetryDelay,
+		MaxConcurrent: maxConcurrent,
+		Interval:      30 * time.Second,
+		Log:           log,
+		work:          make(chan job, 1024),
+	}
+}
+
+// Run dispatches checks until the context is cancelled.  It returns once every worker has
+// finished the check it was running.
+func (s *Scheduler) Run(ctx context.Context) {
+	done := make(chan struct{})
+	for range s.MaxConcurrent {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case j := <-s.work:
+					err := s.Runner.RunAt(ctx, j.checkID, j.branch, j.commit)
+					if err != nil {
+						s.Log.Error("check", "repository", j.branch.Repository,
+							"branch", j.branch.Name, "err", err)
+					}
+					if j.done != nil {
+						j.done <- err
+					}
+				}
+			}
+		}()
+	}
+
+	if n, err := s.Store.FailInterrupted(); err != nil {
+		s.Log.Error("recovering interrupted checks", "err", err)
+	} else if n > 0 {
+		s.Log.Warn("failed checks interrupted by a restart", "checks", n)
+	}
+
+	ticker := time.NewTicker(s.Interval)
+	defer ticker.Stop()
+	s.queueDue(time.Now())
+	for {
+		select {
+		case <-ctx.Done():
+			for range s.MaxConcurrent {
+				<-done
+			}
+			return
+		case now := <-ticker.C:
+			s.queueDue(now)
+			s.prune()
+		}
+	}
+}
+
+// queueDue queues a check for every branch whose period has elapsed.
+func (s *Scheduler) queueDue(now time.Time) {
+	// Not the branches a request created: one of those is checked when asked for, and the
+	// server has no standing reason to fetch it again.
+	summaries, err := s.Store.Summaries(store.Everywhere, store.Monitored)
+	if err != nil {
+		s.Log.Error("listing branches", "err", err)
+		return
+	}
+	for _, sum := range summaries {
+		if sum.Branch.Disabled {
+			continue
+		}
+		if !Due(sum, s.DefaultPeriod, s.RetryDelay, now) {
+			continue
+		}
+		if _, _, err := s.queue(sum.Branch, store.TriggerSchedule, "", false); err != nil {
+			s.Log.Error("queueing check", "repository", sum.Branch.Repository,
+				"branch", sum.Branch.Name, "err", err)
+		}
+	}
+}
+
+// Due reports whether a branch's next check has come due.  A branch that has never been
+// checked is due immediately; one whose last check is still queued or running is not.
+//
+// The period runs from when the last check was queued, and a check that succeeded
+// consumes it: missed periods are not made up.  A check that failed produced no result,
+// so the branch waits only the retry delay, doubled per consecutive failure and never
+// beyond one period.  A server killed seconds into a check therefore retries within
+// minutes instead of forfeiting the period the interrupted check had claimed.
+func Due(sum store.Summary, defaultPeriod, retryDelay time.Duration, now time.Time) bool {
+	if sum.Latest != nil &&
+		(sum.Latest.Status == store.StatusQueued || sum.Latest.Status == store.StatusRunning) {
+		return false
+	}
+	return !now.Before(NextAt(sum, defaultPeriod, retryDelay))
+}
+
+// NextAt is when the branch's next check comes due, which the dashboard reports and Due
+// compares against.  A branch that has never been checked, or whose last check carries a
+// date that does not parse, carries the zero time: both are already due.
+//
+// A check in progress is counted the same way, from when it was queued, so the answer is
+// what the branch waits for once the check ends rather than nothing at all.
+func NextAt(sum store.Summary, defaultPeriod, retryDelay time.Duration) time.Time {
+	if sum.Latest == nil {
+		return time.Time{}
+	}
+	queued, err := store.ParseTime(sum.Latest.QueuedAt)
+	if err != nil {
+		return time.Time{}
+	}
+	wait := period(sum.Branch, defaultPeriod)
+	if sum.Latest.Status == store.StatusFailed {
+		wait = backoff(retryDelay, sum.Failures, wait)
+	}
+	return queued.Add(wait)
+}
+
+// backoff is the delay before retrying after failures consecutive failures, doubling each
+// time and capped at the branch's own period so a broken remote is not polled harder than
+// a working one.
+func backoff(retryDelay time.Duration, failures int, period time.Duration) time.Duration {
+	if retryDelay <= 0 {
+		return period
+	}
+	wait := retryDelay
+	for range min(max(failures, 1)-1, 32) {
+		wait *= 2
+		if wait >= period {
+			return period
+		}
+	}
+	return min(wait, period)
+}
+
+func period(b store.Branch, defaultPeriod time.Duration) time.Duration {
+	if b.PeriodS > 0 {
+		return time.Duration(b.PeriodS) * time.Second
+	}
+	return defaultPeriod
+}
+
+// Trigger queues an immediate check of a branch and returns its id.  It reports ErrBusy
+// when one is already queued or running.
+func (s *Scheduler) Trigger(b store.Branch) (int64, error) {
+	id, _, err := s.queue(b, store.TriggerManual, "", false)
+	return id, err
+}
+
+// Request queues a check of a branch at a commit and waits for it, so that a caller asking
+// for one is answered with its result rather than with its number.  It returns the check's
+// id, and whether it finished: a wait the context ends leaves the check running, which the
+// caller can read afterwards.
+func (s *Scheduler) Request(ctx context.Context, b store.Branch, commit, pullRequest string) (int64, bool, error) {
+	id, done, err := s.queue(b, store.TriggerRequest, commit, true)
+	if id != 0 && pullRequest != "" {
+		if err := s.Store.SetPullRequest(id, pullRequest); err != nil {
+			s.Log.Error("recording what asked for a check", "check", id, "err", err)
+		}
+	}
+	if err != nil {
+		return id, false, err
+	}
+	select {
+	case err := <-done:
+		return id, true, err
+	case <-ctx.Done():
+		return id, false, nil
+	}
+}
+
+func (s *Scheduler) queue(b store.Branch, trigger, commit string, wait bool) (int64, chan error, error) {
+	latest, err := s.Store.LatestCheck(b.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return 0, nil, err
+	}
+	if err == nil && (latest.Status == store.StatusQueued || latest.Status == store.StatusRunning) {
+		return latest.ID, nil, fmt.Errorf("%s/%s: %w", b.Repository, b.Name, ErrBusy)
+	}
+	id, err := s.Store.QueueCheck(b.ID, trigger)
+	if err != nil {
+		return 0, nil, err
+	}
+	var done chan error
+	if wait {
+		done = make(chan error, 1)
+	}
+	select {
+	case s.work <- job{checkID: id, branch: b, commit: commit, done: done}:
+		return id, done, nil
+	default:
+		// Nothing will dispatch this check, so fail it rather than leave the branch
+		// blocked behind a check that never runs.
+		err := fmt.Errorf("%s/%s: work queue is full", b.Repository, b.Name)
+		if failErr := s.Store.FailCheck(id, err); failErr != nil {
+			s.Log.Error("failing an undispatched check", "check", id, "err", failErr)
+		}
+		return id, nil, err
+	}
+}
+
+func (s *Scheduler) prune() {
+	if s.Retention.KeepChecks <= 0 || s.Retention.KeepDays <= 0 {
+		return
+	}
+	n, err := s.Store.Prune(s.Retention.KeepChecks, s.Retention.KeepDays)
+	if err != nil {
+		s.Log.Error("pruning history", "err", err)
+		return
+	}
+	if n > 0 {
+		s.Log.Info("pruned history", "checks", n)
+	}
+	matches, err := s.Store.PruneMatches(s.Retention.KeepDays)
+	if err != nil {
+		s.Log.Error("pruning advisory matches", "err", err)
+		return
+	}
+	if matches > 0 {
+		s.Log.Info("pruned advisory matches", "matches", matches)
+	}
+	articles, err := s.Store.PruneArticles(s.Retention.KeepDays)
+	if err != nil {
+		s.Log.Error("pruning articles", "err", err)
+		return
+	}
+	if articles > 0 {
+		s.Log.Info("pruned articles", "articles", articles)
+	}
+	// A branch a request created outlives its checks otherwise, one per merge request.
+	branches, err := s.Store.PruneBranches()
+	if err != nil {
+		s.Log.Error("pruning branches", "err", err)
+		return
+	}
+	if branches > 0 {
+		s.Log.Info("pruned branches", "branches", branches)
+	}
+}

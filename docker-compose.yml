@@ -1,0 +1,39 @@
+services:
+  saarbar:
+    build:
+      context: .
+      args:
+        # The Makefile sets it to the version git reports.  Empty stamps dev.
+        VERSION: ${SAARBAR_VERSION:-}
+    # Appended to the image's entrypoint.  The address the notification links point at;
+    # empty, the messages carry no link.
+    command: ["-base-url", "${SAARBAR_BASE_URL:-}"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Which image the server runs from, which it cannot read from inside the container.
+      # The digest is unknown when the image is built, so it arrives here rather than as a
+      # build argument, and the server runs without it.
+      SAARBAR_IMAGE_DIGEST: ${SAARBAR_IMAGE_DIGEST:-}
+      SAARBAR_TOKEN: ${SAARBAR_TOKEN:?set SAARBAR_TOKEN}
+      SAARBAR_REQUEST_TOKEN: ${SAARBAR_REQUEST_TOKEN:-}
+      SAARBAR_GITHUB_TOKEN: ${SAARBAR_GITHUB_TOKEN:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - ./deploy/config:/etc/saarbar
+      - saarbar-data:/var/lib/saarbar
+      - saarbar-logs:/var/log/saarbar
+    # The runtime keeps what the server writes to standard error, bounded so a long run
+    # does not fill the disk.  The file in the log volume outlives a replaced container,
+    # which this does not.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+volumes:
+  saarbar-data:
+  saarbar-logs:

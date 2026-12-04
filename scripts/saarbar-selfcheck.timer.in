@@ -1,0 +1,16 @@
+# Rendered by `make selfcheck-install`.  See the service unit beside it.
+[Unit]
+Description=Check the saarbar deployment @SCHEDULE@
+
+[Timer]
+# A calendar point, not an interval since the last run: a run that goes late does not push
+# the next one back, so the checks keep their dates however long one takes.
+OnCalendar=@SCHEDULE@
+# A run the host was down for happens when it comes back, rather than being skipped.
+Persistent=true
+# The check asks a public API, which every host would otherwise ask on the same second.
+RandomizedDelaySec=1h
+Unit=@UNIT@.service
+
+[Install]
+WantedBy=timers.target

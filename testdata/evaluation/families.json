@@ -1,0 +1,210 @@
+{
+ "version": "1",
+ "labeled": "2026-10-26: written and labeled by Claude (Opus 5.5): fictional articles, each story an original disclosure and what was derived from it. The truth is whether two articles derive from one disclosure; two independent analyses of one vulnerability are two stories. Not yet reviewed by a person.",
+ "articles": [
+  {
+   "id": 1,
+   "story": "cve-50001-disclosure",
+   "source": "northwind-blog",
+   "url": "https://northwind.example/blog/acme-xml-rce",
+   "day": 20380,
+   "ids": [
+    "CVE-2026-50001"
+   ],
+   "packages": [
+    "acme-xml"
+   ],
+   "text": "Researchers at Northwind Labs disclosed a remote code execution flaw in the acme-xml parser library used by thousands of services.\nThe vulnerability, tracked as CVE-2026-50001, lets an attacker who controls an XML document run arbitrary code during entity expansion.\nVersions of acme-xml from 3.0.0 up to and including 3.4.2 are affected, and the maintainers released 3.4.3 with a fix on Tuesday.\nThe researchers found the problem while fuzzing the entity resolver and reported it privately to the maintainers in early September.\nUsers who cannot upgrade immediately should disable external entity resolution, which blocks the known exploitation path entirely.",
+   "links": []
+  },
+  {
+   "id": 2,
+   "story": "cve-50001-disclosure",
+   "source": "secfeed-aggregator",
+   "url": "https://secfeed.example/2026/acme-xml",
+   "day": 20380,
+   "ids": [
+    "CVE-2026-50001"
+   ],
+   "packages": [
+    "acme-xml"
+   ],
+   "text": "Acme-xml parser flaw lets attackers run code, researchers warn\nResearchers at Northwind Labs disclosed a remote code execution flaw in the acme-xml parser library used by thousands of services.\nThe vulnerability, tracked as CVE-2026-50001, lets an attacker who controls an XML document run arbitrary code during entity expansion.\nVersions of acme-xml from 3.0.0 up to and including 3.4.2 are affected, and the maintainers released 3.4.3 with a fix on Tuesday.\nThe researchers found the problem while fuzzing the entity resolver and reported it privately to the maintainers in early September.\nUsers who cannot upgrade immediately should disable external entity resolution, which blocks the known exploitation path entirely.\nThis story was syndicated from the Northwind Labs blog with permission of the original authors and editors.",
+   "links": []
+  },
+  {
+   "id": 3,
+   "story": "cve-50001-disclosure",
+   "source": "the-daily-patch",
+   "url": "https://dailypatch.example/news/xml-library-bug",
+   "day": 20381,
+   "ids": [
+    "CVE-2026-50001"
+   ],
+   "packages": [
+    "acme-xml"
+   ],
+   "text": "A critical bug in a widely deployed XML library has prompted urgent upgrade advice from its maintainers this week.\nAccording to the original disclosure by Northwind Labs, the issue allows code execution when hostile documents are parsed.\nSeveral cloud vendors said they were assessing their exposure and expected to roll out patched images within days.\nSecurity teams are advised to inventory services that accept XML from untrusted parties and prioritise those for patching.\nThe maintainers thanked the researchers for coordinated disclosure and published a short advisory alongside the release.",
+   "links": [
+    "https://northwind.example/blog/acme-xml-rce"
+   ]
+  },
+  {
+   "id": 4,
+   "story": "cve-50001-second-path",
+   "source": "fabrikam-research",
+   "url": "https://fabrikam.example/research/acme-xml-second-path",
+   "day": 20383,
+   "ids": [
+    "CVE-2026-50001"
+   ],
+   "packages": [
+    "acme-xml"
+   ],
+   "text": "Our own analysis of CVE-2026-50001 in acme-xml shows a second path to exploitation that the first report did not describe.\nBy nesting parameter entities inside an attribute default, we reached the vulnerable expansion code without external entities.\nThis means that disabling external entity resolution alone is not a sufficient mitigation for exposed services.\nWe confirmed the behaviour on versions 3.2.0 through 3.4.2 and verified that release 3.4.3 closes both paths.\nWe recommend upgrading rather than relying on configuration changes, and we share detection rules for the second path.",
+   "links": []
+  },
+  {
+   "id": 5,
+   "story": "cve-50002-announcement",
+   "source": "oss-security",
+   "url": "https://lists.example/oss-sec/2026/q4/100",
+   "day": 20385,
+   "ids": [
+    "CVE-2026-50002"
+   ],
+   "packages": [
+    "openssh"
+   ],
+   "text": "The OpenSSH developers announced a security release addressing a pre-authentication denial of service in the server.\nThe flaw, assigned CVE-2026-50002, lets a remote client exhaust server memory by sending crafted key exchange messages repeatedly.\nAll releases from 9.6 to 9.9 are affected, and version 10.0 contains the fix along with additional hardening of the parser.\nDistributions are preparing updated packages, and administrators should apply them once available for their platform.\nAs a temporary measure, rate limiting incoming connections reduces the impact of an attack while upgrades are scheduled.",
+   "links": []
+  },
+  {
+   "id": 6,
+   "story": "cve-50002-announcement",
+   "source": "oss-security",
+   "url": "https://lists.example/oss-sec/2026/q4/112",
+   "day": 20387,
+   "ids": [
+    "CVE-2026-50002"
+   ],
+   "packages": [
+    "openssh"
+   ],
+   "text": "A follow-up to the earlier announcement about CVE-2026-50002 corrects the list of affected OpenSSH releases.\nFurther testing showed that release 9.5 is also vulnerable when compiled with the experimental key exchange enabled.\nBuilds without that option remain unaffected, which covers the default configuration shipped by most distributions.\nThe fix in version 10.0 is unchanged, and no further action is needed by those who have already upgraded their servers.\nWe thank the reporters who noticed the discrepancy and helped reproduce the issue on the older release branch.",
+   "links": []
+  },
+  {
+   "id": 7,
+   "story": "cve-50002-announcement",
+   "source": "the-daily-patch",
+   "url": "https://dailypatch.example/news/ssh-memory-bug",
+   "day": 20386,
+   "ids": [
+    "CVE-2026-50002"
+   ],
+   "packages": [
+    "openssh"
+   ],
+   "text": "Memory exhaustion bug in the popular secure shell server can knock machines offline before any login takes place.\nAn unauthenticated attacker can keep sending specially built handshake packets until the daemon runs out of memory.\nReleases nine point six through nine point nine are vulnerable and the new major release ten resolves the problem.\nLinux distributions are expected to ship patched packages shortly according to statements made on mailing lists.\nThrottling new connections at the firewall limits the damage until servers can be updated to the fixed release.",
+   "links": [],
+   "note": "a paraphrase of the announcement with no link: only the embedding signal could join it"
+  },
+  {
+   "id": 8,
+   "story": "left-tap-contoso",
+   "source": "contoso-blog",
+   "url": "https://contoso.example/blog/left-tap-hijack",
+   "day": 20390,
+   "ids": [],
+   "packages": [
+    "left-tap"
+   ],
+   "text": "We discovered that the npm package left-tap was hijacked after its maintainer account was taken over through a reused password.\nThe attacker published version 2.1.9 containing a post-install script that exfiltrates environment variables to a remote server.\nOur registry monitoring flagged the release within minutes because it added network access the package never needed before.\nThe malicious version has been removed from the registry, and version 2.1.10 restores the original code without the script.\nAnyone who installed 2.1.9 should rotate credentials exposed in their build environment and review recent deployments.",
+   "links": []
+  },
+  {
+   "id": 9,
+   "story": "left-tap-fabrikam",
+   "source": "fabrikam-research",
+   "url": "https://fabrikam.example/research/left-tap",
+   "day": 20390,
+   "ids": [],
+   "packages": [
+    "left-tap"
+   ],
+   "text": "A separate investigation by our threat research group independently identified the compromised left-tap release on npm.\nOur honeypot builds executed the install hook, which collected cloud credentials and sent them to an attacker controlled domain.\nWe traced the domain to infrastructure previously used in two other supply chain attacks against smaller JavaScript projects.\nWe have published indicators of compromise and a script that checks lockfiles for the affected version across repositories.\nWe coordinated with the registry operators, who removed the version and locked the maintainer account pending recovery.",
+   "links": [],
+   "note": "an independent investigation of the same compromise: another lineage"
+  },
+  {
+   "id": 10,
+   "story": "router-backdoor",
+   "source": "northwind-blog",
+   "url": "https://northwind.example/blog/router-backdoor",
+   "day": 20392,
+   "ids": [],
+   "packages": [],
+   "text": "Analysts have found an undocumented administrative account in the firmware of a line of small office routers sold worldwide.\nThe account uses a hardcoded password and is reachable over the web management interface whenever remote administration is enabled.\nThe vendor has not yet assigned an identifier or released a fixed firmware image, and support pages do not mention the issue.\nOwners should disable remote administration and restrict the management interface to trusted networks until an update ships.\nThe analysts shared their findings with national computer emergency response teams to coordinate notification of the vendor.",
+   "links": []
+  },
+  {
+   "id": 11,
+   "story": "router-backdoor",
+   "source": "secfeed-aggregator",
+   "url": "https://secfeed.example/2026/router-backdoor",
+   "day": 20393,
+   "ids": [],
+   "packages": [],
+   "text": "Hidden admin account found in router firmware\nAnalysts have found an undocumented administrative account in the firmware of a line of small office routers sold worldwide.\nThe account uses a hardcoded password and is reachable over the web management interface whenever remote administration is enabled.\nThe vendor has not yet assigned an identifier or released a fixed firmware image, and support pages do not mention the issue.\nOwners should disable remote administration and restrict the management interface to trusted networks until an update ships.\nThe analysts shared their findings with national computer emergency response teams to coordinate notification of the vendor.\nRepublished from the original research note.",
+   "links": []
+  },
+  {
+   "id": 12,
+   "story": "cve-50005",
+   "source": "the-daily-patch",
+   "url": "https://dailypatch.example/news/widgetboard-xss",
+   "day": 20394,
+   "ids": [
+    "CVE-2026-50005"
+   ],
+   "packages": [
+    "widgetboard"
+   ],
+   "text": "A cross-site scripting flaw in the widgetboard dashboard lets authenticated users inject scripts into shared reports.\nTracked as CVE-2026-50005, the issue affects widgetboard 1.x before 1.9.2 and is fixed in the release published this week.\nExploitation requires an account able to create reports, which limits the risk for deployments with a small trusted user base.\nThe maintainers recommend upgrading and reviewing existing shared reports for unexpected script content as a precaution.",
+   "links": []
+  },
+  {
+   "id": 13,
+   "story": "cve-50006",
+   "source": "weekly-vulns",
+   "url": "https://weeklyvulns.example/tarlite",
+   "day": 20395,
+   "ids": [
+    "CVE-2026-50006"
+   ],
+   "packages": [
+    "tarlite"
+   ],
+   "text": "A path traversal vulnerability in the tarlite archive library allows files to be written outside the extraction directory.\nIdentified as CVE-2026-50006, the bug affects every release before 0.8.4, which validates member names before writing them.\nApplications that extract archives from untrusted sources are exposed and should upgrade as soon as practical.\nSubscribe to our weekly security newsletter to receive the latest vulnerability news in your inbox.\nOur editorial team reviews every report before publication and corrects errors as soon as they are found.\nFollow us on social media for breaking alerts about critical flaws affecting popular open source projects.",
+   "links": [],
+   "note": "shares a long footer with article 14"
+  },
+  {
+   "id": 14,
+   "story": "cve-50007",
+   "source": "weekly-vulns",
+   "url": "https://weeklyvulns.example/imgscale",
+   "day": 20396,
+   "ids": [
+    "CVE-2026-50007"
+   ],
+   "packages": [
+    "imgscale"
+   ],
+   "text": "An integer overflow in the imgscale resizing library can corrupt memory when processing images with extreme dimensions.\nThe flaw, CVE-2026-50007, affects releases up to 4.1.0 and is fixed in 4.1.1, published alongside a regression test suite.\nServices that resize user uploaded images should upgrade, since a single crafted image is enough to trigger the overflow.\nSubscribe to our weekly security newsletter to receive the latest vulnerability news in your inbox.\nOur editorial team reviews every report before publication and corrects errors as soon as they are found.\nFollow us on social media for breaking alerts about critical flaws affecting popular open source projects.",
+   "links": [],
+   "note": "shares a long footer with article 13"
+  }
+ ]
+}

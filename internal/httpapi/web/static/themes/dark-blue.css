@@ -1,0 +1,84 @@
+/* The dark-blue theme, of teal and glass.  The page is teal, the
+   header a bar of teal glass.  The buttons are glass capsules without a border, which
+   shrink while pressed, and the menus are panels of teal glass whose items turn blue under
+   the pointer.  The comments of the light theme state the roles of the tokens. */
+:root[data-theme="dark-blue"] {
+  color-scheme: dark;
+  --bg:    #133f53;
+  --fg:    #e2e2e2;
+  --muted: #dde3f0;
+  --line:  rgb(255 255 255 / .18);
+  --card:  rgb(255 255 255 / .14);
+
+  --critical: #be5cc2;
+  --high:     #e5484d;
+  /* The HIGH maturity stamp, on the dark rows: the high level lightened. */
+  --maturity-high: color-mix(in srgb, var(--high) 65%, white);
+  --medium:   #eaaf00;
+  --low:      #bc892f;
+  --unknown:  #8c8c86;
+
+  /* A blue and a red, lightened so that text in them stands out on the teal. */
+  --accent: #c4dcff;
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, transparent);
+  --link: var(--accent);
+  --tab-on-bg: var(--accent-tint);
+  --on-border: var(--accent);
+  --clean:  #85d28e;
+  --clean-text: #b4ecba;
+  --red-text: #ffb0a0;
+  --failure: #c0392b;
+  --warning-bg: #f2c08e;
+  --warning-fg: #1c1c1a;
+
+  --float-bg: color-mix(in srgb, #245d73 85%, transparent);
+  /* The tooltips: the page, lightened. */
+  --tip-bg: color-mix(in srgb, var(--bg) 93%, white);
+  --float-blur: blur(20px) saturate(180%);
+  --float-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 4px 16px rgb(0 0 0 / .5);
+  --float-border: transparent;
+  --float-field-bg: rgb(255 255 255 / .14);
+  --placeholder: rgb(255 255 255 / .55);
+  --float-hover-bg: #4a8fe7;
+  --float-hover-fg: var(--fg);
+  --radius-float: 10px;
+  --radius-tip: 7px;
+  --dialog-backdrop: transparent;
+
+  --pressed-bg: rgb(255 255 255 / .22);
+  --pressed-scale: .97;
+
+  --button-bg: rgb(255 255 255 / .14);
+  --button-border: transparent;
+  --button-border-width: 1px;
+  --button-shadow: inset 0 1px 0 rgb(255 255 255 / .1),
+                   inset 0 0 0 1px rgb(255 255 255 / .14), 0 1px 1px rgb(0 0 0 / .15);
+  --button-blur: blur(16px) saturate(120%);
+  --button-hover-bg: rgb(255 255 255 / .22);
+  --button-radius: 999px;
+
+  --page-image: linear-gradient(rgb(255 255 255 / .05), transparent);
+  --result-image: none;
+  --header-bg: color-mix(in srgb, #16556b 72%, transparent);
+  --box-bg: rgb(255 255 255 / .07);
+  --box-border: var(--line);
+  --box-border-width: 1px;
+  --box-radius: var(--radius-float);
+  --box-hover-bg: var(--card);
+  --timeline-bg: rgb(0 0 0 / .14);
+  --timeline-shadow: inset 0 6px 8px -4px rgb(0 0 0 / .45),
+                     inset 0 -1px 0 rgb(255 255 255 / .08);
+  /* The thumb is the ground lightened, the track the ground darkened. */
+  --scrollbar-color: #1f6684 #0d2c3a;
+  /* The track of the timeline's scroll bar is the background of the timeline. */
+  --timeline-scrollbar-color: #1f6684 transparent;
+
+  /* The checkboxes are drawn by the page: a box in the colours of the scroll bar's track,
+     and when checked, the ground of the page and a white check mark, Lucide's check. */
+  --checkbox-appearance: none;
+  --checkbox-size: 13px;
+  --checkbox-border: rgb(255 255 255 / .3);
+  --checkbox-bg: #0d2c3a;
+  --checkbox-checked-bg: var(--bg);
+  --checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}

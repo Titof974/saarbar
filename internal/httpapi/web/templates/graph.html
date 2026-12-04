@@ -1,0 +1,37 @@
+{{template "head" page "threat graph" .Timezone .Warning}}
+<form class="graph-bar" id="graph-form">
+  {{/* What the page draws comes first, so that it stays where it is when the flow view hides
+     the fields after it. */}}
+  <div class="segmented" id="graph-view" role="group" aria-label="what the page draws">
+    <button type="button" data-view="paths" title="the branch, its affected packages, their threats and the upgrades that fix them, in columns">paths</button>
+    <button type="button" data-view="network" title="every relationship, laid out by forces">network</button>
+    <button type="button" data-view="flow" title="the vulnerabilities of every branch, by ecosystem, package and repository">flow</button>
+  </div>
+  <label>branch <select id="graph-asset" data-asset="{{.Asset}}"></select></label>
+  <label>or centred on <input id="graph-node" name="node" value="{{.Node}}" placeholder="CVE-2024-5535, threat:…, asset:repo/branch" size="36"></label>
+  <label>depth <select id="graph-depth"><option>1</option><option selected>2</option><option>3</option></select></label>
+  <button type="submit">show</button>
+  <label><input type="checkbox" id="graph-history"> superseded too</label>
+  <span id="graph-state" class="muted"></span>
+</form>
+<div class="graph-wrap">
+  <div id="graph-paths" class="wrap" hidden></div>
+  <aside class="graph-filters">
+    <h3>Nodes</h3><div id="graph-node-types"></div>
+    <h3>{{term "relationship-status" "Relationships"}}</h3>
+    <label><input type="checkbox" data-status="verified" checked> <span class="edge-key verified"></span> verified</label>
+    <label><input type="checkbox" data-status="proposed" checked> <span class="edge-key proposed"></span> proposed</label>
+    <label><input type="checkbox" data-status="disputed" checked> <span class="edge-key disputed"></span> disputed</label>
+    <p class="muted">A branch shows the packages it installs that threats affect, those threats, sized by {{term "severity" "severity"}} and ringed red when {{term "kev" "known exploited"}}, and the {{term "fixed-version" "upgrades"}} that fix them. Hover a node to see what it touches, drag it to move it, click it to expand it and see where it came from; the wheel zooms and the background pans.</p>
+  </aside>
+  <svg id="threat-graph" class="wrap" role="img" aria-label="the threat graph"></svg>
+  <aside class="graph-detail" id="graph-detail"><p class="muted">Nothing selected.</p></aside>
+</div>
+<div class="flow-wrap" id="flow-view" hidden>
+  <p id="flow-state" class="muted"></p>
+  <svg id="flow" class="wrap" role="img" aria-label="the vulnerabilities by ecosystem, package and repository"></svg>
+</div>
+<script src="/static/paths.js"></script>
+<script src="/static/graph.js"></script>
+<script src="/static/flow.js"></script>
+{{template "foot"}}

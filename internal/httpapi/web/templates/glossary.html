@@ -1,0 +1,23 @@
+{{template "head" page "glossary" .Timezone .Warning}}
+<div class="glossary">
+  <div class="glossary-bar">
+    <input id="glossary-filter" type="search" placeholder="filter: KEV, maturity, VEX…" aria-label="filter the terms" autocomplete="off">
+    <nav class="glossary-index">{{range .Sections}}<a href="#section-{{(index .Terms 0).ID}}">{{.Title}}</a>{{end}}</nav>
+  </div>
+  {{range .Sections}}
+  <section class="glossary-section" id="section-{{(index .Terms 0).ID}}">
+    <h2>{{.Title}}</h2>
+    {{range .Terms}}
+    <article class="glossary-term wrap" id="{{.ID}}">
+      <h3><a href="#{{.ID}}">{{.Name}}</a></h3>
+      <p class="glossary-short">{{.Short}}</p>
+      {{with .Long}}<p>{{.}}</p>{{end}}
+      {{with .See}}<p class="glossary-see muted">See {{range $i, $id := .}}{{if $i}}, {{end}}<a href="#{{$id}}">{{(index $.Terms $id).Name}}</a>{{end}}</p>{{end}}
+    </article>
+    {{end}}
+  </section>
+  {{end}}
+  <p id="glossary-none" class="muted" hidden>No term matches.</p>
+</div>
+<script defer src="/static/glossary.js"></script>
+{{template "foot"}}

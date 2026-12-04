@@ -1,0 +1,77 @@
+/* The light-skill theme, plain and light.  A near-white page with near-black text and
+   light grey borders, white cards with large rounded corners, and terracotta as the one
+   accent: links, selections and checked boxes.  The buttons are white, with a light border
+   and small rounded corners.  The comments of the light theme state the roles of the
+   tokens. */
+:root[data-theme="light-skill"] {
+  color-scheme: light;
+  --bg:    #fafafa;
+  --fg:    #0a0a0a;
+  --muted: #737373;
+  --line:  #eaeaea;
+  --card:  #ffffff;
+
+  --critical: #7c3aed;
+  --high:     #dc2626;
+  --medium:   #f59e0b;
+  --low:      #a16207;
+  --unknown:  #a3a3a3;
+
+  --accent: #b85427;
+  --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --link: var(--accent);
+  --tab-on-bg: var(--accent-tint);
+  --on-border: var(--accent);
+  --clean:  #10b981;
+  --clean-text: #047857;
+  --red-text: #dc2626;
+  --failure: #b91c1c;
+  --warning-bg: #fbf1e4;
+  --warning-fg: #0a0a0a;
+
+  --float-bg: #ffffff;
+  --float-blur: none;
+  --float-shadow: 0 8px 24px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .04);
+  --float-border: var(--line);
+  --float-field-bg: #fafafa;
+  --placeholder: #8a8a8a;
+  --float-hover-bg: var(--accent-tint);
+  --float-hover-fg: var(--fg);
+  --radius-float: 12px;
+  --radius-tip: 8px;
+  --dialog-backdrop: rgb(0 0 0 / .2);
+
+  --pressed-bg: rgb(0 0 0 / .06);
+  --pressed-scale: 1;
+
+  --button-bg: #ffffff;
+  --button-border: var(--line);
+  --button-border-width: 1px;
+  --button-shadow: 0 1px 2px rgb(0 0 0 / .05);
+  --button-blur: none;
+  --button-hover-bg: #f4f4f5;
+  --button-radius: 6px;
+
+  --page-image: none;
+  --result-image: none;
+  --header-bg: rgb(250 250 250 / .8);
+  --box-bg: #ffffff;
+  --box-border: var(--line);
+  --box-border-width: 1px;
+  --box-radius: var(--radius-float);
+  --box-hover-bg: #faf8f4;
+  --timeline-bg: #ededed;
+  --timeline-shadow: inset 0 6px 8px -4px rgb(0 0 0 / .12),
+                     inset 0 -1px 0 rgb(255 255 255 / .8);
+  --scrollbar-color: auto;
+  --timeline-scrollbar-color: #c2c2c2 transparent;
+
+  /* The checkboxes are drawn by the page: white with a grey border, and when checked,
+     terracotta with a white check mark, Lucide's check. */
+  --checkbox-appearance: none;
+  --checkbox-size: 13px;
+  --checkbox-border: #c7c7c7;
+  --checkbox-bg: #ffffff;
+  --checkbox-checked-bg: var(--accent);
+  --checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}

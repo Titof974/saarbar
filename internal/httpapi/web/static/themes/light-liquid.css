@@ -1,0 +1,76 @@
+/* The light-liquid theme: a light theme after Apple's Liquid Glass.  The colours follow the
+   palette of macOS system colours on a neutral almost-white grey ground.  The floating
+   windows are slightly transparent glass: they blur and saturate what lies behind them,
+   and stand off the page with a soft shadow and a light rim.  The comments of the light
+   theme state the roles of the tokens. */
+:root[data-theme="light-liquid"] {
+  color-scheme: light;
+  --bg:    #fafafa;
+  --fg:    #1d1d1d;
+  --muted: #6b6b6b;
+  --line:  #dedede;
+  --card:  #ffffff;
+
+  --critical: #a845d6;
+  --high:     #ff3b30;
+  --medium:   #ff9500;
+  --low:      #a2845e;
+  --unknown:  #8e8e8e;
+
+  --accent: #0068d6;
+  --accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+  --link: var(--accent);
+  --tab-on-bg: var(--accent-tint);
+  --on-border: var(--accent);
+  --clean:  #9fdcae;
+  --clean-text: #248a3d;
+  --red-text: #d70015;
+  --failure: #b0001e;
+  --warning-bg: #ffecc7;
+  --warning-fg: #1d1d1d;
+
+  --float-bg: rgb(255 255 255 / .70);
+  --float-blur: blur(10px) saturate(180%);
+  --float-shadow: 0 10px 30px rgb(0 0 0 / .10), 0 1px 3px rgb(0 0 0 / .06),
+                  inset 0 1px 0 rgb(255 255 255 / .9);
+  --float-border: rgb(255 255 255 / .6);
+  --float-field-bg: rgb(0 0 0 / .035);
+  --placeholder: #757575;
+  --float-hover-bg: rgb(0 0 0 / .07);
+  --float-hover-fg: var(--fg);
+  --radius-float: 18px;
+  --radius-tip: 10px;
+  --dialog-backdrop: transparent;
+
+  --pressed-bg: rgb(0 0 0 / .07);
+  --pressed-scale: 1;
+
+  --button-bg: var(--card);
+  --button-border: var(--line);
+  --button-border-width: 1px;
+  --button-shadow: none;
+  --button-blur: none;
+  --button-hover-bg: var(--card);
+  --button-radius: 999px;
+
+  --page-image: none;
+  --result-image: none;
+  --header-bg: transparent;
+  --box-bg: #fcfcfc;
+  --box-border: var(--line);
+  --box-border-width: 1px;
+  --box-radius: var(--radius-float);
+  --box-hover-bg: #ffffff;
+  --timeline-bg: transparent;
+  --timeline-shadow: inset 0 6px 8px -4px rgb(0 0 0 / .12),
+                     inset 0 -1px 0 rgb(255 255 255 / .8);
+  --scrollbar-color: auto;
+  --timeline-scrollbar-color: #c8c8c8 transparent;
+
+  --checkbox-appearance: auto;
+  --checkbox-size: auto;
+  --checkbox-border: transparent;
+  --checkbox-bg: transparent;
+  --checkbox-checked-bg: transparent;
+  --checkbox-check: none;
+}

@@ -1,0 +1,118 @@
+{{define "head"}}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} — saarbar</title>
+<link rel="icon" type="image/svg+xml" href="/static/appicon.svg">
+<link rel="stylesheet" href="/static/themes/light.css">
+<link rel="stylesheet" href="/static/themes/dark.css">
+<link rel="stylesheet" href="/static/themes/light-liquid.css">
+<link rel="stylesheet" href="/static/themes/light-skill.css">
+<link rel="stylesheet" href="/static/themes/dark-blue.css">
+<link rel="stylesheet" href="/static/themes/dark-green.css">
+<link rel="stylesheet" href="/static/themes/light-green.css">
+<link rel="stylesheet" href="/static/themes/light-slate.css">
+<link rel="stylesheet" href="/static/themes/dark-slate.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme-init.js"></script>
+<script defer src="/static/layout.js"></script>
+</head><body>
+<div class="shell">
+<aside class="sidebar">
+<div class="sidebar-top">
+<a class="brand" href="/dashboard"><img class="brand-mark" src="/static/appicon.svg" alt="" width="28" height="28" data-testid="sidebar-brand-mark">sårbar<small>{{version}}</small></a>
+<button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-expanded="false" aria-controls="sidebar-menu" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+</div>
+<div class="sidebar-menu" id="sidebar-menu">
+<button type="button" id="finder-open" class="finder-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5"/></svg><span>Search</span><kbd id="finder-key">Ctrl K</kbd></button>
+<nav class="site" aria-label="Pages">{{$title := .Title}}
+{{- range $i, $s := nav}}
+<h2 class="nav-heading">{{$s.Name}}</h2>
+{{- range $s.Items}}
+<a href="{{.Path}}"{{if eq .Title $title}} aria-current="page"{{end}}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{.Icon}}"/></svg><span>{{.Label}}</span></a>
+{{- end}}
+{{- if eq $i 1}}
+{{- with navProjects}}
+<div id="nav-projects" hidden><h2 class="nav-heading"><button type="button" id="projects-toggle" aria-expanded="false" aria-controls="projects-panel"><svg class="icon folder" viewBox="0 0 24 24" aria-hidden="true"><path d="{{.Icon}}"/></svg><span>projects</span> <span class="projects-count"></span><svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></h2>
+<div id="projects-list" class="projects-list" hidden></div></div>
+{{- end}}
+{{- end}}
+{{- end}}
+</nav>
+<div class="sidebar-foot">
+<button type="button" id="account-open" class="account-open" popovertarget="account-menu" aria-expanded="false"><span class="account-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.5 20.5c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5"/></svg></span><span class="account-name">preferences</span><svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+<div id="account-menu" class="account-menu" popover>
+<p id="account" class="account" hidden></p>
+<label class="account-field"><span>time zone</span>
+<select id="timezone" title="the zone dates are shown in" data-configured-zone="{{.Timezone}}">
+  <option value="{{.Timezone}}">{{.Timezone}}</option>
+  {{if ne .Timezone "UTC"}}<option value="UTC">UTC</option>{{end}}
+</select></label>
+<label class="account-field"><span>theme</span>
+<select id="theme" title="the theme of the page">
+  <option value="">system</option>
+  <option value="light">light</option>
+  <option value="dark">dark</option>
+  <option value="light-slate">light-slate</option>
+  <option value="dark-slate">dark-slate</option>
+  <option value="light-liquid">light-liquid</option>
+  <option value="light-skill">light-skill</option>
+  <option value="dark-blue">dark-blue</option>
+  <option value="dark-green">dark-green</option>
+  <option value="light-green">light-green</option>
+</select></label>
+<a class="account-link" href="/api#connect">connect an agent</a>
+</div>
+<button type="button" id="sidebar-collapse" class="sidebar-collapse" aria-label="Collapse the sidebar"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14M16 9.5L13.5 12l2.5 2.5"/></svg><span>Collapse</span></button>
+</div>
+</div>
+</aside>
+{{- with navProjects}}
+<aside id="projects-panel" class="projects-panel" aria-label="your projects" hidden>
+<div class="projects-panel-head"><h2 class="nav-heading">projects <span class="projects-count"></span></h2>
+<button type="button" id="projects-close" class="projects-close" aria-label="Close the projects" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="projects-items" class="projects-items"><div id="projects-scroll" class="projects-scroll"></div>
+<a href="{{.Path}}" id="projects-manage"{{if eq .Title $.Title}} aria-current="page"{{end}} hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>{{.Label}}</span></a></div>
+</aside>
+{{- end}}
+<div class="page">
+<header><h1 class="page-title">{{.Title}}</h1></header>
+{{with .Warning}}<div class="warning" role="alert">{{codeSpans .}}</div>{{end}}
+<button id="reload-notice" type="button" hidden
+        title="The server runs another version of this page">Reload the page</button>
+{{end}}
+{{define "branchfilter"}}
+<form class="branch-filter" method="get" action="{{.Action}}">
+  <label>filter
+    <select name="source">
+      <option value=""        {{if eq .Source ""}}selected{{end}}>all</option>
+      <option value="dashboard" {{if eq .Source "dashboard"}}selected{{end}}>added</option>
+      <option value="request" {{if eq .Source "request"}}selected{{end}}>requested</option>
+      <option value="sbom"    {{if eq .Source "sbom"}}selected{{end}}>SBOMs</option>
+    </select>
+  </label>
+</form>
+{{end}}
+{{define "foot"}}
+</div>
+</div>
+<dialog id="notice"><p></p><form method="dialog"><button>OK</button></form></dialog>
+<dialog id="finder" aria-label="find">
+  <input id="finder-q" type="search" autocomplete="off" spellcheck="false" aria-label="find"
+    placeholder="Find a page, a project, a branch, a threat or a package…" aria-controls="finder-results">
+  <ul id="finder-results" role="listbox" aria-label="what is found"></ul>
+  <p class="muted finder-hint" id="finder-hint">Two letters or more: a CVE, a repository, a package.  ↑ ↓ to choose, Enter to open, Esc to close.</p>
+</dialog>
+</body></html>{{end}}
+{{define "projectMark"}}{{if .Slug}}<span class="swatch{{if .Big}} big{{else}} p{{projectColour .Slug}}{{end}}"{{if .Named}} title="{{.Name}}"{{else}}{{if not .Big}} title="{{.Slug}}"{{end}} aria-hidden="true"{{end}}>{{initial .Name}}{{with .Icon}}<img src="/v1/projects/{{$.Slug}}/icon?v={{.}}" alt="{{if $.Named}}{{$.Name}}{{end}}" loading="lazy">{{end}}</span>{{else}}<span class="swatch{{if .Big}} big{{end}} none"{{if .Named}} title="{{.Name}}"{{else}}{{if not .Big}} title="in no project"{{end}} aria-hidden="true"{{end}}>?</span>{{end}}{{end}}
+{{define "counts"}}
+<span class="counts fixed">
+{{- $c := . -}}
+{{- range severities -}}
+  {{- $n := count $c . -}}
+  {{- if gt $n 0}}<span class="sev {{.}}" title="{{.}}">{{$n}}</span>
+  {{- else}}<span class="sev zero" title="{{.}}">0</span>{{end -}}
+{{- end -}}
+{{- $i := ignored $c -}}
+<span class="sev ignored{{if eq $i 0}} zero{{end}}" title="suppressed by the checkout's scanner configuration">{{$i}}</span>
+</span>
+{{end}}

@@ -1,0 +1,287 @@
+# Address the API and the dashboards are served on.  Without auth.token the server only
+# accepts a loopback address, and then lets in whoever reaches it as its owner:
+# one person running it on their own machine needs nothing under auth.
+listen: 0.0.0.0:8080
+
+# The two paths a container mounts as volumes.  A relative path is taken from the directory
+# the server starts in.
+database: /var/lib/saarbar/saarbar.db
+workdir: /var/lib/saarbar/checkouts
+
+# Appended to, so it survives a restart.  Empty logs to stderr.
+log: /var/log/saarbar/saarbar.log
+
+# How often each branch is checked.
+default_period: 24h
+
+max_concurrent_checks: 4
+check_timeout: 20m
+
+# A failed check produced no result, so the branch retries after this delay rather than
+# forfeiting its period.  The delay doubles per consecutive failure, up to one period.
+retry_delay: 5m
+
+# Whether the first check of a branch notifies about everything it finds, or only
+# establishes the baseline.  Unset, it notifies.
+notify_on_first_check: true
+
+# The zone the dashboards show dates in, named as the IANA database names it.  A reader may
+# pick UTC instead, at the foot of the sidebar; the choice is their browser's and is not
+# stored here or in the database.  Dates are stored, served and notified in UTC whatever this
+# says.
+timezone: UTC
+
+# Where the osv-scanner binary is, when it is not on PATH.
+# scanner_path: /usr/local/bin/osv-scanner
+
+# Serving the API over TLS in the server rather than behind something that terminates it
+# keeps the session cookie marking itself secure and a request logged with the caller's own
+# address.  Both are needed, or neither.
+# tls:
+#   certificate: /etc/saarbar/tls/fullchain.pem
+#   key:         /etc/saarbar/tls/privkey.pem
+
+# How long a request for a check waits for it before answering with its number instead.
+request_wait: 5m
+
+auth:
+  # Every token here is of 32 characters at least: openssl rand -hex 32 makes one.
+  # Either interpolate it from the environment, which docker compose fills from .env:
+  token: ${SAARBAR_TOKEN}
+  # or read it from a file, which keeps it out of the process environment and out of
+  # `docker inspect`.  This is where a Docker or Kubernetes secret is mounted.  The two
+  # are exclusive.
+  # token_file: /run/secrets/saarbar_token
+
+  # Accepted only for asking for a check, so a workflow holding it can neither read the
+  # history of every repository nor replace what it is checked from.  A pipeline uploading
+  # its image's SBOM holds an integration's token held to its project, below.
+  request_token: ${SAARBAR_REQUEST_TOKEN}
+  # Accepted by /metrics only, for a Prometheus server.
+  # metrics_token: ${SAARBAR_METRICS_TOKEN}
+
+  # Programs with a token of their own, each accepted on the routes it names alone, as the
+  # router writes them, and recorded by its name: what it decides and notes is by that name,
+  # and its marks are its own.  It holds no role and sees every project on those routes, or
+  # only those its projects name.  A name is a lowercase word, never a login nor saarbar; a
+  # token is no other caller's.
+  # token and token_file are exclusive, as above.
+  # integrations:
+  #   - name: verifier
+  #     token_file: /run/secrets/saarbar_verifier_token
+  #     routes:
+  #       - GET /v1/threats
+  #       - GET /v1/threats/{id}
+  #       - GET /v1/organization/repositories
+  #       - POST /v1/threats/triage
+  #       - POST /v1/threats/{id}/notes
+  #   # One held to some projects, by slug, sees and acts on those alone: a pipeline that
+  #   # uploads its own image's SBOM.
+  #   - name: shop-images
+  #     token_file: /run/secrets/saarbar_shop_images_token
+  #     routes: ["PUT /v1/vulns/{repository}/{branch}/sbom"]
+  #     projects: [shop]
+
+  # The people always let in, by the address they sign in with on the public listener
+  # below, who add the others on the dashboard's access page.
+  # owners: [someone@example.org]
+
+  # The identity providers people sign in with on the public listener below.  Who signs in
+  # is the e-mail address the provider vouches for, held to the owners and users above.
+  # oidc:
+  #   providers:
+  #     - name: google                  # the callback is <public.url>/auth/google/callback
+  #       label: Google
+  #       issuer: https://accounts.google.com
+  #       client_id: 1234-abcd.apps.googleusercontent.com
+  #       client_secret: ${SAARBAR_GOOGLE_CLIENT_SECRET}   # or client_secret_file
+  #       # With Google, the account must also belong to the organization of the domain.
+  #       allowed_domains: [example.org]
+
+# A second listener, for a reverse proxy serving the public address.  It answers only the
+# proxy, reads the client's address from X-Forwarded-For, and lets people in by signing in
+# with auth.oidc; a bearer token is accepted in
+# the Authorization header alone.  The proxy terminates TLS.  trusted_proxies takes
+# addresses, or ranges no wider than a /8.
+# public:
+#   url: https://saarbar.example.org
+#   listen: 192.0.2.22:8081
+#   trusted_proxies: [192.0.2.4]
+
+# The organization whose repositories the dashboard offers when a branch is added.  The
+# repositories and branches to check are entered there, not here.
+github:
+  organization: <your-org>
+  # The token the API requests carry, and the clones of the repositories over HTTPS.
+  # Without it only the repositories the organization publishes are listed and fetched.  A
+  # fine-grained token with read-only Contents on the repositories to check is enough.  As
+  # above, either interpolate it or read it from a file, the two being exclusive.
+  token: ${SAARBAR_GITHUB_TOKEN}
+  # token_file: /run/secrets/saarbar_github_token
+
+smtp:
+  host: smtp.example.org
+  port: 587
+  from: saarbar@example.org
+  username: ${SMTP_USERNAME}
+  password: ${SMTP_PASSWORD}
+
+# Webhooks: a branch may post each message, as a JSON event, to an HTTPS address on one of
+# these hosts and no other, so that no one adding a webhook has the server post into its
+# own network.  Without hosts, no webhook can be added.
+# webhooks:
+#   hosts: [hooks.example.org]
+#   # Signs each body: X-Saarbar-Signature is sha256=<hex HMAC-SHA256 of the body>.
+#   secret: ${SAARBAR_WEBHOOK_SECRET}
+#   # secret_file: /run/secrets/saarbar_webhook_secret
+
+# Dependency-Track: its projects become SBOM subjects (dt-<project>/<version>), their audit
+# decisions VEX authored "Dependency-Track" (once vex.issuers is set, list it there for them
+# to suppress), their findings evidence beside the server's.  Read only.
+# dependency_track:
+#   url: https://dtrack.example.org
+#   api_key_file: /run/secrets/dtrack_key   # VIEW_PORTFOLIO and VIEW_VULNERABILITY
+#   # period: 1h
+#   # prefix: dt-
+#   # issuer: Dependency-Track
+#   # tags: [production]
+
+# Telegram: the bot a branch's Telegram chats are posted by.  Without its token, no
+# Telegram target is offered.  Slack, Microsoft Teams (through a workflow) and Discord need
+# nothing here: each target is its own webhook URL.
+# telegram:
+#   bot_token_file: /run/secrets/saarbar_telegram_bot
+
+# A check is dropped once it is both past keep_days and beyond the most recent
+# keep_checks of its branch.
+retention:
+  keep_checks: 200
+  keep_days: 365
+
+# The advisory watch reads the OSV feeds of the ecosystems the branches install, and matches
+# every advisory published or modified since against the packages each branch's last check
+# found.  A branch is notified as soon as an advisory affects it, rather than at its next
+# check, which then does not notify about it again.  Its first reading of a feed starts at
+# the most recent advisory: the history before it is what the checks report.
+advisories:
+  period: 15m
+  # disabled: true
+  # A mirror of OSV, in place of its own addresses: the index of modified advisories per
+  # ecosystem, and the API serving one by id.
+  # osv_index: https://osv-vulnerabilities.storage.googleapis.com
+  # osv_api:   https://api.osv.dev
+
+# The exploitation watch reads CISA's catalog of known exploited vulnerabilities and
+# FIRST's EPSS scores.  What CISA lists is notified first and marked, and a branch is told
+# when CISA lists a vulnerability it installs.  The severities are left as they are.
+exploitation:
+  period: 6h
+  # disabled: true
+  # Mirrors, in place of CISA's and FIRST's own addresses.  The EPSS file may be compressed.
+  # kev_url:  https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+  # epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
+
+# The article watch reads security articles as they are published, before any database
+# records what they report.  A model reads each article that names a package some branch
+# installs, says which packages it reports affected and at which versions, and the branches
+# installing an affected version are notified, the match marked unconfirmed.  Each source is
+# an RSS or Atom feed.  The sources are kept on the settings page: the section here becomes
+# the settings' own on the first start that names a source, after which the settings page is
+# where they change, and this section is only compared with it.
+# articles:
+#   period: 30m
+#   sources:
+#     - {name: oss-security, url: "https://seclists.org/rss/oss-sec.rss"}
+#     - {name: the-hacker-news, url: "https://feeds.feedburner.com/TheHackersNews"}
+#     - {name: aikido, url: "https://www.aikido.dev/blog/rss.xml"}
+#   # Unset, only the articles naming an installed package are read by the model.
+#   # prefilter: false
+#   # What the model reads per period, at most; past it, the rest waits, pending, for the
+#   # next period.  Unset, no bound.
+#   # budget:
+#   #   articles_per_cycle: 20
+#   #   tokens_per_cycle: 400000
+#   # The model that reads the articles is set on the settings page, which also gives one to
+#   # ask and to embeddings.  One named here becomes the settings' own on the first start;
+#   # after that, the settings page is where it changes.
+#   extractor:
+#     # ollama: a model this machine or another runs, nothing leaving it.  openai: the same
+#     # through an OpenAI-compatible server such as vLLM.  claude: the Anthropic API,
+#     # which reads the articles better.
+#     kind: ollama
+#     model: gpt-oss:20b                 # claude-opus-5-5 when the kind is claude; required for openai
+#     # url: http://localhost:11434      # the Ollama server, the OpenAI API up to /v1
+#     #                                  # (http://localhost:8080/v1), or a replacement for the Anthropic API
+#     # context: 32768                   # ollama and openai: tokens the model reads at once (for openai,
+#     #                                  # the server's own); a longer article is cut, keeping its start
+#     # effort: low                      # openai only: none, minimal, low, medium or high thinking first
+#     # api_key: ${ANTHROPIC_API_KEY}    # claude, or an openai server that asks for a key; unset, claude at its own address finds the credentials
+#     # api_key_file: /run/secrets/anthropic_api_key
+
+# The model that turns the articles and the threats into vectors, for search by meaning
+# (/v1/search).  The settings page sets it; one named here becomes the settings' own on the
+# first start, and period stays read from here.  Any OpenAI-compatible /v1/embeddings: Ollama's, llama.cpp's.  Unset, nothing
+# is embedded.  It runs well on a CPU: nomic-embed-text embeds about twenty articles a second.
+# embeddings:
+#   url: http://localhost:11434/v1
+#   model: nomic-embed-text
+#   # revision: v1.5                   # the server does not say it; a change re-indexes everything
+#   # document_prefix: "search_document: "   # unset, the model's own (nomic-embed-text, EmbeddingGemma)
+#   # query_prefix: "search_query: "
+#   # period: 10m
+
+# How the threats are assessed.  A threat's maturity on a branch is HIGH when an installed
+# version matches, nothing refutes it, and its evidence is of this quality at least (0-100).
+# threats:
+#   high_quality: 60
+
+# What the notification targets are told of each threat, by its maturity on the branch:
+# alert, at once; digest, in the day's digest; feed, on the threats page only.  A threat is
+# told again only when its maturity rises, the branch becomes affected, or it no longer
+# affects the branch after being told.
+# notifications:
+#   policy: {HIGH: alert, MEDIUM: digest, LOW: feed}
+#   precautionary: true               # a critical threat no database confirms: told at once
+#   digest_at: "09:00"                # in the configured timezone
+#   escalate_after: 24h               # a HIGH alert unacknowledged this long is told again; 0 never
+#   # immediate: true                 # everything at once, as before the policy
+
+# Where the threat graph is kept: the server's own database, or a PostgreSQL of yours.  It
+# is rebuilt from the records every period, so either can be dropped and built again.
+# graph:
+#   backend: sqlite                     # or postgres
+#   # postgres_url_file: /run/secrets/saarbar_graph_url   # postgres://user:password@host:5432/saarbar
+#   # period: 10m
+
+# Questions about the threats (/ask), answered by the article watch's model from the
+# evidence the server holds, citing it.  Without that model, a question gets its evidence.
+# ask:
+#   requests_per_hour: 30
+#   # tokens_per_hour: 200000
+#   # context_tokens: 6000              # the evidence given the model, at most
+#   # disabled: true
+
+# Research campaigns (/research), planned from chosen assets, search NVD's CVE records and
+# the RSS searches below for each package, and read what they find with the article watch's
+# model.  NVD takes five requests in thirty seconds, fifty with a key.
+# research:
+#   # nvd_api_key_file: /run/secrets/nvd_api_key
+#   # searches:                         # Google News unless set
+#   #   - name: google-news
+#   #     url: "https://news.google.com/rss/search?q={query}+when:{days}d&hl=en-US&gl=US&ceid=US:en"
+#   #     query: '"{name}" vulnerability'
+
+# Whose VEX statements suppress a finding: these issuers' (an OpenVEX author, a CSAF
+# publisher, a CycloneDX supplier).  A repository's own documents suppress only when their
+# issuer is listed, so with none listed they suppress nothing; untrusted_repository: false
+# takes them at their word whoever they name.  An uploaded document suppresses whoever
+# issued it until issuers is set.  The others are shown and suppress nothing.
+# vex:
+#   issuers: ["Red Hat Product Security", "acme api team"]
+#   # untrusted_repository: false
+
+# The secret key the API keys of the model providers are encrypted with, kept apart from the
+# database: 32 random bytes in base64, made once with openssl rand -base64 32.  Unset,
+# SAARBAR_SECRET_KEY is read; without either, a provider that needs a key cannot be saved.
+# secrets:
+#   key_file: /etc/saarbar/secret.key

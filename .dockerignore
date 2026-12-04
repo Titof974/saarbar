@@ -1,0 +1,32 @@
+# The build compiles ./cmd/saarbar and needs the module files and the source.  Everything
+# else only widens the context and lands in the build layer.
+
+# The version comes in as a build argument rather than from the repository.
+.git
+
+# Local to one machine, and secret: the bearer token, the monitored projects, the host
+# keys, the compose override that wires them in.
+.env
+.env.*
+deploy/
+docker-compose.override.yml
+
+# Read by the tests, which the image build does not run.  A stage that runs them would
+# have to take this back.
+testdata/
+
+# Neither compiled nor embedded.
+*.md
+Makefile
+Dockerfile
+.dockerignore
+.gitignore
+docker-compose.yml
+docker-compose.dev.yml
+config.example.yaml
+
+# Built here rather than in the image.
+/saarbar
+
+# Claude Code's own settings and sessions.
+.claude

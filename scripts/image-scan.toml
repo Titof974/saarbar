@@ -1,0 +1,9 @@
+# What the scan of the image accepts, each with why and until when.  An entry that
+# expires makes the scan fail again, so it is reviewed rather than forgotten.
+
+[[IgnoredVulns]]
+id = "GO-2026-5932"
+ignoreUntil = 2027-01-29
+reason = """golang.org/x/crypto/openpgp is deprecated and will not be fixed.  The \
+osv-scanner binary links it through its git support; saarbar does not import it.  \
+Review when osv-scanner drops the dependency or this expires."""

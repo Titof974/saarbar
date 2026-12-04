@@ -1,0 +1,86 @@
+/* The dark theme.  It declares the tokens of the light theme; the comments there state
+   their roles. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:    #222222;
+  --fg:    #d8d8d8;
+  --muted: #bcbcb6;
+  --line:  #5c5c63;
+  --card:  #333335;
+
+  --critical: #b833bd;
+  --high:     #d97676;
+  /* The HIGH maturity stamp, on the dark rows: the high level lightened. */
+  --maturity-high: color-mix(in srgb, var(--high) 65%, white);
+  --medium:   #cc8c14;
+  --low:      #9e7014;
+  --unknown:  #8c8c86;
+
+  --accent: #6ea3da;
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, transparent);
+  /* The text of the links: the colour of the comments of the Emacs theme damien-sombre,
+     #80b8c6, a little lighter. */
+  --link: #90c8d6;
+  --tab-on-bg: #383738;
+  --on-border: #a0a0a0;
+  --clean:  #5f9e5f;
+  --clean-text: #8fd18f;
+  --red-text: #d97676;
+  --failure: #e88080;
+  --warning-bg: #f2c08e;
+  --warning-fg: #1c1c1a;
+
+  --float-bg: var(--card);
+  /* The tooltips: the page, lightened. */
+  --tip-bg: color-mix(in srgb, var(--bg) 82%, white);
+  --float-blur: none;
+  --float-shadow: none;
+  --float-border: var(--line);
+  --float-field-bg: var(--bg);
+  --placeholder: #9a9a96;
+  --float-hover-bg: var(--bg);
+  --float-hover-fg: var(--fg);
+  --radius-float: 6px;
+  --radius-tip: 5px;
+  --dialog-backdrop: rgb(0 0 0 / .35);
+
+  --pressed-bg: rgb(255 255 255 / .1);
+  --pressed-scale: 1;
+
+  --button-bg: #343434;
+  --button-border: #4c4c4c;
+  --button-border-width: 1px;
+  --button-shadow: none;
+  --button-blur: none;
+  --button-hover-bg: #3e3e3e;
+  --button-radius: 999px;
+
+  --page-image: none;
+  --result-image: none;
+  --header-bg: transparent;
+  --box-bg: #303030;
+  --box-border: var(--line);
+  --box-border-width: 1px;
+  --box-radius: var(--radius-float);
+  --box-hover-bg: var(--card);
+  --timeline-bg: #141414;
+  --timeline-shadow: inset 0 6px 8px -4px rgb(0 0 0 / .6),
+                     inset 0 -1px 0 rgb(255 255 255 / .05);
+  --scrollbar-color: auto;
+  --timeline-scrollbar-color: #4c4c4c transparent;
+
+  /* The checkboxes are drawn by the page: black, and when checked, #202020 with a light
+     grey check mark, Lucide's check. */
+  --checkbox-appearance: none;
+  --checkbox-size: 13px;
+  --checkbox-border: var(--line);
+  --checkbox-bg: #000000;
+  --checkbox-checked-bg: #202020;
+  --checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8e8e8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+/* The buttons in the boxes of the tables are lighter than the others. */
+:root[data-theme="dark"] .wrap {
+  --button-bg:       #464646;
+  --button-hover-bg: #505050;
+}

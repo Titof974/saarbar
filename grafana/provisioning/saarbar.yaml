@@ -1,0 +1,12 @@
+# Grafana provisioning: mount this file under /etc/grafana/provisioning/dashboards/ and the
+# dashboards/ directory where `path` says.  Each dashboard asks which Prometheus data source to
+# read; the first is chosen unless one is picked.
+apiVersion: 1
+providers:
+  - name: saarbar
+    folder: Saarbar
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards/saarbar

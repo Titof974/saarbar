@@ -1,0 +1,123 @@
+/* The dark-green theme: a copy of dark-blue.
+   The page is blue-teal, the header a bar of teal glass.  The buttons are glass
+   capsules without a border, which shrink while pressed, and the menus are panels of teal
+   glass whose items turn blue under the pointer.  The comments of the light theme state the
+   roles of the tokens. */
+:root[data-theme="dark-green"] {
+  color-scheme: dark;
+  --bg:    #13545f;
+  --fg:    #f0f0f0;
+  --muted: #dde3f0;
+  --line:  rgb(255 255 255 / .18);
+  --card:  rgb(255 255 255 / .14);
+
+  --critical: #c85bcc;
+  --high:     #ec6a6e;
+  --medium:   #eda21a;
+  --low:      #a87a2a;
+  --unknown:  #8c8c86;
+
+  /* A blue and a red, lightened so that text in them stands out on the teal. */
+  --accent: #c4dcff;
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, transparent);
+  --link: var(--accent);
+  /* A selected pill is lighter than the tint of the accent. */
+  --tab-on-bg: color-mix(in srgb, var(--accent) 30%, transparent);
+  /* The border of a selected pill is the colour of the upper left of the area under the
+     timeline, --bg under the light of --result-image, lightened. */
+  --on-border: #4a8792;
+  --clean:  #85d28e;
+  --clean-text: #b4ecba;
+  --red-text: #ffb0a0;
+  --failure: #c0392b;
+  --warning-bg: #f2c08e;
+  --warning-fg: #1c1c1a;
+
+  --float-bg: color-mix(in srgb, #185e69 85%, transparent);
+  /* The tooltips: the page, lightened. */
+  --tip-bg: color-mix(in srgb, var(--bg) 82%, white);
+  --float-blur: blur(20px) saturate(180%);
+  --float-shadow: inset 0 0 0 1px rgb(255 255 255 / .16), 0 4px 16px rgb(0 0 0 / .5);
+  --float-border: transparent;
+  --float-field-bg: rgb(255 255 255 / .14);
+  --placeholder: rgb(255 255 255 / .55);
+  --float-hover-bg: #4a8fe7;
+  --float-hover-fg: var(--fg);
+  --radius-float: 10px;
+  --radius-tip: 7px;
+  --dialog-backdrop: transparent;
+
+  --pressed-bg: rgb(255 255 255 / .22);
+  --pressed-scale: .97;
+
+  --button-bg: rgb(255 255 255 / .14);
+  --button-border: transparent;
+  --button-border-width: 1px;
+  --button-shadow: inset 0 1px 0 rgb(255 255 255 / .1),
+                   inset 0 0 0 1px rgb(255 255 255 / .14), 0 1px 1px rgb(0 0 0 / .15);
+  --button-blur: blur(16px) saturate(120%);
+  --button-hover-bg: rgb(255 255 255 / .22);
+  --button-radius: 999px;
+
+  --page-image: none;
+  /* The area under the timeline is lit from its upper left: a light fading from that
+     corner, over a shade that darkens towards the lower right. */
+  --result-image: radial-gradient(farthest-corner at 0 0, rgb(255 255 255 / .12), transparent 65%),
+                  linear-gradient(to bottom right, transparent 30%, rgb(0 0 0 / .4));
+  --header-bg: color-mix(in srgb, #16556b 72%, transparent);
+  --box-bg: #f2f2f2;
+  --box-border: rgb(168 240 192 / .5);
+  --box-border-width: 1.5px;
+  --box-radius: var(--radius-float);
+  --box-hover-bg: #f9f9f9;
+  --timeline-bg: rgb(0 0 0 / .14);
+  /* The timeline is sunken into the page: a shadow under its top edge, and a light line
+     along its bottom edge. */
+  --timeline-shadow: inset 0 6px 8px -4px rgb(0 0 0 / .45),
+                     inset 0 -1px 0 rgb(255 255 255 / .14);
+  /* The thumb is the ground lightened, the track the ground darkened. */
+  --scrollbar-color: #1e7482 #0b363e;
+  /* The track of the timeline's scroll bar is the background of the timeline. */
+  --timeline-scrollbar-color: #1e7482 transparent;
+
+  /* The checkboxes are drawn by the page: a box in the colours of the scroll bar's track,
+     and when checked, the ground of the page and a white check mark, Lucide's check. */
+  --checkbox-appearance: none;
+  --checkbox-size: 13px;
+  --checkbox-border: rgb(255 255 255 / .3);
+  --checkbox-bg: #0b363e;
+  --checkbox-checked-bg: var(--bg);
+  --checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+/* The boxes of the tables are light grey, so the text, the links and the lines in them are
+   dark. */
+:root[data-theme="dark-green"] .wrap {
+  --fg:     #1c1c1a;
+  --muted:  #55554f;
+  --line:   rgb(0 0 0 / .14);
+  --accent: #1d5fb4;
+  --link: var(--accent);
+  --red-text: #b42318;
+  --placeholder: rgb(0 0 0 / .45);
+}
+
+/* A menu in the box is a floating window, with the text of the page. */
+:root[data-theme="dark-green"] .wrap .menu-items {
+  --fg:       #f0f0f0;
+  --red-text: #ffb0a0;
+}
+
+/* The score cards of the global dashboard are the page, lightened, with the text of the
+   page.  Their border is darker than the boxes' until hovered, and green when hovered. */
+:root[data-theme="dark-green"] .overview .tile {
+  background: color-mix(in srgb, var(--bg) 90%, white);
+  --box-border: rgb(168 240 192 / .3);
+  --tile-hover-border: rgb(168 240 192 / .7);
+  --fg:     #f0f0f0;
+  --muted:  #dde3f0;
+  --line:   rgb(255 255 255 / .18);
+  --accent: #c4dcff;
+  --link: var(--accent);
+  --red-text: #ffb0a0;
+}

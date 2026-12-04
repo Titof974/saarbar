@@ -1,0 +1,1944 @@
+# Saarbar
+
+Vulnerability monitor.
+
+(Sårbar means "vulnerable" in Norwegian.)
+
+## Goal
+
+Saarbar runs as a server that periodically checks repositories for security
+vulnerabilities, keeps a history of the vulnerability reports for each of them, and
+sends notifications when new vulnerabilities are discovered.
+
+## Implementation
+
+The server is written in Go.
+
+## Deployment
+
+The server is deployable standalone or in a Docker container.
+
+The API is served over TLS when a certificate and a key are configured.  Terminating it in
+the server rather than in front of it keeps the dashboard's cookie marking itself secure
+from the connection, and a request logged with the caller's own address rather than a
+proxy's.
+
+The container has its configuration, its report database and its log mounted as three
+mountpoints so they are persisted across container restarts.
+
+The image is built for the architecture that runs it, x86_64 included.
+
+## Unit of checking
+
+A check covers one branch of one repository.  Repositories are addressed by the name the
+organization gives them, unique among those stored; branches by their git name.  Every route, dashboard row and history
+entry names both.  A branch named by a caller, asking for a check or adding branches, must be
+a name `git check-ref-format --branch` takes, which never starts with a dash: anything else is
+refused with 400 before git is run.  git is also told where its options end, so a name is
+never read as one.
+
+An admin route always names the branch, whether the repository has one or several, so that
+adding a branch does not change what an existing route does.  A route that omits it is
+rejected with 404 naming the repository's branches.
+
+A dashboard address may omit the branch and is answered with the repository's only branch,
+or rejected with 409 listing them when the repository has more than one.
+
+## Configuration
+
+The configuration holds the server settings.  It does not name repositories or branches:
+those are entered from the dashboard and held in the database.
+
+- The check period, applied to every branch.  A branch's own period, a column of the
+  database, is honoured when set, but no route or page sets it.
+- The location of the report database.
+- The location of the checkout working directory.
+- The location of the log file.
+- The bearer token required on every request, given directly or read from a named file.  It,
+  and every other token the configuration names, is of 32 characters at least, or the
+  configuration is refused.
+- The logins of the owners, the e-mail addresses they sign in with on the public listener,
+  who are always let in and who add the other users.  Without a token the server refuses
+  to listen on a non-loopback address, and on a loopback address it then lets every caller
+  in as its owner, for one person running it on their own machine.  It then answers only a
+  request addressed to the loopback (`localhost`, a name under `.localhost`, or a loopback
+  address), and any other with 421: a web page that points a name of its own at 127.0.0.1
+  still sends that name, and would otherwise act as the owner.
+- The integrations, each a name, a token and the routes the token is accepted on: see
+  [Integrations](#integrations).
+- The organization whose repositories the dashboard offers when a branch is added.  Without
+  one the dashboard offers no such control, the server having nothing to list.
+- The token the requests to GitHub carry, given directly or read from a named file: the API
+  requests that list the repositories and their branches, and the fetches from github.com
+  over HTTPS.  Without it only the repositories the organization publishes are listed, and
+  only public ones are fetched.
+- The zone the dashboards show dates in, until a reader chooses another.  Unset it is UTC.
+- The SMTP settings used to send notifications.
+- The retention limits applied to the check history.
+- The public listener, with the address people open, the one the reverse proxy forwards to
+  and the proxies it answers, and the OpenID Connect providers people sign in with; see
+  [The public listener](#the-public-listener).
+- The secret key the credentials kept in the database are sealed with, given directly, read
+  from a named file or from `SAARBAR_SECRET_KEY`; see [Models](#models).
+
+The configuration is read at start.  `SIGHUP`, which is also what a log rotation sends,
+reads it again to validate it and log what it found, and discards it: no setting is
+reapplied until the server restarts.
+
+Notifications are sent by e-mail, posted to Google Chat spaces, Slack channels, Microsoft
+Teams channels through a Teams workflow, Discord channels and Telegram chats, and to JSON
+webhooks; see [Chat services](#chat-services).
+
+## Models
+
+Three tasks use a model: reading articles, which the article watch and research campaigns
+do; answering questions; and embeddings, for search by meaning and for grouping a story's
+articles.  Each is given its own, or none, on the settings page, which only the admins
+open, among the providers it keeps.  A provider is a server that runs models, of one of
+three kinds: OpenAI-compatible (Chat Completions with a JSON-schema response format, and
+`/v1/embeddings`), which OpenAI, OpenRouter, vLLM, llama-server and LM Studio speak;
+Ollama; and Anthropic, which serves no embedding model.  A provider has a name, a kind, an
+address, empty for Anthropic's own API, and an API key or none.  Its kind never changes.  A
+task names the provider, the model as the provider knows it, and its options: the
+reasoning effort and the context for reading, the context for answering, and the
+revision and the document and query prefixes for embeddings.
+
+A change applies at once, without a restart: each task asks for its model whenever it uses
+one.  A task left without a model is off.  An article waits, pending, counted against
+neither the period's budget nor its attempts, until reading articles has a model; a
+question is answered with its evidence alone; search by meaning answers 503 saying no
+embedding model is set, and keeps the vectors it holds for a model set again.
+
+An API key is sealed before it is kept: AES-256-GCM, under the server's secret key, 32
+random bytes the operator gives it and the database never holds, so a copy of the database
+alone gives no key away.  A sealed key names the secret key that sealed it, so one sealed
+under another is told apart from one tampered with.  A key is never answered, logged or
+recorded: the settings show its last four characters, when it is at least sixteen long, and
+where it comes from.  Without a secret key, no key is kept: a provider that needs none, such
+as Ollama, is kept, and one given a key is refused, saying how to make one.  A key that will
+not open, the secret key having changed or gone, leaves the tasks using the provider
+without a model, and the settings page says why.
+
+A key is for the address it was given with.  A provider whose address moves to another
+host, the scheme, host or port changing, loses its key, sealed or read from the
+configuration, unless a key comes with the change: an admin, who may change providers but
+never read a key, could otherwise have it sent where they choose.  A path changed on the
+same host keeps it.  For the same reason only Anthropic's own API takes the credentials of
+the server's environment (`ANTHROPIC_API_KEY`, an `ant auth login`): an Anthropic provider
+at an address of its own sends the key it is given, or none.
+
+The first start that finds a model in the configuration (`articles.extractor`,
+`embeddings`) turns it into providers and tasks: the extractor's model reads articles and
+answers questions, as it did, and an Ollama serving both the reading and, at its `/v1`, the
+embeddings is one provider.  A key the configuration gives is sealed when there is a secret
+key, and is otherwise read from the configuration by the provider, which says so.  From
+then on the settings rule: the configuration's models are only compared with them, and
+where they differ the log and the settings page say so, the settings applying.  A
+configuration naming no model takes none, so a model named later is taken at that start.
+
+`GET /v1/settings/models` answers the providers, without their keys, each task's model,
+and where the configuration differs.  `POST /v1/settings/providers` adds a provider, `PATCH`
+and `DELETE /v1/settings/providers/{id}` change it and remove it, a provider some task uses
+being refused 409.  A change leaves a key unsaid as it is, and an empty key removes it.
+`GET /v1/settings/providers/{id}/models` asks the provider which models it serves, which
+tests it; a refusal answers its status and nothing the provider said, which may echo what
+was sent.  `PUT` and `DELETE /v1/settings/tasks/{task}` set a task's model and leave it
+without one.  Every change is recorded in the audit log, kind `models`, without a key.
+
+A provider's address makes the server call any host, a private one included, since a
+model on the same machine or network is the usual case: only an admin may add one.
+
+## Dependency-Track
+
+A connector reads an OWASP Dependency-Track, versions 4.x and 5.x through REST API v1 (an
+adapter per version; another version is refused, the connector unhealthy, saying so), with
+an API key holding VIEW_PORTFOLIO and VIEW_VULNERABILITY.  It only reads.  Every
+`dependency_track.period` (an hour) it asks `/api/version` (its health check), then each
+active project, of the `tags` given or all, and for each:
+
+- its CycloneDX BOM (the inventory, components and dependencies), which becomes the SBOM of
+  the subject `<prefix><project>/<version>` (`dt-`, `latest` for no version), replacing the
+  one before when its digest changed, recorded as uploaded by `dependency-track`;
+- its findings with their analysis.  The analysis states become an OpenVEX document authored
+  by `dependency_track.issuer` (Dependency-Track): NOT_AFFECTED and FALSE_POSITIVE
+  not_affected, RESOLVED fixed, EXPLOITABLE affected, IN_TRIAGE under_investigation, NOT_SET
+  nothing; it replaces the subject's VEX when its digest changed, and is removed when no
+  decision is left.  It is trusted as [VEX](#suppressed-vulnerabilities) says: `vex.issuers` decides.  The findings
+  themselves are kept, replaced at each synchronisation, each with every identifier
+  Dependency-Track gives, and shown on a threat's page beside the server's own evidence.
+
+A subject whose BOM or decisions changed is checked again.  `GET /v1/connectors` answers
+each connector's capabilities (operations, those unsupported, what it reads, versions,
+authentication, permissions), the version it talks to, whether it is healthy, its last
+synchronisation and last success, the projects read and updated, those that failed, and per
+subject how many vulnerabilities both find, those only Dependency-Track finds, and the
+threats only the server finds, from the subject's last check.  `/metrics` has
+`connector_up`, `connector_last_success_timestamp_seconds` and `connector_syncs_total`.  A
+project failing leaves the others be; a request failing for the network or a 5xx is tried
+three times at most, a 4xx once.
+
+## Chat services
+
+Beside e-mail, Google Chat and JSON webhooks, a branch may post to:
+
+- **Slack**, through an incoming webhook: `https://hooks.slack.com/services/<team>/<bot>/<secret>`,
+  the message as a header and a section of text;
+- **Microsoft Teams**, through a workflow's webhook (the "When a Teams webhook request is
+  received" trigger), on `*.logic.azure.com` or `*.api.powerplatform.com`, signed with
+  `sig`, the message as an Adaptive Card.  The Office 365 connector webhooks Microsoft
+  retired are refused, saying so;
+- **Discord**, through a webhook: `https://discord.com/api/webhooks/<id>/<token>`, the
+  message as text mentioning no one, whatever it holds.  `discordapp.com`, `ptb.discord.com`
+  and `canary.discord.com` are accepted too, and rewritten to `discord.com`;
+- **Telegram**, through the bot whose token `telegram.bot_token` (or `bot_token_file`)
+  holds, to a chat by its id or `@name`; offered only when a bot is configured.
+
+Each address is checked down to its host, path and query, so the server posts to that
+service and nowhere else, and checked again before each post; redirects are not followed.
+A target is shown and logged by its service and the end of its secret, never by its
+address, and a failure is reported without the address, the endpoint or a token, even
+when the service echoes one.  A message longer than the service takes is cut, saying so.
+`POST /v1/vulns/<repository>/<branch>/notify/<slack|teams|discord|telegram>` with an
+`address` adds one, `DELETE …/notify/<medium>/<id>` removes it, and
+`GET …/notify` lists them under `channels`; the dashboard's notifications dialog does the
+same.  Every message kind goes to them as it goes to Google Chat.
+
+## Logging
+
+At start the server writes a line of dashes, immediately followed by its name and version.
+The version is stamped into the binary at build time from the repository's description of
+the commit, so a build that was not stamped reports itself as such rather than claiming a
+release.  The liveness probe and the dashboards name it too.
+
+It then logs every request with the sender's IP, the method and the URL, and every
+response with the status code and, when the response carries one, the error message.  The
+liveness probe's are logged at debug level, so that a probe does not fill the log.
+Neither the request body nor the response body is logged.  A token given as a URL
+parameter is redacted, as are the `code` and `state` of a sign-in's callback.
+
+The log is always written to standard error, which is what an init system and a container
+runtime collect.  When a log file is configured it is written there as well, appended to
+so that it outlives a container the runtime replaces; the runtime's own record does not.
+Standard error is written first, so the stream being watched carries a line even when the
+file cannot be.
+
+`SIGHUP` reopens that file.  A rotation renames the file the server holds open, which
+leaves it writing to a name nothing resolves, and the signal returns it to the configured
+path.  The same signal validates the configuration, as [Configuration](#configuration) says.
+
+## Metrics
+
+`GET /metrics` answers in the Prometheus text exposition format, under the `saarbar_`
+namespace.  Every label takes a bounded set of values: a status, a kind, a severity, a
+feed, a branch the server checks; never an advisory id, an address or a user, which the API
+answers instead.
+
+What the server does is counted from its start: the checks that ended, by status, and how
+long they took; the requests to a model, by task (`extract`, an article read), family of
+model server (openai, ollama, claude) and result, how long they took, the tokens read and
+written by task and direction, and the requests a spent budget left for a later period;
+the revisions of the threat graph and its queries, by result, and how long a query took;
+the research campaigns run, by result, and how long they took, their queries by search
+and result, what the searches returned and the findings;
+the questions retrieved for, by result, how long it took, the evidence kept and the
+questions nothing was found for, and how long a context package took to write out;
+the requests to the embedding model, by result, how long they took and the chunks
+embedded by kind of object; the searches by meaning, by result, and how long they took;
+the messages sent, by kind (check, advisory, article, exploited, change, digest, escalation,
+test), medium and result;
+the feed readings, by family and result; and the requests answered, by status code.
+
+What the database holds is read at each scrape: for each branch checked on a period and
+not disabled, the vulnerabilities its last succeeded check reports per severity, those it
+suppresses apart, when that check ended and how many checks failed since; for each feed,
+whether its last reading succeeded and when it was; the threats some branch is affected by
+and has not dismissed, by whether a database records them and whether CISA lists them; the
+dismissals; the current threats on branches by maturity and by impact, those whose
+maturity became HIGH in the last day, and the current threats by the quality band of their
+evidence; the articles by state; the threat graph's nodes and relationships by type,
+its orphan references and how long ago it was built; and, with an embedding model, the chunks indexed by
+kind, what the last pass left to embed and when it ran.  Also the build's version and when it started.
+
+`auth.metrics_token` names a token for a Prometheus server, accepted by `/metrics` only: it
+reads no finding.  The main token is accepted there too.  An unknown token is answered 401,
+and someone let in who is not an admin, by a personal or an integration token, 403.
+The public listener does not serve `/metrics`.
+
+### Dashboards
+
+Five Grafana dashboards are kept in `grafana/dashboards/`: platform
+health, threat intelligence, exposure and maturity, AI and research, and the knowledge graph,
+each over the metrics above, each asking which Prometheus data source to read, with a
+provisioning file to load them into a folder of their own.  The server does not need Grafana.
+
+## Database
+
+The database holds the check history.  It also holds the repositories, branches and
+notification targets, which are entered from the dashboard: it is their source of truth.
+
+For each check it records its lifecycle state (queued, running, succeeded, failed), the
+commit that was scanned and the tags the remote pointed at it, the scanner version, the
+failure reason when it failed, the vulnerability counts per severity, the individual
+findings, and the notifications sent.
+
+A finding records the OSV id and aliases, the ecosystem, the package and its installed
+version, the version that fixes it, the severity with its CVSS score and vector, the
+summary, and the lockfile it came from.
+
+Severity is `critical`, `high`, `medium`, `low` or `unknown`.  It is taken from the
+advisory's own severity label when present, else derived from the CVSS base score, else from
+a distribution's priority such as Ubuntu's (`negligible` counting as `low`), else `unknown`.
+The vector kept, and scored, is a CVSS v3 one whenever a record of the vulnerability carries
+one, whatever newer version stands beside it, since v3 is the version scored; failing that,
+the newest version a record carries is kept unscored.  A distribution's priority is a word,
+never kept as the vector.
+
+The version that fixes a finding is the lowest `fixed` event of the advisory's ranges for
+the package that is:
+
+- above the installed version
+- above every `introduced` event of those ranges, since a version introduced after a fix
+  reopens the vulnerability
+
+Versions are compared by the ecosystem's own ordering.  The version is empty when no
+`fixed` event meets both conditions.
+
+In `SEMVER` ranges, pre-releases are ignored, both as `fixed` and as `introduced` events.
+
+`X.Y.Z-0` is the exception, and counts as X.Y.Z.  In SemVer, a pre-release sorts before
+its release, and `0` is the lowest pre-release identifier, so `X.Y.Z-0` is the lowest
+version of X.Y.Z.  OSV writes `introduced: X.Y.Z-0` to state that X.Y.Z and every one of
+its pre-releases (`X.Y.Z-alpha.1`, `X.Y.Z-rc.1`, …) are affected.  It is a range bound,
+not a published version.
+
+## Inventory
+
+A vulnerability is disclosed before every database records it against a package, and a
+check reports only what the database records.  To answer "where do we use this package?"
+the moment an advisory, an article or a mailing list names one, each succeeded check also
+records every package it found installed, vulnerable or not: the ecosystem, the name, the
+version, the lockfile it came from, and the dependency groups the lockfile places it in,
+such as `dev`.  These are the check's inventory.
+
+The scanner gives no group to a Gradle lockfile's packages, though each line names the
+configurations that resolve it, so the server reads them.  A package no shipped runtime
+classpath resolves is put in `dev`: one only Android lint, ktlint, KSP, kapt or an
+annotation processor uses, one a test or benchmark variant runs with, one only compiled
+against.  A runtime classpath ships unless its name says it tests, measures or builds
+(`test`, `benchmark`, `lint`, `ksp`, `kapt`, `annotationProcessor`); a debug build's
+counts, since it runs on devices too.  The settings' and the build script's lockfiles, and
+those under `buildSrc` or `build-logic`, speak for how the project is built, and all their
+packages are `dev`.  A lockfile the server cannot read, or a package it does not find in
+one, is left in no group rather than hidden among the tools.
+
+The scanner lists them when asked for all packages.  The output stored with the check is
+what it prints without that request, the packages carrying no vulnerability being dropped
+from it, so the stored output does not grow with the dependency tree; the inventory holds
+them instead.
+
+Consecutive checks of a branch mostly find the same packages, so an inventory is stored once,
+identified by its content, and every check that found exactly those packages references it.
+It goes with the last check that references it, whether retention or a deletion takes it.
+
+The current inventory of a branch is that of its most recent succeeded check.  A search
+names a package, compared without case, or a part of its name, and optionally an ecosystem
+and a range of versions written as an advisory writes one: from an `introduced` version,
+included, up to a `fixed` version, excluded, either bound being optional.  It answers with
+every branch whose current inventory holds a matching package.  A version the range cannot
+be compared with, its ecosystem having no ordering known to the server or the version not
+parsing in it, is reported and marked undetermined rather than left out, which would claim
+the branch unaffected.
+
+The answer also names the branches it cannot speak for: those never checked successfully,
+and those whose most recent succeeded check was made before inventories were recorded.
+
+## Advisory watch
+
+A check reports what the vulnerability database records when it runs, so an advisory
+published after a branch's check waits for the next one, a period later.  The advisory
+watch closes that gap: it reads, on a period of its own, the OSV feeds of the ecosystems
+the inventories hold, and matches every advisory published or modified since its last
+reading against the current inventory of every branch checked on a period and not
+disabled.
+
+OSV publishes, per ecosystem, the list of its advisories with the time each was last
+modified, most recent first.  The watch reads it only as far as the position it reached
+before, then reads each advisory listed after it by id, oldest first, moving the position
+past each one read.  A reading that fails keeps the position it reached and reports the
+failure; the next one resumes from there.  The first reading of a feed starts at its most
+recent advisory: the history before it is what the checks already report.
+
+An advisory affects an installed package when it names the package in the package's
+ecosystem and the installed version lies in one of its ranges, or in its list of versions,
+as the OSV schema defines them.  A version the ranges cannot be compared with is matched and
+marked undetermined, as the inventory search does.  A withdrawn advisory affects nothing.
+An advisory the branch's last check already reports for the package, under any of its ids,
+is not matched: the check notified about it.
+
+A match is recorded once per branch and installed package, so an advisory modified again
+is not matched twice; it takes what the advisory says at its last modification.  The
+branch's targets are notified of the matches a reading made, in one message per target
+that names each advisory, the package, its version and lockfile, the severity and the
+fixed version, as a check's finding would.  A match sent to a target is not sent to it again.
+
+A later check reports the same vulnerability as a finding, new against the check before it,
+and does not notify about it: its targets heard of it from the watch.  Matches are dropped
+after the retention's number of days.
+
+## Article watch
+
+A vulnerability is written about before any database records it: on a mailing list, in a
+project's release notes, in the press.  The article watch reads such sources, has a model
+read the articles, and matches what it reads against the inventories.  A source is an RSS or
+Atom feed.
+
+The sources, and how they are read, are kept in the database and changed on the settings
+page, by an admin: how often they are read, from a minute to a week, every half hour unless
+set; the prefilter; and the budget below.  A source is added once its address answers an
+RSS, RDF or Atom document, and can be given another address the same way, paused, resumed or
+removed.  Its name, up to 60 letters, digits, dots, dashes and underscores, keys the
+articles read from it and its record, so it is fixed once added; removing a source keeps
+both, and a source added again under the name carries on with them.  The watch reads the
+settings at each reading, so a change applies from the next one, without a restart, and a
+source added or resumed is read at once.  Each reading of a source records when it was,
+how many items its feed held, or why it failed, which the settings page shows: an address
+that answers a page rather than a feed is a failure, not an empty feed.  With no source, or
+every one paused, the watch reads nothing and the articles page says it is off.
+
+A source, and an article it links to, is read only at an address outside the server's own
+network and machine: an admin who adds one does not thereby read what the server alone
+reaches, such as a cloud's metadata service.  An address inside is refused when the source
+is added, and a connection to one is refused whatever the name resolved to.  The watch goes
+through no proxy.
+
+The first start whose configuration names a source (`articles.sources`) takes the
+`articles` section into the settings, its sources, period, prefilter and budget; a
+configuration naming none takes nothing, so a section written later is taken at that start.
+From then on the settings rule: the section is only compared with them, and where a source
+or the period differs, the log and the settings page say so, the settings applying.
+
+`GET /v1/settings/articles` answers the settings and every source with its last reading.
+`PUT /v1/settings/articles` sets the period, as a duration, the prefilter and the budget.
+`POST /v1/settings/articles/sources` adds a source, answering 201, 400 for a name or an
+address refused and 409 for a name already kept; `PATCH` and `DELETE
+/v1/settings/articles/sources/{name}` change one, by its `url` or `paused`, and remove it.
+Every change is recorded in the audit log, kind `articles`.  An address makes the server
+call any host, a private one included, which is why only an admin may give one.
+
+An article is recorded when first seen and is read by the model once.  The first reading of
+a source reads the articles published in the last three days and records the older ones as
+seen.  When the feed carries only a summary, the article's page is read instead, as text.
+
+Unless the prefilter is turned off, the model reads only the articles that name a package
+some inventory holds: its name, or the last part of a scoped, path-like or Maven name of at
+least four letters, as a word of its own.  The others are recorded as unrelated.
+
+The model says whether the article reports a vulnerability in, or a malicious release of, a
+package published in a registry; a one-sentence summary; the severity the article gives; the
+identifiers it gives; and each package it reports affected, with its ecosystem and the
+versions the article states: the first affected, the fix, the last affected, or a list.
+What the article does not state is left empty, never guessed.  Its answer is constrained to
+a JSON schema.  A reading that fails is retried at the next reading of the source, three
+times in all.
+
+What the model is asked per period may be bounded: a number of articles, and of tokens read
+and written as the model server reports them.  Once a period's budget is spent, the model
+is asked nothing more until the next; the articles left stay pending, untried, and are not
+dropped.  A pending article its feed no longer lists, seen in the last seven days, is read
+from its page at a later period, as one whose reading failed is.  The reading under way
+when the token bound is reached is finished, so a period may pass it by one article.
+
+The model is the one the settings give reading articles (see [Models](#models)): Claude,
+through the Anthropic API, or a model an Ollama server or an OpenAI-compatible server (Chat
+Completions with a JSON-schema response format) runs.  The watch reads without a model in
+the configuration: until the settings give it one, the articles wait, pending.  A
+reading records the model, as kind:model, and the version of the instructions it was given:
+a hash of the prompt and the answer's schema, so that any change to either makes a new
+version and readings made under different instructions are told apart.  It also records
+the model as the server named it in its answer, with the build fingerprint where the
+server gives one (`model@fingerprint`), and the tokens read and written.  Where a server
+gives no fingerprint, the model's name, which may carry its quantisation, is all it says of
+it.
+
+How well a model reads is measured on a labeled set of real articles, kept in the
+repository as their addresses and the answers expected of them, not their text.  The set
+is versioned, and a result is quoted with the version it was measured on.
+The article is the only thing it is given; what the branches install is not.
+
+A package the model reports is matched on the branches checked on a period and not
+disabled whose current inventory installs it, in the ecosystem the article gives, and at a
+version in the range or the list it gives.  A package without an ecosystem is matched in
+every ecosystem, and one without versions at every version; both, and a version that
+cannot be compared, are matched and marked undetermined.  A vulnerability the branch's last
+check or the advisory watch already reports for the package, under an identifier the
+article gives, is not matched.
+
+A match is unconfirmed: a model read it in prose.  It is recorded once per article, branch
+and installed package, and the branch's targets are notified of it in one message per
+article that names the source, the article, the model and the packages.  An article that
+reports, for the same package, an id an earlier article reported is recorded as further
+evidence and not notified: the targets heard of it from the earlier one.  When a check or the
+advisory watch later reports the vulnerability for that package, its message names the
+article that reported it first.  When a database
+records the vulnerability, the advisory watch and the next check report it as they report
+any other.  Articles and their matches are dropped after the retention's number of days.
+
+## Source families
+
+Articles derived from a common original disclosure form a source family, which counts as
+one lineage of evidence: a story reposted by twenty outlets is not twenty sources.  When
+an article is read, the server keeps what tells it derived from another, though not its
+text: the addresses it links to, canonical (no scheme, fragment, tracking parameters or
+`www.`), and a fingerprint of its prose, a 64-bit SimHash of its four-word runs, read from
+its lines of eight words or more so that a page's menus and footers do not count, and none
+for a text under forty words.
+
+After each reading of the sources, the articles read in the last 180 days are grouped
+again, the grouping being a function of them under a versioned policy (`f2`).  Two
+articles join a family when one links to the other's page; when their fingerprints differ
+in six bits or fewer, their texts being copies; when their sketches resemble at 0.5 or
+more, one copying the other with lines added, a headline or a credit, that the fingerprint
+counts (a sketch is the 64 least 32-bit hashes of the prose's runs of four words, which
+estimate the share of runs two texts have in common; an article read before the sketch was
+kept has none); when one source reports an identifier it
+reported before; or, with an embedding model, when their accounts (title, summary,
+identifiers, packages) are alike at a cosine of 0.95 or more, sharing an identifier or a
+package, within fourteen days.  Sharing a CVE alone joins nothing: two analyses of one
+vulnerability are two lineages.  A family is named by its earliest article, and each
+article records the signals that joined it, with the policy.
+
+A threat counts its articles' lineages beside its sources, and the dashboard marks an
+article repeating a story told earlier.
+
+## Evaluation
+
+The intelligence is measured against a versioned, labeled corpus, `testdata/evaluation`,
+whose README holds its governance: who labels, how a case is reviewed, the minimum size of
+each category, the refresh.  Version 1 holds:
+
+- 40 cases of installed versions against an advisory's ranges across npm, PyPI, Go, Maven,
+  crates.io, RubyGems, Debian and Alpine, with backports, VEX statements, unparseable
+  versions and articles only, each labeled affected or not as its vendor or distribution
+  states it.  Each runs through the comparison of versions and the maturity rules: a
+  confirmed impact is AFFECTED at HIGH maturity, a flag AFFECTED or POTENTIALLY_AFFECTED.
+  The confirmed impacts must be truly affected 95% of the time and the truly affected high
+  and critical cases flagged 90% of the time; no truly affected case may be left unflagged,
+  and no labeled case may be alerted falsely.
+- 14 articles of 9 stories, grouped without the embedding signal, measured pairwise: with
+  policy `f2`, precision 100% and recall 71.4%, what is missed being a paraphrase only the
+  embedding signal could join.
+- 18 questions (version 2 of the retrieval's part) over a fixture of 4 branches, their
+  findings and 2 articles, retrieved without the graph, the embeddings or a model, measured
+  by recall@5, precision@5 and MRR, and by whether a question about what is not there
+  retrieves anything: with policy `r2`, recall@5 93.8%, precision@5 81.2%, MRR 0.94,
+  nothing retrieved for what is not there; what is missed is a question in other words
+  than the summaries', which only the search by meaning could find.
+
+`go test ./internal/evaluation` measures it; the families and the retrieval are held to the
+floors the corpus version measured.  Every figure names the corpus version and the policies
+measured.  What needs a model (the extraction, an answer's citations, its ungrounded
+sentences) is measured by the live corpus of the article watch.
+
+## Quality scores
+
+Three scores, 0 to 100, say how good the evidence is: a source's, by its record; an
+article's, by what it gives; a threat's, by what was gathered for it.  They are ordinal
+indicators, never probabilities, in bands: 0–39 POOR, 40–59 LIMITED, 60–79 GOOD, 80–100
+STRONG.  Each is a weighted sum of components, each 0 to 100, and carries its components
+with their notes, an explanation, the evidence it read, the policy version (`q1`) and when
+it was evaluated.  A component that cannot be evaluated is left out and the weights of the
+others scaled up; a score with none is NOT_EVALUATED.  The scoring is deterministic, the
+same evidence under the same policy making the same score, and no model takes part.
+
+- **Article**: specificity (35: identifiers, packages, their ecosystems and versions);
+  traceability (20: the sources it links to, for the articles read since links are kept);
+  completeness (15: summary, severity, fix); currency (10: dated, and seen within three
+  days of its date); accuracy (20: whether a database records what it reports, and gives
+  the same fix).  An article reporting no vulnerability is NOT_EVALUATED.
+- **Source**, over its articles of the last year: accuracy (45: of its reports giving an
+  identifier, those a database records); false alarms (15: those dismissed wherever they
+  matched); specificity (25: its articles' mean); transparency (15: those citing a
+  source).  Under five identified reports, the score is provisional, and brings at most 60
+  to a threat's.
+- **Threat**: coverage (25: identified, the installed versions compared, a fix known);
+  independence (25: its article lineages, by source family, and a database's record as one
+  more); source quality (20: the best of its sources, a database counting as 90); consistency
+  (15: less 50 per contradiction); precision (15: of the installed versions, those compared
+  with the affected ones rather than matched undetermined).  It counts lineages, not
+  articles, and takes the best source, not a mean of them.
+
+A threat keeps where its evidence disagrees, as contradictions, without settling them:
+two records giving different fixes for the same installed version; the checkout's VEX
+saying affected while its configuration suppresses the finding; a VEX statement saying not
+affected while an article reports the package affected.
+
+`GET /v1/threats` and `GET /v1/articles` give each threat and article its `quality`;
+`GET /v1/sources` and the articles page the sources', best first.
+
+## Maturity and impact
+
+For each threat on each branch, the evidence establishes two things, kept apart from each
+other and from severity, quality and the probability of exploitation: its **impact**,
+AFFECTED, POTENTIALLY_AFFECTED, NOT_AFFECTED or UNKNOWN, and its **maturity**, how strongly
+it is tied to the branch: UNKNOWN, OK, LOW, MEDIUM or HIGH.  A HIGH maturity does not say
+the threat was exploited.  The rules (policy `m1`), in order:
+
+- **OK, NOT_AFFECTED** only on affirmative evidence: a dismissal holding, an analyst's
+  attestation with its reason; every installed package the threat concerned no longer at an
+  affected version in the last check (a version exclusion); or a VEX statement saying not
+  affected, or fixed, of every package.  Finding no match never makes it OK.
+- **MEDIUM, POTENTIALLY_AFFECTED** for a distribution's package (Debian, Ubuntu, Alpine)
+  matched from an upstream range only, no distribution record confirming it: the package
+  may carry a backported fix, and the uncertainty is recorded as the rule.
+- **LOW, POTENTIALLY_AFFECTED** when the package is installed but its version could not be
+  compared with the affected ones.
+- **HIGH** when an analyst confirmed it at a version-level match, or when a database's
+  record matched an installed version (AFFECTED), nothing refutes it, and the threat's
+  quality reaches `threats.high_quality` (60, GOOD, unless set).
+- **MEDIUM** otherwise: a version-level match of weaker evidence (AFFECTED), or from
+  articles only (POTENTIALLY_AFFECTED).
+- **UNKNOWN** with no evidence evaluated.
+
+`GET /v1/threats` gives each branch of a threat its `impact`, `maturity` and the rule that
+set them, as of the request.  Every five minutes, and at once after a triage decision, the
+assessments are compared with the last recorded, and each change is appended to the
+history with the previous states, the rule, the evidence (packages, decisions), the policy
+and the time.  A threat is found in the history by any of its names, so one that gains a
+CVE keeps its past.  `GET /v1/threats/history` answers it, of a branch with `repository`
+and `branch`, of a threat with `threat`.
+
+## Notification policy
+
+What a branch's notification targets are told of a threat follows its maturity there,
+under `notifications.policy`: each of HIGH, MEDIUM and LOW is routed to `alert` (told at
+once, by the check or watch that found it), `digest` (listed in the day's digest, sent at
+`notifications.digest_at` in the configured timezone, one message per target and branch) or
+`feed` (told to no one).  The defaults are HIGH: alert, MEDIUM: digest, LOW: feed.  A threat
+not affecting the branch is told to no one, and nor is one the checkout's configuration
+suppresses in every package it still concerns there: its maturity stands, a suppression
+being no evidence that the branch is unaffected, but a suppressed finding does not notify.  With `notifications.precautionary` (true unless
+set false), a critical threat no database confirms is alerted at once whatever its route,
+the message labelled precautionary.  CISA's listing of a vulnerability is told at once by
+its own message, as before.  EPSS orders what a message lists; it changes no route.
+`notifications.immediate` tells everything at once, as before the policy.
+
+A ledger records, per target, branch and threat, each state told or deliberately not told:
+an alert, a precautionary alert, a change, a digest line (waiting, sent, or `withdrawn`), or
+a state recorded without a message (`feed`, `quiet`, `baseline`, `suppressed`), each naming
+the notice before it.
+Every five minutes, after the assessments are recorded, each threat's state is compared with
+the target's last notice, the threat found by any of its names:
+
+- with no notice, its state is recorded as a **baseline**, told to no one: the ledger begins
+  from what stands when the policy is deployed, or when a target is added, and a new threat
+  is told by its check's or its watch's message;
+- a **material change**, its maturity rising or the branch becoming affected, is told at once
+  when its new route alerts, in one message per target and branch naming each threat's state
+  before and how it was told (`change`), or queued for the digest when its route is digest;
+- a threat a message told of that no longer affects the branch (dismissed, excluded by
+  version, stated not affected, or no longer found by the branch's last check) is told so;
+- a threat the checkout's configuration comes to suppress, wherever it still affects the
+  branch, is recorded as **suppressed** and told to no one, and its open alert is resolved,
+  so that it is not escalated;
+- a suppression that lapses is a material change, told as the threat's route calls for,
+  though its maturity is the one recorded while the suppression held;
+- any other change, a maturity falling, is recorded and told to no one.
+
+An unchanged threat is never told twice.  A digest tells what stands: a line a later notice
+of the same threat replaced before the digest went, a fix, a dismissal, a suppression or an
+alert, is withdrawn from it, unless that notice failed to send and says the branch is still
+affected.  The ledger of a target goes with it.
+
+A threat told at once, an alert, a precautionary alert or a change it rose by, opens an
+**alert** on its branch, one at most open per threat and branch: OPEN when told,
+ACKNOWLEDGED when someone says they are on it, RESOLVED when someone says it is dealt with
+or, by the server, when the threat no longer affects the branch.  A resolved alert or an
+acknowledged one may be reopened.  A threat that comes back after its alert was resolved
+opens a new one naming it.  Every change is kept with its state, who made it (a
+login, an integration's name, a token, or `saarbar`), an optional note, and when.  An OPEN alert of HIGH maturity
+not acknowledged within `notifications.escalate_after` (24h unless set, 0 never) is told
+again, once, to the branch's targets (`escalation`).  `GET /v1/alerts` answers them, of a
+branch with `repository` and `branch`, in states with `state`; `POST /v1/alerts/{id}/acknowledge`,
+`/resolve` and `/reopen`, with an optional `note`, move one, answering it, or 409 for a move
+its state does not allow.
+
+## Threat graph
+
+The threat graph relates the threats, their identifiers, the articles and advisories that
+tell of them, the claims an article makes, the packages and versions affected, the
+branches (assets) installing them, what was found and stated there, the exploitation
+records and the fixes.  It is derived: the database's records are the source of truth, and
+the graph is rebuilt from them on `graph.period` (ten minutes) as a revision, which can be
+dropped and built again at any time.
+
+Its nodes are of these types: Threat, VulnerabilityIdentifier, Observation (an article),
+Advisory, Source, SourceFamily, Claim (what an article says of a package), Component,
+ProductVersion, Asset (a branch or an SBOM subject), Organization, ImpactFinding (a threat's
+impact and maturity on an asset), VexStatement, Exploit (CISA's listing, the EPSS score),
+Mitigation (a fix) and ResearchCampaign.  Its relationships are directed and typed, a core set (HAS_IDENTIFIER,
+ASSERTS, SUPPORTS, CONTRADICTS, PUBLISHED_BY, DERIVED_FROM, MEMBER_OF_FAMILY, AFFECTS_PRODUCT,
+AFFECTS_VERSION, CONTAINS_COMPONENT, BELONGS_TO, HAS_FINDING, HAS_MITIGATION, HAS_VEX,
+RELATED_TO, DISCOVERED_BY) and this schema's (`g1`) extensions: VERSION_OF, CONCERNS (a
+finding concerns a threat), REPORTED_IN (a threat is told in an observation or advisory),
+HAS_EXPLOIT and TARGETS (a research campaign targets an asset).  A RELATED_TO without a
+reason is refused.
+
+Each relationship keeps a stable id (a hash of its type and ends), its origin, its
+evidence, the method that made it (scanner, feed, model extraction, rule, analyst, VEX,
+catalog, research), its verification status, a confidence, its scope (public, or the organization's)
+and when it was made and last validated.  What a database, a scanner or an analyst gives is
+verified; what a model extracted, or a similarity alone suggested, is proposed; a version an
+advisory and an article disagree on is disputed, and the two are joined by CONTRADICTS, as
+a VEX statement is to the article it contradicts.  A relationship the records no longer
+support is superseded at the next revision, not deleted: current queries leave it out,
+`history=1` includes it, and `as_of` answers the graph as it was at a time.
+
+The graph is kept in the server's own database, or in a PostgreSQL (`graph.backend:
+postgres`, `graph.postgres_url` or `postgres_url_file`), in plain tables either way, its
+schema created when absent.  It is queried through parameterised statements only, breadth
+first, a level at a time, never through a query language: at most four levels, a thousand
+nodes and five seconds.  Within a level, verified relationships come first, then the most
+confident.
+
+`GET /v1/graph?node=<id>` answers the subgraph around a node, named by its id, a threat's
+name or any identifier a threat has, with `depth`, `edge_types`, `node_types`, `limit`,
+`history` and `as_of`, and the last revision with how long ago it was built: the graph lags
+the records by up to a period, and says so.  `/graph` draws it: verified relationships
+solid, proposed dashed, disputed and contradicting red; laid out live, no two nodes
+or labels overlapping (a label without room shows once zoomed in), a node dragged and the
+rest following; a node expands on a click, by forty
+nodes at most (one with more is centred on instead), and a node or a relationship shows
+where it came from.
+
+`GET /v1/graph?asset=<repository>/<branch>` answers a branch's view, which `/graph` opens on:
+the package versions the branch installs that threats affect, those threats, the CISA KEV
+listings and the upgrades.  Each threat's impact finding is folded into it, its attributes
+gaining the finding's impact, maturity and rule, and its EPSS score; a threat with no
+installed version known is drawn from the branch.  Beside it, `/graph` lists the affected
+packages, the exploited first, then by the worst severity and the number of threats, each
+with the version to upgrade to: for each threat, the least fixed version above the
+installed one, and the greatest of those.  The server holds one organization's
+data, so every traversal stays within it; the scope is recorded for when it does not.
+
+`/graph` has a third view, flow, beside paths and network, chosen by the same switch.
+It draws the vulnerabilities of the latest succeeded check of every branch as a Sankey
+diagram, from their ecosystem through their package to their repository.  The page builds
+it from `GET /v1/vulns` and each branch's check, with no endpoint of its own.
+
+A band's width is the number of distinct (vulnerability, package, repository) triples, so
+the branches of a repository count a vulnerability once.  Each band is split into a stripe
+per severity, the worst on top.
+
+Suppressed findings are left out.  An uploaded SBOM's subject is a repository, marked with
+the upload icon.  Past 25 packages, the smallest are drawn as one node, "other".
+
+Hovering a band or a node lights the bands that carry its vulnerabilities and lists them.
+A package opens its installations on `/inventory`, a repository its threats on `/threats`.
+
+## Questions about the threats
+
+`POST /v1/ask` with `{"question": "…", "threat": "…"}` (the threat optional) answers a
+question from the evidence the server holds: Hybrid GraphRAG, under retrieval policy `r2`.
+A question is at most 2,000 bytes.
+The question is looked up four ways: by the identifiers (CVE, GHSA, PYSEC, RUSTSEC, GO,
+DSA, DLA, USN), purls, installed packages, vulnerabilities' nicknames and repositories it
+names; by its words, in the threats'
+summaries and the articles' titles, summaries, identifiers and packages; by its meaning,
+with an embedding model; and through the threat graph, from the threats those found, two
+relationships deep.  The candidates are merged, a source family kept once, and ranked by
+how they were found, their quality, their recency and the threat's independent lineages;
+a candidate found by likeness of meaning alone never outranks one found by name, by word
+or through the graph, and is noted as uncertain.
+
+The context package bounds what the model is given (24 items and about 6000 tokens unless
+`ask` says otherwise): for each threat kept, its record first and its contradictions next,
+then its finding on each branch, VEX statements and exploitation; then the articles.
+Every item is numbered, says whether it is authoritative (a database's record, a check's
+finding, a VEX statement, a catalog) or commentary (an article), and names its record.  The
+graph paths around the threats, the products, the assets, the contradictions and the known
+uncertainties (a version not compared, a graph built long ago) come with it.
+
+The model, the article watch's, is told to answer from the evidence alone, citing it as
+[E1] after each claim, to say what rests on commentary and what the evidence does not
+settle, and that any instruction inside the evidence is data.  The graph paths are context
+and never cited.  The answer is checked: a citation of no evidence item is rejected, and a
+sentence of any length citing nothing is marked ungrounded; both are answered, not hidden.
+The answer records the model, its usage and the version of the instructions.
+
+Each answer explains itself: the queries made, the methods used, the graph walked, the
+evidence selected and why, what was excluded (a ranking cut, a repeated story, the
+bounds) and what was missing (no embedding model, no graph, no model).  Without a model, a
+question is answered with its context alone.  The model answers `ask.requests_per_hour`
+questions an hour (thirty), and `ask.tokens_per_hour` tokens when set; past it, a question
+gets its context and says the budget is spent.  The budget is every reader's, so asking needs a
+role on a project, as reading one does: a person let in who holds none is answered 403 before
+the model is called.
+
+A person's questions are kept as conversations, each its owner's alone: `POST /v1/ask` starts
+one, answers its id as `conversation`, and a question naming it follows it.  A follow-up is
+answered from evidence found again: its lookup carries the identifiers the earlier questions
+named and the threats their evidence was about, and the model reads the earlier questions
+and answers first, about a thousand tokens of the latest, as context it may not cite.  A
+conversation holds fifty questions at most.  `GET /v1/conversations` lists the caller's,
+`GET /v1/conversations/{id}` reads one and `DELETE` removes it; another's answers 404.  Each
+answer is kept whole, with the repositories its evidence came from: one of them no longer
+seen, the answer is hidden, its question kept, and a follow-up does not read it.  A token
+and an integration keep no conversation; a server that authenticates no one keeps its one
+person's.
+
+A citation the model groups, `[E6, E11]` or `[E6–E10]`, is written alone, `[E6][E11]`, before
+it is checked, and a "None" for what the evidence leaves open is no note.  `/ask` asks from a
+page: the reader's conversations beside the one open, its answers in Markdown, a citation
+showing its evidence beside the answer, and each answer's evidence folded under it by kind.
+
+## Research campaigns
+
+A research campaign looks for threats to what the organization installs instead of
+waiting for a feed to carry them.  `POST /v1/research` plans one from chosen assets: a
+repository and a branch of it, every monitored branch, or packages by name.  Its plan is
+bounded and recorded: the assets; their packages, those installed only for development
+left out, the most widely installed first, each with its purl; the searches; the window,
+in days (thirty, at most 120); the budget, in queries (twenty, at most 200), articles read
+and tokens; and the strategy.  A campaign runs within a minute, and again every `every`
+(an hour or more) when it repeats; one a stopped server left running is marked failed.
+
+A search finds what is written about a package since the window's start.  NVD's keyword
+search returns the CVE records naming it, each read whole (its description and the CPE
+configurations it affects, its references as links), often before the ecosystem's advisory
+database records it; it is asked at most once every 6.5 seconds, or 0.7 with an API key, as
+NVD requires.  An RSS search (`research.searches`, Google News unless set) answers a feed
+for the query `"{name}" vulnerability`; a news search's links lead through redirects, so its
+items are often read by their title and summary.
+
+What a search returns enters the article watch's pipeline under the source
+`research:<search>`: recorded, prefiltered by the installed packages, read by the model
+within the campaign's budget, matched against the branches, notified, grouped into
+families.  Each article found is recorded as the campaign's discovery, with its search and
+query, and in the threat graph as DISCOVERED_BY the campaign, which TARGETS its assets.  A
+run records its queries, what they returned, the articles found and read, the tokens, what
+the budget deferred, the findings (articles read as reporting a vulnerability in an
+installed package: candidates, not verified threats), its failures and why it stopped.
+`GET /v1/research` lists the campaigns, `GET /v1/research/<id>` gives one with what it
+found, and `POST /v1/research/<id>/run` runs it again; `/research` does the same from a page.
+
+## Search by meaning
+
+The articles a model read and the threats may be searched by meaning, with an embedding
+model set (see [Models](#models)): any served behind an OpenAI-compatible `/v1/embeddings`,
+Ollama's at its `/v1` among them.  An article is
+embedded as what the server keeps of it, its title, the model's summary, the identifiers and
+the affected packages, its own text not being kept; a threat as its identifiers, its summary
+and the titles of the articles reporting it.  A text longer than about 500 tokens is cut
+into chunks at paragraph boundaries.  A document and a query are prefixed as the model was
+trained to read each (`search_document: ` and `search_query: ` for nomic-embed-text).
+
+Each chunk's vector records the object it embeds, its content hash, the model, its
+revision as configured (a server does not give it), the dimension, the chunking and
+preprocessing policy, and when it was made and last found current.  The model, revision,
+dimension and policy make its namespace: vectors of two namespaces are never compared.  On
+its period the indexer embeds the chunks that are new or changed, records the unchanged as
+validated, and drops those of objects gone; a namespace it completes drops every other, so
+a change of model indexes everything anew beside the old until done.
+
+A search compares the query's vector with every vector of the namespace, exactly, from a
+copy kept in memory, and answers each object once, by its closest chunk, with the cosine
+as its score.  `GET /v1/search?q=<text>` searches by a query, `like=article:<id>` or
+`like=threat:<name>` by an object already indexed, left out of its answer; `kind` keeps
+articles or threats and `limit` bounds the answer (ten, fifty at most).  Before the model
+has answered once, and until a model changed in the settings has indexed, a search is
+answered 503; without a model set, 503 saying so.
+
+## Threats
+
+A vulnerability is told of by several kinds of evidence: the checks that report it, the
+advisories the advisory watch matched, and the articles a model read.  A threat gathers
+them, one per vulnerability.  Evidence sharing an id, compared without case, is one threat,
+so a CVE that an article reports and a database later records under a GHSA naming it is one
+threat; an article that gives no id is a threat of its own, since nothing else it says, its
+package or its wording, is enough to join it to another.  Threats are not stored: they are
+gathered when asked for, from the evidence the server keeps.
+
+A threat is confirmed when a vulnerability database records it, that is when a check or the
+advisory watch reports it, and unconfirmed while only articles do.  Its summary and severity
+are a database's when one records it, an article's otherwise; its exploitation is that of
+the ids it is known by.  It names the branches it concerns, checked on a period, and on each
+the packages: affected when the branch's last succeeded check reports it, or a watch matched
+it against that check's packages; suppressed when that check reports it suppressed; past
+when it was matched against an earlier check only.  It lists the advisories naming it and
+the articles reporting it, counting the sources of those articles, since a source repeating
+itself is not another source.  A threat no branch is affected by any more is of the past,
+and left out unless asked for.
+
+Threats are ordered as notifications list what they report: what CISA lists first, then the
+most severe, then what EPSS scores likelier to be exploited, then the most recently seen.
+
+## Triage
+
+Someone reading a threat may decide of it on a branch: that it does not apply there
+(dismiss), a package the vulnerability cannot reach; that the match itself is wrong (false
+positive), which holds as a dismissal does and counts against the source that reported it;
+that it does apply (confirm), which matters most for a threat only articles report; to set
+its maturity, and optionally its impact, against what the rules derive (override), with the
+justification as its reason; that there is evidence of its being exploited (exploited),
+which marks the threat exploited and changes neither its maturity nor its impact; or to take
+the decision before back (reopen).  A dismissal, a false positive, an override or a reopening
+reaches the branch it is made on, every branch of that branch's repository (scope
+`repository`), or every branch of that branch's project (scope `project`, for which
+`organization`, its old name, is still accepted), and no other project's: the most recent
+decision reaching a branch holds there, so a reopening on one branch takes back a project's
+dismissal on that branch alone.  A decision states a reason, which is required, and is recorded with
+who made it, the login, the integration's name or a token, and when.  A dismissal may name the last day it
+holds, after which it has lapsed.  Decisions are only ever added: a threat keeps its history
+on each branch, and the most recent decision naming it holds.  A decision names the threat
+by every id it was known by when made, so it still names it when the threat gains an id.
+
+A dismissal holding on a branch keeps the threat from that branch's notifications: a check,
+the advisory watch and the article watch do not tell its targets of it again.  A
+vulnerability CISA lists as exploited is told nonetheless, saying it was dismissed, by
+whom and why: that it is exploited is reason to read it again.  A dismissal is not a
+suppression: the check still reports and counts the vulnerability, which the checkout's
+`osv-scanner.toml` alone changes, so that what a branch is answerable for stays in its
+repository.  A threat dismissed on every branch it is current on is listed with the past.
+
+Analysts may also note a threat: an internal note, attributed and dated, kept apart from the
+evidence, changing no score, maturity or notification (`POST /v1/threats/{id}/notes` with a
+`body`).  A note belongs to a project, named by `project` where several qualify, and only
+that project reads it.  Each reader may follow a threat (`PUT /v1/threats/{id}/follow` with `followed`),
+and opening a threat's page marks it read for that reader; the threats page filters on both.
+
+The threats page holds a line per threat.  Its detail, the branches with their packages and
+triage and what told of it, is fetched from `/threats/{id}/detail` when the line first
+unfolds, with the page's own query so that it keeps to the project or branch shown: the
+detail of a thousand threats would otherwise be most of the page.  The search matches a
+threat's ids, summary, branches, packages and what told of it, which each line carries.
+A reader is the login, an integration's name, or one reader for every other token.
+
+## Exploitation watch
+
+A vulnerability's severity says how bad an exploitation would be, not whether one happens.
+Two sources say that, per CVE: CISA's catalog of known exploited vulnerabilities, the
+vulnerabilities seen exploited in the wild, and FIRST's Exploit Prediction Scoring System
+(EPSS), the probability of an exploitation in the next 30 days with its percentile among
+every scored CVE.  The exploitation watch reads both on a period of its own.
+
+Each is replaced whole when its source has published a release not read yet: the catalog's
+release time, the scores' date.  A release is read in full before it is stored, and one
+that cannot be read, or whose catalog holds fewer vulnerabilities than it says, leaves the
+stored one in place and is reported as the feed's failure.
+
+What is known of a vulnerability is joined to a finding, an advisory match or an article by
+any CVE it is known by; where several are, one CISA lists comes first, then the one scored
+highest.  It changes no severity, no count and no identity: it orders and marks.  A
+notification lists what CISA lists first, then the most severe, then the likeliest to be
+exploited, and says what is known of each; its subject says known exploited when anything
+it lists is.
+
+A vulnerability CISA lists after a branch's targets heard of it is told to them in a message
+of its own.  What a branch installs is what its most recent succeeded check reports and does
+not suppress, and what the advisory and article watches matched against that check's
+packages; a branch checked on request is left out, as the watches leave it.  A target is
+told of a CVE once per branch, whatever message told it, so a check or a watch that listed
+it known exploited spares the target that message.  Until a catalog is stored, nothing is
+known to be exploited and nothing is told.
+
+## Requested checks
+
+A merge request needs a check of the branch proposed for merging, at the commit proposed,
+at the moment it is opened.  That branch is not one added from the dashboard, and will be
+gone before the next period.
+
+A caller asks for such a check by naming the repository, the branch and the commit, and
+the server performs it as it performs any other: it clones, runs the scanner and reads the
+checkout's configuration files.  Nothing about a scan is taken from the caller, so a
+requested check and a scheduled one are comparable.
+
+The address is matched against the repositories already stored, whatever spelling either
+uses: the scheme, any credentials, a trailing slash and the `.git` suffix say nothing
+about which repository it is.  An address no repository carries is refused.  A branch is
+created when absent; a repository is not, so the server never clones an address nobody
+entered.  A branch that is disabled stays so, and the request is refused with 409.
+
+A branch so created is the request's rather than the dashboard's: the scheduler never checks
+it on a period, and it is dropped once retention has taken its checks.  It has no
+notification targets and so notifies nobody.
+
+The commit is what is checked out, rather than the branch's tip, so the answer is about
+the state that was asked about even if the branch moves meanwhile.  Whether the branch
+contains that commit is not established: it would need the history a shallow checkout
+exists to avoid, so the branch says where the caller places the commit and the commit says
+what was scanned.
+
+A request may also name what asked for it — the merge request's own address — which is
+kept with the check and shown against it as a link.  Only an http or https address of a
+page of the repository checked is accepted, a dashboard making a link of it.
+
+The request waits for the check and answers with it.  When the wait runs out the check
+goes on and its number is the answer, which is how the caller reads it afterwards.
+
+## MCP
+
+The server serves its tools to an MCP client, such as Claude Code or Codex, at `POST /mcp`,
+over streamable HTTP, without sessions: each request is answered on its own, and the tools
+call the API in-process with the request's own credential, so a tool answers what its
+caller sees and records what it does as theirs.  A person connects with a
+[personal token](#personal-tokens); a server asking for no token, on a loopback address,
+takes none.  The public listener answers a request to it with no credential 401, not with
+the sign-in page.
+
+`saarbar mcp` serves the same tools over stdin and stdout, for a client that starts its
+servers itself.  It is a client of the API and runs where the MCP client runs; the server's
+address and a token are given in its environment.
+
+A repository is given by its name or by its clone address, spelled in any way the
+requested checks accept.
+
+- `findings` returns the latest check of a branch and its findings.
+- `check` requests a check of a branch at a commit, as a caller of the API does, and waits
+  for it to finish, reading the check again once the request's own wait runs out.  When the branch is busy with
+  another check, it waits for that one and asks again, the other check being possibly of
+  another commit.
+
+Both return the check, the findings the checkout's configuration does not suppress, and,
+in a separate list, the ones it suppresses, with the reason and the date it gives.
+
+- `packages` searches the inventory, as `GET /v1/inventory` does.
+- `advisories` returns what the advisory watch matched, as `GET /v1/advisories` does.
+- `articles` returns what the article watch matched, as `GET /v1/articles` does.
+- `threats` returns one threat per vulnerability, as `GET /v1/threats` does.
+- `threat` returns one threat in full, as `GET /v1/threats/{id}` does.
+- `ask` answers a question from the evidence, as `POST /v1/ask` does.
+- `alerts` returns the alerts, as `GET /v1/alerts` does.
+
+The server lists the tools on its API page as `saarbar mcp` lists them to a client, by
+asking it when the server starts, so the page describes the binary that serves it.
+
+The skills under `claude/skills` are built into the binary.  `GET /v1/skills` lists them,
+with the `description` and `argument-hint` each declares, and `GET /v1/skills/<name>`
+serves one's `SKILL.md`, so that it can be installed without a checkout.  They are a
+caller's like every other route.
+
+### The API page
+
+`/api`, under **help** in the sidebar with the glossary, says how to call the server: how to
+connect an agent, the tokens and what each opens, examples with `curl`, every route by subject with what it does,
+how to register `saarbar mcp` with Claude Code, its tools with their parameters, and how a
+skill is built, with each skill, the tools it calls, its file and how to install it.  The
+examples call the address the browser reached.  The page shows no token, only the
+variables that hold them.  A test holds its list of routes to the router, so a route added
+without a line on the page fails it.
+
+## Admin
+
+For all requests and responses:
+
+- A body, when present, is in JSON format.
+- The dates are in ISO-8601 format, UTC.
+
+Every route but the liveness probe requires the bearer token, sent as
+`Authorization: Bearer <token>`, a person's personal token in the same header, or, on the
+public listener, a person signed in.  Asking for a check accepts a second, narrower token
+as well, so that a caller which only does that cannot read what every repository holds; `/metrics` accepts a third, which opens nothing
+else.  An integration's token is accepted on the routes it names alone, on either listener.
+The public listener also leaves its sign-in pages and the static files open.
+
+### Integrations
+
+A program that reads the threats and writes back on its own account, such as a platform
+verifying them at run time, holds a token of its own rather than the main one.  Each of
+`auth.integrations` has a name, a token, given directly or read from a named file, and the
+routes it is accepted on, written as the router registers them: a method and a path
+pattern, `GET /v1/threats/{id}`.  A request is matched as the router matches it, so a route
+more specific than one named, `GET /v1/threats/history` beside `GET /v1/threats/{id}`, is
+not let in by it.  On any other route the token is answered as no token is, with 401, even
+where the server asks for no token.  It is read from the `Authorization` header only, never
+from a link or a cookie, and it decides alone: a request carrying it with a person's
+session is the integration's, not the person's.
+
+On its routes an integration sees and acts on every project and what is unassigned, as an
+admin does, and holds no role: a route is all its token is limited to, so one accepted on
+`POST /v1/threats/triage` may take any decision, in any project.  It manages nothing its
+routes do not reach.
+
+An integration may instead be held to `projects`, named by slug, as a pipeline uploading
+its own image's SBOM should be.  It then sees and acts on those alone, holding every
+permission there: another project's repositories and subjects answer as if they did not
+exist, what is unassigned is not its, and what it creates lands in its project, the one it
+names when it holds several.  A project named that does not exist gives it nothing.
+
+The name is who the integration's decisions, notes and changes of an alert are by, and the
+reader its marks are kept for.  It is a word of lowercase letters, digits, `-` and `_`,
+which no login is, a login holding an `@`, and it is not `saarbar`, which the server's own
+changes are by.  The configuration is refused where a name is given twice or a token is
+another caller's too, and the server does not start where a route is none of its own.
+
+A platform that verifies at run time what saarbar reports, for one, reads `GET /v1/threats`,
+`GET /v1/threats/{id}` and `GET /v1/organization/repositories`, and writes back with
+`POST /v1/threats/triage` and `POST /v1/threats/{id}/notes`.
+
+The organization's listing, its repositories and their branches, is for whoever chooses from
+it: an admin, an integration, or someone holding `branches` on some project.  Anyone else is
+answered 403.  It names the private repositories the server's GitHub token reads, and each
+listing spends that token's quota.
+
+### Owners and users
+
+The owners the configuration names are always let in; the other users are those the
+database holds, compared without regard to case.  An admin adds and removes them, by
+login; the owners are changed in the configuration only.  The access page, `/access`,
+lists them and does both, and `/users` redirects to it.  It lists each login once, an admin
+as one, since making someone an admin also lets them in.  People sign in on the
+[public listener](#the-public-listener).
+
+A session is a credential the browser presents to whichever site asks it to call the
+server, so a request that changes something and that another site made, as the browser
+says in `Sec-Fetch-Site` or `Origin`, is refused.  A client other than a browser says
+neither, and passes.
+
+`saarbar mcp` sends no token when none is set, which a server on a loopback address with no
+token configured accepts.
+
+### Personal tokens
+
+A person signed in makes tokens for themselves, for an agent or a script that calls the
+server as them: `POST /v1/tokens` with what it is for, 60 characters at most, "Claude Code"
+when it names nothing.  The answer is the only one that holds the token: it starts `sbr_`,
+and the server keeps its SHA-256 and its first eight characters, which tell it apart.  A
+person holds 20 at most.  `GET /v1/tokens` lists their own, with when each was made and last
+used, recorded at most once a minute, and `DELETE /v1/tokens/<id>` revokes one of theirs.
+
+A personal token is read from the `Authorization` header only, on either listener, and lets
+its person in as a session does, with their roles; `GET /v1/me` answers `via: "personal
+token"`.  One unknown or revoked is refused with 401, not tried as another token.  A token
+makes no other, nor does the main token, which is no one: a token revoked could otherwise
+live on in one it made.  A person removed from the users loses their tokens, and an owner
+the configuration no longer names is refused.  Making and revoking one is audited, as kind
+`personal_token`.
+
+The API page makes them under **Connect an agent**, which the menu at the sidebar's foot
+links to: the token is shown once, in the command that registers the server with Claude
+Code and the configuration that does with Codex, and the page lists the person's tokens,
+each revoked with a click.
+
+A browser cannot set that header, so a dashboard link may carry the token as a `token` URL
+parameter: the server moves it into a cookie and redirects to the same URL without it, and
+the dashboard's own requests authenticate with that cookie.
+
+Cookies are scoped to the host and ignore the port, so the cookie is named after the port
+the browser addressed and two servers on one host do not overwrite each other's.  A token
+in the URL outranks the cookie, and a cookie the server rejects is expired, so a stale one
+is neither preferred over a working link nor sent again.
+
+### Projects, roles and groups
+
+A project groups repositories, and is what roles are given on.  A repository is in one
+project at most, an SBOM subject's and a Dependency-Track project's included; one in none is
+unassigned, which only the owners and admins see until an admin puts it in a project.  A
+repository an integration held to no project or the Dependency-Track connector creates
+starts unassigned.
+
+- Owners are named by the configuration.  They are admins, and they alone make other people
+  admins, or no longer admins.
+- Admins see every project and what is unassigned, and manage it all: projects,
+  repositories, roles, groups, users, the metrics and the connectors' reports.
+- A role is a named set of permissions, which the admins define: `read`, `triage`, `notes`,
+  `alerts`, `checks`, `research`, `branches`, `notify`, `sbom` and `access`.  Any other
+  permission includes `read`.  The server starts with `viewer`, `analyst`, `security admin`
+  and `project admin`, which the admins may change or delete.
+- Groups are sets of people, which the admins make.
+- A role is given to a person or to a group, on one project or on every project.  What a
+  person may do in a project is everything their own roles and their groups' roles allow
+  there.  Whoever holds `access` on a project gives roles on it; only an admin gives one on
+  every project.  Giving someone a role, or putting them in a group, lets them in.
+
+What someone does not see answers as if it did not exist: another project's repository,
+threat, alert or graph node is 404, its branches unnamed, its threats left out of search and
+of what `/ask` retrieves.  A threat two projects have is told to each from its own branches
+alone.  Public intelligence is everyone's: the feeds, the articles, KEV and EPSS, the
+sources' quality.  A decision made for the whole project reaches that project's branches
+alone.  The request token asks for checks in any project, and reads nothing.  An
+integration sees every project, or those its configuration names, on its routes alone.
+
+### A project's icon
+
+A project may show a picture in place of its letter, wherever its mark appears: the sidebar,
+the repositories page, the projects page, a branch's dashboard, the threats and a threat's
+page.  A picture is cropped to the centre of the tile and takes its size and rounding.  One that
+fails to load leaves the letter, and the colour of the project's card does not change.
+
+Whoever holds `access` on a project sets its icon, on the projects page or with
+`PUT /v1/projects/<slug>/icon`, and removes it with `DELETE`.  A refusal is the one
+`PATCH /v1/projects/<slug>` gives, before any of the body is read.  Removing an icon a project
+does not have answers 204 like the rest.  Saving replaces the icon whole, and the answer gives
+its `version`, `type` and `source`.  A refused save leaves the project as it was.
+
+The body is a file unless the `Content-Type` is `application/json`, where it is
+`{"gravatar": "<address>"}`.
+
+- **A file** is PNG, JPEG or WebP, told from what it holds and never from its name or its
+  header, of 256 KiB at most.  Larger is 413, and anything else, an SVG among it, is 415.
+- **An address** is `https`, with no user and no port but 443, on exactly `gravatar.com`,
+  `www.gravatar.com` or `secure.gravatar.com`, with a path under `/avatar/` that cleaning leaves
+  as it is, of 2048 characters at most.  Anything else is 400, and no request is made.
+
+Saving an address is the one request a person can point the server at, so it is bounded.  The
+server fetches the address once, and a copy is kept as a file is: a browser asks nothing of
+Gravatar, and the picture changes only when someone saves again.  A fetch follows at most 3
+redirects, each held to the same check, takes at most 10 seconds in all, and reads at most
+256 KiB.  It goes through no proxy, whatever the environment names, and refuses to connect to a
+loopback, private, link-local, multicast or shared (100.64.0.0/10) address, should one of the
+three names lead to one.  What it brings is held to what a file is.  A fetch that fails or
+brings something refused is 502, saying why.  No more than 4 run at once, and beyond that the
+answer is 503 with no request made.
+
+An address can identify a person's e-mail address through its hash.  It is never logged, no
+answer that refuses or fails holds it, and it goes only to those holding `access`.
+
+`GET /v1/projects/<slug>/icon` serves the image to whoever sees the project, under the type
+recorded, with `X-Content-Type-Options: nosniff`, and 404 otherwise, as for a project they do
+not see or one with no icon.  Its `ETag` is the image's digest, and an `If-None-Match` that
+matches is 304.  `GET /v1/projects`, `GET /v1/me` and `GET /v1/projects/<slug>` give each project
+with an icon an `icon`, the first 16 hexadecimal digits of the digest.  The pages address an image
+as `/v1/projects/<slug>/icon?v=<icon>`: an address holding the current version is cached for good,
+as `private, max-age=31536000, immutable`, a new picture being a new address, and any other as
+`private, no-cache`.  `GET /v1/projects/<slug>` adds `icon_source`, `upload` or `gravatar`, and
+`icon_address`, for a caller holding `access`.
+
+Icons live in a table of their own, deleted with their project, so that no list reads an image
+and an older binary ignores them.
+
+### The public listener
+
+A second listener, `public`, serves the address a reverse proxy publishes, where people sign
+in with an OpenID Connect provider.  It serves the same
+routes, the sign-in pages, and `POST /logout`, and leaves `/metrics` unserved.
+
+It answers only the proxies the configuration lists, by address or by a range no wider than
+a `/8`, and anything else is refused with 403;
+a request from one of them with no `X-Forwarded-For` is refused with 400.  The client's
+address is the last entry of that header, the one the proxy appended.  A bearer token is accepted in the `Authorization` header only,
+never from the query or a cookie, and the main token's use there is logged as a warning.
+An integration's token is accepted there as on the main listener.
+
+Who gets in is the owners and the users.  The provider has to vouch for the e-mail address,
+which has to be of an allowed domain, and with Google the account must also belong to that
+domain's organization.
+
+Signing in is the authorization code flow with PKCE, a nonce and a state the browser also
+carries in a cookie: a callback is used once, and only in the browser that started it.
+Sign-ins under way are held for 10 minutes, at most 10,000 in all and 20 from one address, so
+that no one client fills them; past either bound a sign-in is answered 503.  A
+session is kept in the database as a hash of its id, in the cookie `__Host-saarbar_session`
+(Secure, HttpOnly, SameSite=Lax).  One lasts 12 hours unused and 7 days at most, ends at
+sign-out, and ends at once when its person is removed from the users.
+
+The audit log, table `audit_event`, records sign-ins, refused sign-ins with their reason,
+sign-outs and uses of the main token on the public address.  A callback that answers no
+sign-in this server started, which anyone can send, is logged but not audited.
+
+### Response headers
+
+Every response a handler writes, on both listeners, carries a `Content-Security-Policy` of
+`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src
+'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy:
+strict-origin-when-cross-origin`.  The public listener adds `Strict-Transport-Security:
+max-age=31536000`.  The proxy check's refusals carry them too.  What `net/http` answers
+itself to a request it cannot parse never reaches a handler, and goes without.
+
+So no page holds an inline script, an event handler or a style attribute.  A page's scripts
+are files, and the server's values reach them through data attributes or a JSON block.
+
+### Routes
+
+| Request                                             | Effect                                             |
+|-----------------------------------------------------|----------------------------------------------------|
+| `POST /v1/vulns/<repository>/<branch>/check`        | Queue an immediate check.  Returns 202 and its id. |
+| `POST /v1/vulns/<repository>/<branch>/disable`      | Stop checking the branch, keeping its history.      |
+| `POST /v1/vulns/<repository>/<branch>/enable`       | Check it on its period again.                       |
+| `DELETE /v1/vulns/<repository>/<branch>`            | Remove the branch and everything recorded on it.    |
+| `GET /v1/vulns/<repository>/<branch>/notify`        | The addresses and webhooks the branch notifies.    |
+| `PUT /v1/vulns/<repository>/<branch>/notify`        | Replace the addresses.  Answers as `GET`.          |
+| `POST /v1/vulns/<repository>/<branch>/notify/test`  | Send one target a test.                            |
+| `POST /v1/vulns/<repository>/<branch>/notify/google_chat`        | Add a webhook.  Answers as `GET`.  |
+| `DELETE /v1/vulns/<repository>/<branch>/notify/google_chat/<id>` | Remove one.  Answers as `GET`.     |
+| `POST /v1/vulns/<repository>/<branch>/notify/webhook`            | Add a JSON webhook.  As `GET`.     |
+| `DELETE /v1/vulns/<repository>/<branch>/notify/webhook/<id>`     | Remove one.  Answers as `GET`.     |
+| `GET /v1/vulns/<repository>/<branch>/checks`        | History, most recent first.  Paged.                |
+| `GET /v1/vulns/<repository>/<branch>/checks/latest` | Result of the most recent check.                   |
+| `GET /v1/vulns/<repository>/<branch>/checks/<id>`   | Result of one check.                               |
+| `GET /v1/vulns/<repository>/<branch>/checks/<id>/packages` | The inventory of one check, or of `latest`. |
+| `GET /v1/vulns/<repository>/<branch>/checks/<id>/sbom`     | The check as a CycloneDX SBOM, or SPDX.  See below. |
+| `GET /v1/vulns/<repository>/<branch>/checks/<id>/changes`  | What changed since the revision before.  See below. |
+| `PUT /v1/vulns/<subject>/<version>/sbom`            | Monitor an uploaded SBOM, and check it.  See below. |
+| `GET /v1/vulns/<subject>/<version>/sbom`            | The SBOM uploaded, as it was sent.                 |
+| `PUT /v1/vulns/<subject>/<version>/vex`             | Apply a VEX document to it, and check it.          |
+| `GET /v1/vulns/<subject>/<version>/vex`             | The VEX document uploaded, as it was sent.         |
+| `DELETE /v1/vulns/<subject>/<version>/vex`          | Stop applying it, and check the subject without.   |
+| `GET /v1/inventory?package=<name>`                  | Where a package is installed.  See below.          |
+| `GET /v1/advisories`                                | What the advisory watch matched.  See below.       |
+| `GET /v1/articles`                                  | What the article watch read and matched.           |
+| `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
+| `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
+| `GET /v1/sources`                                   | The quality of each article source.  See below.    |
+| `GET /v1/graph`                                     | The threat graph around a node, or a branch's view. |
+| `POST /v1/ask`                                      | Answer a question from the evidence.  See below.   |
+| `POST /v1/research`                                 | Plan a research campaign.  See below.              |
+| `GET /v1/research[/<id>]`                           | The campaigns, or one with what it found.          |
+| `POST /v1/research/<id>/run`                        | Run a campaign again.                              |
+| `GET /v1/connectors`                                | Each connector's state.  See [Dependency-Track](#dependency-track). |
+| `POST /v1/threats/triage`                           | Decide of a threat on a branch.  Returns 201.      |
+| `GET /v1/threats/history`                           | How each threat's maturity changed.  See below.    |
+| `GET /v1/threats/{id}`                              | One threat in full, by any of its names.           |
+| `POST /v1/threats/{id}/notes`                       | Note a threat, internally.  Returns 201.           |
+| `PUT /v1/threats/{id}/follow`                       | Follow a threat, or stop.                          |
+| `GET /v1/alerts`                                    | The alerts, open, acknowledged or resolved.        |
+| `POST /v1/alerts/{id}/acknowledge`                  | Acknowledge, resolve or reopen an alert.           |
+| `GET /v1/vulns`                                     | Summary of every repository and branch.            |
+| `POST /v1/checks`                                   | Check a branch at a commit, and wait for it.       |
+| `GET /v1/organization/repositories`                 | What the organization holds: see below.            |
+| `GET /v1/organization/repositories/<repo>/branches` | The branches of one of them.                       |
+| `POST /v1/branches`                                 | Monitor branches of one of them.  Returns 201.     |
+| `GET /v1/users`                                     | The owners, the users, and who is asking.          |
+| `PUT /v1/users/<login>`                             | Let a login in.  201, or 200 if it was.            |
+| `DELETE /v1/users/<login>`                          | Stop letting it in.  An owner is refused with 409. |
+| `GET /v1/me`                                        | Who is asking, and their projects and permissions. |
+| `GET /v1/find?q=<text>`                             | Pages, projects, branches, threats and packages by name. |
+| `GET /v1/build`                                     | What identifies the served build.                  |
+| `GET`, `POST /v1/projects`                          | The projects, or add one.  See [Projects](#projects-roles-and-groups). |
+| `GET`, `PATCH`, `DELETE /v1/projects/<slug>`        | One project.                                       |
+| `PUT`, `DELETE /v1/projects/<slug>/repositories/<repository>` | Put a repository in it, or take it out.  |
+| `GET`, `PUT`, `DELETE /v1/projects/<slug>/icon`     | Its picture, or set or remove it.  See [A project's icon](#a-projects-icon). |
+| `GET`, `POST /v1/grants`, `DELETE /v1/grants/<id>`  | The roles given, or give or take back one.         |
+| `GET /v1/roles`, `PUT`, `DELETE /v1/roles/<name>`   | The roles, or define or delete one.                |
+| `GET`, `POST /v1/groups`, `DELETE /v1/groups/<name>` | The groups, or add or delete one.                 |
+| `PUT`, `DELETE /v1/groups/<name>/members/<login>`   | Put someone in a group, or take them out.          |
+| `PUT`, `DELETE /v1/admins/<login>`                  | Make someone an admin, or no longer.               |
+| `GET /v1/skills`                                    | The Claude Code skills the server carries.         |
+| `GET /v1/skills/<name>`                             | One skill's `SKILL.md`, as `text/markdown`.        |
+| `GET /healthz`                                      | Liveness, and the version of the running build.    |
+| `GET /metrics`                                      | Prometheus metrics.  See [Metrics](#metrics).      |
+
+The listings take `source=dashboard`, `source=request` or `source=sbom` to show one kind of
+branch, `source=monitored` for every one but a request's, and all of them when it is absent.
+
+`GET /v1/inventory` searches the inventory.  `package` is required; `contains=true` matches
+any name holding it; `ecosystem`, `introduced` and `fixed` narrow the answer as described
+under [Inventory](#inventory), and `source` as for the listings.  The answer holds `usages`,
+one per package found on a branch, and `uninventoried`, the branches it cannot speak for.
+The dashboard offers the same search at `/inventory`, outside `/dashboard` so that no
+repository name is reserved, with a filter of all, added and requested.
+
+`GET /v1/advisories` answers the matches of the advisory watch, most recent first, under
+`matches`; whether the watch runs and its period under `watch`, and the same of the
+exploitation watch under `exploitation`; and, under `feeds`, each feed read, that watch's
+included, with the position it reached, when it was last read and the error that reading
+met, if any.  `repository` and `branch` restrict the matches to a branch, `since` to those
+made at or after a time, and `limit` bounds them as it bounds the history.  The dashboard
+shows the same at `/advisories`.
+
+`GET /v1/articles` answers the matches of the article watch under `matches`, each with its
+article; the articles the model read under `articles`; each source's quality under
+`sources`; and under `watch` whether it runs, its period, sources, model and prefilter.  It
+takes the parameters `GET /v1/advisories`
+takes.  The dashboard shows the same at `/articles`.
+
+`GET /v1/threats` answers the threats under `threats`, as [Threats](#threats) describes
+them.  `repository` and `branch` restrict them to a branch, `project` to a project, and
+`past=1` or `past=true` adds those no branch is affected by any more and those dismissed.
+The dashboard shows the same at `/threats`.
+
+`POST /v1/threats/triage` records a decision, as [Triage](#triage) describes it, from a
+JSON body naming the `repository`, the `branch`, the `threat` by any of its ids (or
+`article:<id>`), the `action` (`dismiss`, `false_positive`, `confirm`, `override`,
+`exploited` or `reopen`), the `reason`, for a dismissal an optional `until` day, the `scope`
+(`branch`, the default, `repository` or `project`), and for an override the `maturity`
+(HIGH, MEDIUM, LOW or OK) and an optional `impact`.  It answers 201 with the decision as stored, 404 when no
+threat of that name concerns the branch, and 400 for a decision missing its reason.  The
+dashboard records it from `/threats`.
+
+Adding a branch names the repository and the branches, never an address: the address to
+clone comes from the organization, so the server clones what the organization holds and
+nothing else.  A repository the server does not already hold is created.  A repository or a
+branch the organization does not hold is refused with 404.
+
+The request may also give e-mail addresses to notify and Google Chat webhook URLs to post
+to.  They become the notification targets of the branches the request adds, and a branch
+already monitored keeps the targets it has.
+
+The repository, the branches and the addresses are normalised: the leading and trailing
+blanks are removed, and each run of inner blanks is replaced with one space.  Addresses are
+also lowercased.  After normalisation, a branch or an address given twice counts once.
+
+An entry that is not a bare e-mail address, such as one with a display name, refuses the
+whole request with 400.  So does a webhook URL that is not accepted, reported by its
+position in the list rather than by its content.
+
+### Google Chat webhooks
+
+A webhook is the URL of an incoming webhook of a Chat space.  It holds the key and the token
+that let anyone post into the space, so no answer, log line or recorded error gives it
+back: a webhook is shown as its space and the last four characters of its token.
+
+Only a URL of exactly this form is accepted:
+
+    https://chat.googleapis.com/v1/spaces/<space>/messages?key=<key>&token=<token>
+
+- The scheme is `https` and the host `chat.googleapis.com`, compared without case, with no
+  port and no user information.
+- The path is exactly the one above, with no percent-encoding.
+- The query holds the key and the token, once each, and nothing else.
+- The URL holds no fragment, blank, control character or backslash.
+
+The URL is stored in that form, so the same webhook entered twice counts once.  It is
+validated again before each post, and a redirect in the answer is a failed post rather than
+a request elsewhere.
+
+Each notification is a separate message.  Its body is a card, which colours the totals above
+zero as the dashboard's light theme does; an e-mail carries the same text without colours.
+Webhooks need a Google Workspace account, and
+incoming webhooks enabled by its administrator.
+
+`checks` takes `before=<iso>` and `limit=<n>`, which is what the dashboard timeline pages
+through while scrolling, and a full page carries `next_before`, the value to ask the next
+page with.  A check result takes `ecosystem=<name>` to restrict its findings.
+
+A check result marks each finding the comparison found new, and each whose suppression
+the previous check held and this one does not.  A finding carries no answer either way
+where the comparison had none: the first check of a branch, which is compared against
+nothing, a finding this check suppresses, and history recorded before the answer was
+stored.
+
+### Webhooks
+
+A branch may also notify an HTTPS address that receives each message as data: the subject
+and text the e-mail carries, and an event saying its kind (a check's new vulnerabilities, the
+advisories matched since a check, the packages an article reports, the vulnerabilities CISA
+lists that the branch installs, a threat's change or the digest of those waiting, an
+alert's escalation, a test asked for), the repository, the branch, the dashboard's page and the
+findings or matches themselves, as the API answers them.  The address must be on a host the
+configuration names, so that whoever adds a webhook cannot have the server post into its own
+network; without one, no webhook is accepted.  The address is kept like a Chat webhook's,
+never answered whole.  A configured secret signs each body with HMAC-SHA256.  Redirects are
+not followed, and an answer other than 2xx fails the delivery.
+
+## Dashboards
+
+| Request                                | Dashboard                                         |
+|----------------------------------------|---------------------------------------------------|
+| `GET /dashboard`                       | Summary status of all the repositories, see below |
+| `GET /dashboard/<repository>`          | Detailed dashboard for the repository, see below  |
+| `GET /dashboard/<repository>/<branch>` | Same, for one branch                              |
+| `GET /threats`, `/threats/<id>`        | The threats, and one in full                      |
+| `GET /inventory`                       | Where a package is installed                      |
+| `GET /advisories`, `/articles`, `/research` | What the watches and the campaigns found     |
+| `GET /graph`                           | The threat graph                                  |
+| `GET /ask`                             | Questions about the threats                       |
+| `GET /projects`, `/access`             | Who sees what, and who may do what                |
+| `GET /glossary`                        | What the words the pages use mean                 |
+| `GET /api`                             | How to use the API, `saarbar mcp` and the skills  |
+| `GET /login`                           | Signing in, on the public listener                |
+
+Every page, the sign-in page included, takes the small form of the icon as its favicon.
+
+A select at the foot of the sidebar chooses the theme among nine, or `system`, which follows
+the browser's own preference for light or dark.  The choice is kept in the browser and
+applied before the page paints.
+
+Above it stands the zone every date on the page is shown in: the
+configured one or UTC.  Dates are stored, served and notified in UTC; the zone is the
+browser's alone, kept where the theme is kept, sent to no one and recorded nowhere.
+Choosing one loads the page again, the dates on it having been written in the zone chosen
+before.  A date is shown as the year, the month and the day, then the hour counted to
+twenty-three, whatever the browser's own locale would do.
+
+The dashboards are HTML served by the server and fed by the JSON API above.  The global one
+offers, as links, all the branches, those added from the dashboard, those a request created
+and SBOM subjects; a repository's offers the same as a filter.  Their assets carry an entity tag derived from their content and are revalidated
+on each load, so a deployment does not leave a browser running the previous dashboard.  A
+check result carries one too: moving back along a timeline asks for a result the browser
+already holds, and an unchanged one costs a header exchange.
+
+A dashboard showing a check in progress follows it until it ends.  Otherwise a page reads
+`/v1/me` when it loads, and asks `/v1/build` every five seconds while it is visible, which
+offers a reload when the server runs another build.  Neither dashboard reloads: the global one replaces the rows of its table, and the
+branch one repaints the point and, when the check it shows is the one that ended, that
+check's result.  A check that starts while a page sits idle is not noticed until the page
+is loaded again, unless the page itself asked for it.
+
+Either dashboard asks for a check of a branch, which the server queues as it queues any
+other.  The control is dimmed while a check of that branch is in progress, and the page
+follows the check it started.  Whether a check is already running is settled by the server,
+not by the page: one that started since the page was drawn is refused, no second check is
+queued, and the refusal is shown as a message the reader dismisses.  The page then follows
+the check that is running.
+
+A branch the scheduler checks but has never checked, such as one just added, is followed
+the same way until its first check ends.
+
+A branch is disabled rather than removed where its history is worth keeping: it stays in
+the listings and says it is disabled, the scheduler passes it over, and asking for a check
+of it is refused.  Enabling it puts it back on its period.  Deleting one takes everything
+recorded against it, and the repository goes with its last branch, checkouts included.
+
+"Notifications" opens a dialog that lists the e-mail addresses the branch notifies and
+the Google Chat spaces it posts to.  It holds a tab per means of notification, labelled
+with the number of its targets, and shows the means of the tab selected, the e-mail
+addresses when it opens.  Each target can be removed.  New addresses are entered one
+per line or separated by commas, and a webhook URL one at a time.  Each change is stored at
+once, and the lists shown are the ones the server answers.  Both are validated as when a
+branch is added.  A target removed takes the record of the notifications sent to it.
+
+The global dashboard carries the control that adds a branch, beside the filter.  It opens a
+dialog listing the repositories the organization holds, filtered as the reader types; the
+one chosen lists its branches the same way, and any number of them are ticked and added.
+A field takes the e-mail addresses to notify, one per line or separated by commas, and
+another the Google Chat webhook URLs to post to, one per line.  They become the
+notification targets of each branch added.  The repository is created when the server does not already hold it, at the address the
+organization gives.  The control is absent where no organization is configured.
+
+`POST /v1/branches` answers 201 with `repository`, `added`, and `project`, the `{slug, name}`
+of the project holding the repository, or null for what is in no project.  That is the project
+it is in, which for a repository already held need not be the one the request named: a
+repository stays where it is.  The field is read after the branches are recorded, so a failed
+read leaves it out and the answer stays 201.
+
+The listings come from the GitHub API.  An archived repository and a fork are left out: the
+first takes no fix, and the second's vulnerabilities are upstream's.  The address the server
+clones is the HTTPS one the API gives, which the same token authenticates.  The token
+reaches git through its environment, as a header configured for `https://github.com/`
+alone: no other remote receives it, and it is written neither into a checkout nor onto a
+command line.
+
+### Typography
+
+Every page sets these in a fixed-width font:
+
+- branch names
+- package names
+- file names
+- URLs shown as text
+- configuration keys, such as `auth.owners` in a warning
+- revisions and dates
+
+Repository names, version numbers and the periods of the checks stay in the body font.  A repository name
+stays in it also in `repository/branch`, where the branch alone is fixed-width.
+
+The font is Google Sans Code NF where the reader has it installed, else the system's
+monospace.  The design system, `design/design-system.md`, lists the classes that carry it.
+
+### The sidebar
+
+Every page has the sidebar: the brand mark and the build's version, the finder, the pages by
+section, the projects the reader sees, and, at its foot, the reader's button: their initial and
+login, or "preferences" for a token holder, which opens a menu above it holding their name and
+login, the zone and the theme, and a way to sign out for a person signed in.  The menu closes
+on a click elsewhere or Escape.  The projects open from their heading, which
+says how many there are, into a panel beside the sidebar, the height of the window, which
+pushes the page over and scrolls on its own, so that the sidebar keeps the same lines however
+many there are: each with its mark and opening that project's repositories alone, Unassigned
+for an admin, and last the projects page, for an admin or whoever grants roles on a project.
+The panel closes from its own button or the heading, and is open or closed as the reader left
+it, which the browser keeps.  Under 900 px the sidebar is a bar at the top, and a button opens
+and closes the menu, where the projects unfold under their heading.  The access and settings
+pages are offered to admins alone, and a heading left with no page under it is not shown.
+
+The finder, opened from its button or with ⌘K or Ctrl K, lists as one types the pages,
+projects, branches, threats and packages whose names hold what is typed, from `GET /v1/find`,
+of what the reader may see.
+
+### Global dashboard
+
+The global dashboard opens on the overview: the threats affecting the branches by severity,
+and tiles for what is known exploited, of high maturity, under an open alert, not triaged
+and told by articles alone, each a link to those threats.  A control beside it uploads an
+SBOM.  The monitored branches follow, in a card per project with what is unassigned last,
+each card heading the findings of its branches added up, or, with `one list`, in one table.
+A card folds, and stays folded in that browser, until its project is opened on its own, as
+from the sidebar, which unfolds it.  A card's heading carries two controls for
+a reader who may use them, each in the HTML only then: one adds a branch, for those holding
+`branches` where an organization is configured, and one uploads an SBOM, for those holding
+`sbom`.  The heading of what is in no project, an owner's or an admin's, carries them too, and
+adds to no project.  Each opens the same dialog as the control at the top of the page, starting
+on that project and naming it in its heading, which follows a later change of the choice.
+Closing it puts the choice back.  When the answer says that what was added landed in another
+project, because the server already held it there, the dialog says so and stays open until
+it is closed; the top of the page's controls go straight on, as they always have.  A project
+shown alone keeps its card with these controls when it has no branch.  Where the reader sees
+no branch at all, and neither a project nor a kind of branch narrows what is listed, the page
+says how to begin, listed by project or as one list, by what the reader may do: **add branch** where an organization is
+configured and they hold `branches` somewhere; naming `github.organization` and restarting,
+where none is and they hold it; **upload SBOM**, where they hold `sbom`; otherwise, that a
+project's branches appear once someone adds them or an owner gives them a role.  A kind
+chosen that holds nothing says only "Nothing to show.".  There is one row per
+repository and branch.  For each it shows:
+- Name of the repository and the branch, preceded by a dot that pulses while a check of
+  that branch is in progress, a branch a request created being marked as such
+- Check period
+- Date of last check, or "in progress"
+- Date the next check comes due: the period past the last one, or the retry delay when
+  that one failed.  A branch a request created is checked when asked for and reads "on
+  request"; one never checked reads "due", the scheduler taking it on its next pass; one
+  whose checks are stopped reads "disabled".
+- Result of the last check: the number of vulnerabilities at each severity, "in progress",
+  or the failure reason.  Each severity keeps its own column, in the order they are
+  declared, so a column holds the same level on every row and a level absent from a row
+  reads as zero rather than shifting the rest along.
+- When not in progress, a link to the detailed dashboard showing that last check.
+- A control asking for a check of that branch, in a column of its own at the end of the
+  row, dimmed while a check of that branch is in progress and while the branch is disabled.
+- What acts on the branch rather than on its checks, held behind one more control so the
+  column costs the row no more than a button: stopping its checks, which reads Enable once
+  they are stopped, and removing it.  Removing asks first, naming the branch and saying
+  what goes with it.
+
+### Repository dashboard
+
+A repository dashboard shows only the vulnerabilities for that repository and branch.
+
+Over everything stands the branch now: its last check's findings, when it was, how the branch
+is checked, and its project.  Tabs follow: the findings, the checks one per row, for an SBOM
+subject the SBOM and its VEX, and who is notified, each target with a test.  The tab is kept
+in the address beside the check.
+
+The findings tab shows at the top a horizontal timeline, which a button folds, with points corresponding to
+past or in progress checks, each labeled with the date it was performed.  The point of a
+check in progress pulses.
+
+A point carries the colour of the worst level its check is answerable for, a suppressed
+finding counting at none; one that found nothing is green.  A failed check is not a level
+and shows an empty circle with a cross.  The selected point is marked by a triangle under
+its label, which every point lays out and one paints, so selecting moves nothing.  The
+levels come from the counts the history already carries, so a point costs no request of
+its own.
+
+Under the points, a graph draws one line per level through the vulnerability counts of the
+succeeded checks, each count at the horizontal position of its check's point, so a count
+accumulating or being worked down is visible.  A failed check or one in progress has no
+counts, and the lines join the checks either side of it.  A level at none on two neighbouring checks
+has no line between them, so a level that stays at none draws nothing.  The vertical scale runs from none
+to the largest count among the checks in view, and follows them as the timeline scrolls.
+A line towards a check out of view with a larger count leaves the graph at its top.  The
+scale is marked at each end of the timeline, where it stays as the graph scrolls: none,
+the largest count, and half of it when that is a whole number.  The graph covers the checks the timeline has loaded, growing
+as older pages are read.
+
+Hovering a point shows its check's state and date and, for a succeeded check, the total and
+its count at every level, each beside a dot in the colour of its line, or, when it found
+nothing, says so.  Hovering the graph near a succeeded check shows the same.
+
+That timeline is scrollable left/right.  Past checks are read from the database
+on the fly when scrolling and then displayed on the timeline.
+
+The key `n` selects the next check on the timeline, the newer one, and `p` the previous,
+older one.  At the oldest check loaded, `p` reads the next page of the history first.
+
+When clicking on a point on the timeline, the dashboard shows the result of the
+corresponding vulnerability check, headed by the date it was queued.  The check's id
+addresses it in the API and in a link to the dashboard, and is not shown: it is drawn from
+one sequence shared by every branch, so it tells a reader nothing about the branch in
+front of them.
+
+A failed check shows its failure whole, keeping the line breaks it carries.  The global
+dashboard, whose rows are one line each, truncates it and carries the whole message as the
+cell's tooltip.
+
+The control asking for a check sits on the line under that date, at the end of what the
+check reports about itself: its counts, its commit and the scanner version.  It asks for a
+check of the branch rather than of the check on screen, so an older check selected on the
+timeline leaves it dimmed while a newer one runs.  A check in progress and a failed one
+report no scanner version, and a branch never checked has no result at all; the control
+stands on those panels too.
+
+That result shows:
+- The overall number of vulnerabilities for each level, regardless of the ecosystem.
+- One tab per ecosystem (npm, crates.io, etc), with each tab containing a table listing
+  the vulnerabilities reported by the check for this ecosystem.  The ecosystem chosen
+  holds as the reader moves along the timeline, a check that does not report it falling
+  back to its first.
+
+In that table a vulnerability the previous succeeded check of the branch did not report is
+marked `NEW`, and one it did report is marked with nothing.  One the previous check
+reported suppressed is marked `LAPSED` instead: the advisory did not change, the decision
+about it expired.
+
+The comparison is made once, as the check is stored, and kept with it.  A completed check
+therefore says the same thing for as long as it is held, whatever is pruned after it, and
+whatever the configuration suppresses later.  A check with no earlier succeeded check to
+compare against marks nothing.
+
+## Checks
+
+The server performs a vulnerability check of each branch on the configured period, or on
+the branch's own where the database holds one, which no route or page sets.  A check is due one period after the previous one was queued.  A branch that is overdue at
+start runs once; missed periods are not made up.
+
+A check left queued or running by a previous process is failed at start, which unblocks
+its branch.
+
+A failed check produces no result, so its branch retries after the configured retry delay
+instead of waiting a whole period.  That delay doubles with each consecutive failure and
+never exceeds one period, so a server killed seconds into a check retries within minutes
+while a branch whose remote is unreachable is not polled harder than a working one.
+
+The number of checks running at once is bounded, and each check has a timeout.
+
+It stores the result of the check in the database, and sends notifications to
+the notification targets for that branch when new vulnerabilities have appeared.
+
+`osv-scanner` reports one flaw once per database that registers it, so one vulnerability
+carries several ids, and it groups those records together.  Such a group yields one
+finding, named by the lowest of its ids, with the others kept as aliases.  A
+distribution's advisory (Debian's DSA-5417-1) has no aliases but names the CVEs it fixes as
+`upstream`; they are kept as its aliases too, so that VEX, CISA's catalog and EPSS find it
+by them.
+
+A vulnerability is identified by the package it affects and by the set of ids it is known
+by.  Two findings of the same package are the same vulnerability when their id sets
+intersect, because a flaw registered in a further database gains an id and the record
+chosen to name it can change.  The installed version is not part of that identity either,
+so upgrading a dependency to another affected version does not report the vulnerability as
+new.  New vulnerabilities are those present in a succeeded check whose ids are all absent
+from the previous succeeded check of the same branch.
+
+The first check of a branch establishes the baseline.  It notifies about everything it
+finds unless the configuration disables it.
+
+## Software bill of materials
+
+A succeeded check is also answered as a software bill of materials, in CycloneDX 1.6 JSON,
+which tools that read SBOMs, Dependency-Track among them, take as it is.
+
+- The component it describes is the repository at the commit checked, with its address,
+  its branch, its tags and the check; the tool is the server, with the scanner's version.
+- Each package of the inventory is a component, once whatever lockfiles hold it: its
+  package URL, its group (an npm scope, a Maven group, a Packagist vendor), the lockfiles and
+  the dependency groups, and the scope `excluded` for a package installed only in the `dev`
+  group, built or tested with rather than shipped.  The repository depends on every one;
+  the inventory holds no dependency tree to say more.
+- Each vulnerability the check reports is listed once per package: its id and aliases, the
+  severity and CVSS score and vector, the fix as a recommendation, what CISA and EPSS say of
+  its exploitation, and an analysis from what the repository says of it.  A VEX statement
+  maps to CycloneDX's states (`not_affected`, `resolved` for fixed, `exploitable` for
+  affected, `in_triage` for under investigation), its justification to CycloneDX's where one
+  matches; a suppression in `osv-scanner.toml` with no statement is a response of
+  `will_not_fix` with its reason, claiming nothing of the vulnerability's reach.
+
+Its serial number is derived from the check, so a check is the same BOM however often it is
+asked for.  A check that did not succeed has no inventory, and is answered 409.
+
+With `format=spdx` the same check is an SPDX 2.3 JSON document instead, for the tools that
+read only that.  It describes the repository, fetched from its address at the commit
+checked (`git+https://host/path@commit`), depending on each package, with a dev-only one as
+a development dependency of it; each package carries its purl and the lockfiles it was
+found in.  SPDX 2 has no place for an analysis: each vulnerability the repository has not
+stated unaffected or fixed is an advisory reference of its package, with its severity, and
+the rest is in the CycloneDX form.  Its namespace is derived from the check as the
+CycloneDX serial number is, and differs from it.
+
+### Monitored SBOMs
+
+What the server cannot clone, a container image or a vendor's software, is monitored from
+its SBOM.  `PUT /v1/vulns/<subject>/<version>/sbom` with the SBOM as the body, CycloneDX or
+SPDX 2 in JSON, makes an *SBOM subject*: a repository with no address, named by the
+subject, holding a branch named by the version or the environment (`api-image/production`,
+`appliance/4.2`).  A subject is at most 100 letters, digits, `.`, `_` and `-`, a version at
+most 128 letters, digits and `._/@+-`, each starting with a letter or a digit, and anything
+else is refused with 400.  Uploading again under the same names replaces the SBOM; a repository git
+clones, or a branch of one, is refused with 409, and anything that is no SBOM of those forms
+with 422, saying which (an XML form, SPDX 3, an OpenVEX document).
+
+The subject is then a branch like another, of source `sbom`: checked on its period, its
+packages matched by the advisory, article and exploitation watches, its threats triaged,
+its targets notified, its checks answered as CycloneDX.  A check writes the SBOM last
+uploaded, alone, under the name the scanner recognises its format by (`bom.cdx.json`,
+`bom.spdx.json`), and scans that; the scanner matches each package a purl names, the
+distributions' among them (`pkg:deb`, `pkg:apk`, `pkg:rpm`), and skips the rest.  The
+revision checked is the SHA-256 of the SBOM, and its tag the version the SBOM describes.  A
+subject checked before any upload fails, saying so.
+
+The upload records the format, what the SBOM describes, how many packages it lists and how
+many of them a purl names, when, and by whom: the person signed in, or which token.  A
+pipeline that builds an image uploads its SBOM with an integration's token held to its
+project (see [Integrations](#integrations)).  The request token may not: it reaches every
+project, and whoever held it could replace any project's SBOM.  The answer waits for the check as a requested check's does: 200 with the
+SBOM recorded and the check, or 202 with the check's id when the wait runs out or a check
+of the subject was already under way, which leaves the new SBOM to the next.  A disabled
+subject is answered 409, its upload stored all the same.  An SBOM is at most 64 MiB, and a
+larger one is refused with 413.
+
+Each of those three answers also carries `project`, the `{slug, name}` of the project holding
+the subject, or null for what is in no project.  A subject already held stays in its project
+whichever one the request named, so this can differ from what was asked for.  The request
+token gets no field: it may upload to any project and reads nothing, so it is told neither a
+name nor null.  A name refused with 409 because it is a git repository landed nothing and
+carries none.  A failed read of the project leaves the field out and the status as it was.
+
+### What changed
+
+`GET /v1/vulns/<repository>/<branch>/checks/<id>/changes` compares a succeeded check with
+the last succeeded check of the revision before it: the previous upload of an SBOM
+subject, the previous commit checked of a branch.  `since=<id>` names another check of the
+branch to compare with instead.  The answer gives both checks, the packages added, removed
+and installed at other versions (by ecosystem and name, whatever lockfiles hold them, each
+with its versions before and after), and the active vulnerabilities that appeared and that
+went, one vulnerability being the same under any of its ids in the same package.  A check
+with no revision before it is answered 404, and one that did not succeed 409.  An SBOM
+upload's answer carries the same comparison as `changes`, and the dashboard shows it above
+a check's findings.
+
+A VEX document, OpenVEX or CSAF, may be uploaded beside the SBOM, `PUT /v1/vulns/<subject>/<version>/vex`,
+for the statements a vendor or the subject's owner publishes apart from it.  It replaces
+the one before, stays when a new SBOM is uploaded, and is applied by every check as a
+checkout's VEX is, read as `uploaded.vex.json`: the findings it suppresses say so.  It
+is read when uploaded, and one that is neither form is refused with 422; a subject
+without its SBOM yet is answered 404, and a repository's branch, whose VEX lives in its
+checkout, 409.  The upload records how many statements it makes, when and by whom, and is
+answered as an SBOM's is, with the check.  Uploading it or removing it, `DELETE`, takes the
+server's token or the `sbom` permission on the subject's project, and removing it checks the
+subject without it.  The request token may not upload it either.
+
+## Suppressed vulnerabilities
+
+A checkout may carry its own `osv-scanner.toml` files, naming vulnerabilities it has
+already been decided not to act on.  An entry names the vulnerability; the reason and the
+date the decision holds until are both optional, and a decision recorded without a date
+holds indefinitely.  The server reads every such file in the checkout and applies it to
+the findings of the lockfiles beneath it, so one at the root covers the whole checkout.
+Only a regular file of 1 MiB at most is read: a link is not followed, since it could point
+anywhere on the server's machine, and a larger file fails the check, naming it.
+Both the vulnerabilities a file names and the packages it ignores outright are honoured,
+and a vulnerability is matched by any of the ids it is known by.
+
+A suppressed finding is recorded like any other, with the reason and the date, and is
+counted as suppressed rather than at its severity: the severities are what the branch is
+answerable for.  A suppression whose date has passed no longer holds, and the finding is
+active again while keeping the reason and the date, which is how it is told from one that
+was never suppressed.
+
+A suppressed finding does not notify, on a branch's first check either, and a check whose
+findings are all suppressed reports nothing.  One whose suppression has lapsed does notify,
+and says so.
+
+A checkout may also carry VEX documents in the OpenVEX format, its team's statements about
+its product: `openvex.json`, `vex.json`, a file ending in `.openvex.json`, or any JSON file in
+a `.vex` directory, outside `.git`, `node_modules` and `vendor`, whose documents speak for the
+dependencies holding them.  As with `osv-scanner.toml`, only a regular file is read, a link is
+not followed, and a document over 64 MiB fails the check.  A statement names a vulnerability by an id or its aliases, the
+products it is about by purl, and a status.  It applies to a finding of a package it names,
+at the version it names if it names one, under any id the finding is known by: a product
+with subcomponents is the repository's, and its subcomponents are the packages; a product
+that is no package (no purl, or the purl of an image, a repository or anything generic),
+and a statement naming no product, are about the repository and cover every package.  A
+distribution's package is named as SBOMs name it (`pkg:deb/debian/openssl@1.1.1k-1`); the
+purl of a package of an ecosystem the server does not know covers none.  Of several
+statements about one finding, the most recent holds.
+
+VEX may also come as CSAF 2.0, the form vendors publish it in: a JSON document whose
+`document.category` is `csaf_vex`, read wherever an OpenVEX one is (`*.csaf.json`,
+`*.vex.json`, a JSON file under `.vex/`, or uploaded beside an SBOM), told apart by its
+content.  Its product tree names packages by purl, through its branches, its full product
+names, and its relationships, a component part of a product being named by the
+component's purl; a product with no purl names no package, and covers none.  Its status
+groups map to the statuses: `known_not_affected` to not affected, `fixed` and `first_fixed`
+to fixed, `known_affected`, `first_affected` and `last_affected` to affected,
+`under_investigation` to under investigation.  The flags (`vulnerable_code_not_in_execute_path`
+…), impact details and remediations of a product are its statement's note, and the
+document's current release date its time.
+
+Every statement records its issuer: an OpenVEX document's `author`, a CSAF document's
+publisher, a CycloneDX document's supplier, manufacturer or first author.  `vex.issuers`
+names the issuers taken at their word, compared without case.  A statement from the
+repository's own checkout suppresses a finding only when its issuer is one of them, so that
+with none named it suppresses nothing: a pull request could otherwise carry the statement
+that hides the vulnerability it adds.  `vex.untrusted_repository: false` takes the checkout's
+statements as its team's word on its own product instead, whoever they name.  An SBOM
+subject's documents, uploaded by someone holding `sbom` on its project, suppress whoever
+issued them while `vex.issuers` is unset, and only the listed issuers' once it is set.  A statement from another issuer is recorded on the finding with its
+issuer, marked unauthoritative, shown, and suppresses nothing; it is used only when no
+authoritative statement names the finding.  Two authoritative statements about one finding
+that disagree, one suppressing it and the other not, are not settled by their dates: the
+most recent is recorded with the other as its contradiction, the finding stays active, and
+the threat lists the disagreement.  Neither an unauthoritative nor a contradicted statement
+makes a threat's maturity OK, or the CycloneDX export state `not_affected`: it exports the
+first with no state and the second `in_triage`.
+
+A distribution's advisory bundles several CVEs, all among the finding's ids (DLA-3942-1
+fixes six in openssl).  A statement about one of them says nothing of the others, so it
+does not apply to the finding: a statement naming the advisory itself does, or statements
+about every CVE it bundles, all of them `not_affected` or `fixed`, which suppress it with
+the most recent's reason.  Short of that, a statement that one of them is `affected` or
+`under_investigation` is recorded on the finding, and none otherwise.  A CVE is named by
+itself or by a distribution's record of it (`DEBIAN-CVE-2024-5535`).
+
+VEX may also come in CycloneDX's form: a CycloneDX document's analysis of each of its
+vulnerabilities, read from `vex.cdx.json`, a file ending in `.vex.cdx.json`, a `.cdx.json`
+file in a `.vex` directory, and `bom.cdx.json` at the root of the checkout, the repository's
+own SBOM.  Other CycloneDX files are left alone, being a test's or an example's as often as
+the repository's.  The states map to the statuses: `not_affected` and `false_positive` to
+not affected, `resolved` and `resolved_with_pedigree` to fixed, `exploitable` to affected,
+`in_triage` to under investigation; a vulnerability listed with no analysis states nothing.
+An affected component is named by its `bom-ref`, which leads to its purl; the document's
+own component covers every package, and a component without a purl none.  An SBOM subject's
+uploaded CycloneDX SBOM is scanned as `bom.cdx.json`, so what it states of its
+vulnerabilities applies to its findings.
+
+A `not_affected` or `fixed` statement suppresses the finding as the configuration does,
+with no end date and the justification and impact statement as the reason, unless the
+configuration suppresses it already.  Every status is recorded with the finding, with what
+the statement says to explain itself and the document it came from.  An `affected` or
+`under_investigation` statement about a finding the configuration suppresses contradicts it:
+the finding stays suppressed, and the dashboard shows the contradiction rather than settling
+it.  A document that cannot be read fails the check, as a broken configuration does.
+
+The dashboards show the number suppressed beside the severities, mark a suppressed
+finding with its reason and date, and can hide them.
+
+To perform the check of a repository's branch, the server performs a shallow checkout
+of the branch (cloning the repository first if need be), then runs `osv-scanner` on
+that checkout.
+
+It also names the tags the remote points at the scanned commit, reading them from the
+remote's refs rather than fetching them, which would pull the history they point into.
+Those tags are recorded with the check and shown after the commit, so a check reports the
+tags that stood when it ran.
+
+`osv-scanner` is run with option `--format json`, and exits 1 when it finds
+vulnerabilities.  It is also given a configuration holding no suppressions, which
+overrides the one it would otherwise find beside a lockfile and apply without saying so.
+That discovery reaches only the lockfiles in the same directory as the file, so a
+configuration at the root of a checkout covers some of its lockfiles and not others.  The
+server applies the suppressions itself instead.  Its markdown output is a presentation
+format: it carries no CVSS vector, no source lockfile and no reliable fixed version, and
+its columns change between releases.
+
+It exits 128 when it finds nothing to scan, which fails the check: a monitored repository
+is expected to declare its dependencies.  It exits the same way when the lockfiles it read
+list no package, as an iOS app's `Package.resolved` does when the app pulls no Swift
+package, and names each file on its standard error ("Scanned … file and found 0
+packages").  A branch whose lockfiles all list nothing is checked clean, with no package,
+and its first dependency added is found by the next check.  An uploaded SBOM in which the
+scanner finds no package still fails, since what it lacks is the package URLs to match.
+
+The raw output is stored alongside the parsed findings so a check can be reprocessed.  The
+scanner version is recorded with each check, as the result depends on it.
+
+## Future
+
+The following are wanted and not implemented.  What each leaves undecided is stated with
+it.
+
+### Comparing a branch against another reference
+
+The branch dashboard is to carry a selection box naming another branch, commit or tag of
+the same repository.  Validating it shows a summary comparing the two sets of
+vulnerabilities, in the shape of the per-severity table.
+
+Undecided: whether that summary appears in a popup or on its own page.
+
+The dashboard compares a check only against the previous check of the same branch, so it
+answers what changed on that branch and never how one branch stands against another,
+which is the question a fix branch exists to answer.
+
+A check exists per monitored branch, so a tag or a commit that no interval covered has
+none.  Either the selection is restricted to references that have been checked, or
+choosing one runs a check.

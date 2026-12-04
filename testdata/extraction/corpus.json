@@ -1,0 +1,411 @@
+{
+ "version": "1",
+ "labeled": "2026-10-25: labeled by three Claude (Opus 5.5) readers from the fetched article text and the prompt's rules alone, without the production model's answers; merged and made consistent by a fourth (CPAN distribution names, a fix on several branches written a|b, ids only for an article reporting a vulnerability). Not yet reviewed by a person: borderline cases carry a note.",
+ "cases": [
+  {
+   "name": "cve-2026-113877-http-headers",
+   "source": "oss-security",
+   "title": "CVE-2026-113877: HTTP::Headers::ActionPack versions before 0.10 for Perl allow CPU exhaustion via Accept-Language ranges matched as regular expressions",
+   "url": "https://seclists.org/oss-sec/2026/q4/363",
+   "published": "2026-10-23",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-113877"
+   ],
+   "packages": [
+    {
+     "ecosystem": "",
+     "name": "HTTP-Headers-ActionPack",
+     "fixed": "0.10"
+    }
+   ],
+   "note": "Perl distribution on CPAN: a registry package, but CPAN is not in the ecosystem list, so ecosystem is \"\". Distribution name used; the module name is tolerated. Fix stated as 0.10."
+  },
+  {
+   "name": "cve-2026-115936-io-compress",
+   "source": "oss-security",
+   "title": "CVE-2026-115936: IO::Compress::Brotli versions from 0.004001 before 0.023 for Perl bundle a brotli library with an out-of-bounds write in the decoder",
+   "url": "https://seclists.org/oss-sec/2026/q4/367",
+   "published": "2026-10-23",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-115936"
+   ],
+   "packages": [
+    {
+     "ecosystem": "",
+     "name": "IO-Compress-Brotli",
+     "fixed": "0.023"
+    }
+   ],
+   "tolerated": [
+    "IO-Compress-Brotli"
+   ],
+   "note": "Perl module on CPAN (a registry, but not in the ecosystem list), so ecosystem is \"\". CPAN distribution name IO-Compress-Brotli is an equally valid name. CVE-2026-111497 is cited only as the upstream brotli flaw the bundled copy carries, not as this advisory's id."
+  },
+  {
+   "name": "jxrlib-memory-bugs-on-damage",
+   "source": "oss-security",
+   "title": "jxrlib: memory bugs on damaged JPEG XR files, fixed in mircomir/jxrlib 1.4.4, still in most distributions",
+   "url": "https://seclists.org/oss-sec/2026/q4/368",
+   "published": "2026-10-24",
+   "vulnerability": true,
+   "packages": [
+    {
+     "ecosystem": "",
+     "name": "jxrlib",
+     "fixed": "1.4.4"
+    }
+   ],
+   "note": "Borderline. jxrlib is a C library shipped as a package (distros, Homebrew, vcpkg, conda-forge), none of them a listed registry, so ecosystem is empty. The article gives the fix as mircomir/jxrlib 1.4.4 and says no CVE ids exist. Calibre, ImageMagick, FreeImage, kimageformats and Wine are named only as exposure/context."
+  },
+  {
+   "name": "cve-2026-114629-web-simple-v",
+   "source": "oss-security",
+   "title": "CVE-2026-114629: Web::Simple versions before 0.035 for Perl allocate a buffer sized by the Content-Length header for urlencoded body parameters",
+   "url": "https://seclists.org/oss-sec/2026/q4/371",
+   "published": "2026-10-24",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-114629"
+   ],
+   "packages": [
+    {
+     "ecosystem": "",
+     "name": "Web-Simple",
+     "fixed": "0.035"
+    }
+   ],
+   "note": "Perl distribution on CPAN, ecosystem \"\". Distribution name used; the module name Web::Simple is tolerated. Fix stated as 0.035."
+  },
+  {
+   "name": "cve-2026-111813-etc-multiple",
+   "source": "oss-security",
+   "title": "CVE-2026-111813 etc: Multiple vulnerabilities in Apache Traffic Server prior to 9.2.16/10.1.5/10.2.1",
+   "url": "https://seclists.org/oss-sec/2026/q4/374",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "note": "All 15 CVEs affect Apache Traffic Server, a proxy server product (and its bundled plugins), not a package installed from a registry."
+  },
+  {
+   "name": "cve-2025-60493-gpac-mp4box-n",
+   "source": "oss-security",
+   "title": "CVE-2025-60493: GPAC/MP4Box: NULL Pointer Dereference in check_media_profile via Crafted MP4 Input",
+   "url": "https://seclists.org/oss-sec/2026/q4/377",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "note": "GPAC/MP4Box is a C media application and library. The article names no package registry, so it is a product, not a registry package. CVE-2025-60493 is fixed in commit 9afeea2 / GPAC v26.07.0. If counted as a package, it would be ecosystem \"\", gpac, fixed 26.07.0."
+  },
+  {
+   "name": "re-godot-4-x-heap-out-of-bou",
+   "source": "oss-security",
+   "title": "Re: Godot 4.x: heap out-of-bounds write in Radiance HDR image loader",
+   "url": "https://seclists.org/oss-sec/2026/q4/364",
+   "published": "2026-10-23",
+   "vulnerability": false,
+   "note": "Only affected software is the Godot game engine, which is not installed from a package registry. The text gives the CVE id."
+  },
+  {
+   "name": "re-emudhra-intermediates-com",
+   "source": "oss-security",
+   "title": "Re: eMudhra Intermediates Compromise",
+   "url": "https://seclists.org/oss-sec/2026/q4/369",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "note": "Mailing-list discussion of CA trust-store changes (Comodo AAA root, eMudhra intermediates). NSS, browsers and certifi are mentioned only as context about trust stores; no package vulnerability is reported."
+  },
+  {
+   "name": "railway-says-intruder-may-ha",
+   "source": "the-hacker-news",
+   "title": "Railway Says Intruder May Have Accessed Customer Secrets, Urges Credential Rotation",
+   "url": "https://thehackernews.com/2026/10/railway-says-intruder-may-have-accessed.html",
+   "published": "2026-10-22",
+   "vulnerability": false,
+   "note": "Breach of a hosted PaaS (Railway) plus LLMjacking context. The frameworks the Symantec agent targets (Django, Laravel, Next.js, Flask/Werkzeug) are only context, with no vulnerability reported in them."
+  },
+  {
+   "name": "interpol-arrests-1-462-suspe",
+   "source": "the-hacker-news",
+   "title": "INTERPOL Arrests 1,462 Suspects, Disrupts 10,909 Cybercrime Networks in Global Crackdown",
+   "url": "https://thehackernews.com/2026/10/interpol-arrests-1462-suspects-disrupts.html",
+   "published": "2026-10-22",
+   "vulnerability": false,
+   "note": "Law-enforcement news: no vulnerability, no package. The sidebar headlines are not the article."
+  },
+  {
+   "name": "two-cvss-9-0-linux-ksmbd-rce",
+   "source": "the-hacker-news",
+   "title": "Two CVSS 9.0 Linux KSMBD RCE Flaws Disclosed on Public Mailing Lists Before Kernel Fixes",
+   "url": "https://thehackernews.com/2026/10/two-cvss-90-linux-ksmbd-rce-flaws.html",
+   "published": "2026-10-22",
+   "vulnerability": false,
+   "note": "Linux kernel (KSMBD and other subsystems) and the ConnMan daemon only; operating-system/kernel components, not registry packages. Only ZDI-CAN ids, no CVEs."
+  },
+  {
+   "name": "threatsday-ai-secrets-leak-p",
+   "source": "the-hacker-news",
+   "title": "ThreatsDay: AI Secrets Leak, PingCAP Source Theft, Signal Hang-Up Flaw, Laravel Auth Bypass + 21 More",
+   "url": "https://thehackernews.com/2026/10/threatsday-ai-secrets-leak-pingcap.html",
+   "published": "2026-10-22",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-114509"
+   ],
+   "packages": [
+    {
+     "ecosystem": "Packagist",
+     "name": "laravel/framework",
+     "fixed": "12.68.0|13.29.0"
+    }
+   ],
+   "tolerated": [
+    "glpi-project/glpi",
+    "roundcube/roundcubemail",
+    "opencode-ai",
+    "phpunit/phpunit",
+    "topthink/framework",
+    "xwiki",
+    "litellm",
+    "ringrtc"
+   ],
+   "note": "Roundup. The clear registry-package item is the Laravel TokenGuard bypass, fixed in 13.29.0 and 12.68.0 (two branches; 12.68.0 is used as the first fix, and 13.29.0 is also acceptable). GLPI (GHSA-753w-2942-4pxm, fixed 11.0.9), Roundcube (1.6.20/1.7.5) and OpenCode (1.18.33) are applications whose registry the article does not state, so they are tolerated. Their ids are left out of ids, though GHSA-753w-2942-4pxm would be reasonable if GLPI is counted. PHPUnit, XWiki and ThinkPHP are old CVEs seen in exploitation, and LiteLLM is an intro mention only. Signal/RingRTC, NVIDIA AIStore and Eptura Archibus are products."
+  },
+  {
+   "name": "arista-warns-of-critical-vel",
+   "source": "the-hacker-news",
+   "title": "Arista Warns of Critical VeloCloud SQL Injection Zero-Day Exploited in Attacks",
+   "url": "https://thehackernews.com/2026/10/arista-warns-of-critical-velocloud-sql.html",
+   "published": "2026-10-22",
+   "vulnerability": false,
+   "note": "Arista VeloCloud Orchestrator is a server appliance/product, not a registry package. CVE-2026-16812 and CVE-2026-93952 are earlier flaws mentioned only as context."
+  },
+  {
+   "name": "critical-x402-sdk-flaw-could",
+   "source": "the-hacker-news",
+   "title": "Critical x402 SDK Flaw Could Let Malicious APIs Drain AI Agents’ Token Balances",
+   "url": "https://thehackernews.com/2026/10/critical-x402-sdk-flaw-could-let.html",
+   "published": "2026-10-23",
+   "vulnerability": true,
+   "packages": [
+    {
+     "ecosystem": "npm",
+     "name": "@x402/svm",
+     "fixed": "2.23.0"
+    },
+    {
+     "ecosystem": "npm",
+     "name": "@x402/fetch",
+     "fixed": "2.23.0"
+    },
+    {
+     "ecosystem": "npm",
+     "name": "@x402/axios",
+     "fixed": "2.23.0"
+    },
+    {
+     "ecosystem": "npm",
+     "name": "@x402/extensions",
+     "fixed": "2.23.0"
+    }
+   ],
+   "tolerated": [
+    "@x402/core"
+   ],
+   "note": "No advisory ids published. Fix versions stated as 2.23.0 for svm (Solana check), fetch/axios (spending limit) and extensions (SIWx). @x402/core is said to be pulled in at the 'matching' version and is named for a separate September fix, so it is borderline. The Python package and Go module are affected too, but the article never names them, so they cannot be listed."
+  },
+  {
+   "name": "researchers-demonstrate-node",
+   "source": "the-hacker-news",
+   "title": "Researchers Demonstrate Node2Shell RCE Exploit on Node.js Build Using Crafted Brotli Data",
+   "url": "https://thehackernews.com/2026/10/researchers-demonstrate-node2shell-rce.html",
+   "published": "2026-10-23",
+   "vulnerability": false,
+   "note": "CVE-2026-111497 is in the Brotli decoder bundled in the Node.js runtime (fixed in 24.22.1), which is not a registry package. Express 5 and body-parser are named only as paths that reach the runtime decoder, not as vulnerable themselves. A reader who counts them could list npm express/body-parser with no fix version."
+  },
+  {
+   "name": "critical-flaw-in-python-s-po",
+   "source": "the-hacker-news",
+   "title": "Critical Flaw in Python’s Popular Pillow Image Library Allows Code Execution via a Crafted Image",
+   "url": "https://thehackernews.com/2026/10/critical-flaw-in-pythons-popular-pillow.html",
+   "published": "2026-10-23",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-112900",
+    "CVE-2026-112403",
+    "CVE-2026-112393"
+   ],
+   "packages": [
+    {
+     "ecosystem": "PyPI",
+     "name": "Pillow",
+     "fixed": "13.0.0"
+    }
+   ],
+   "note": "Pillow 13.0.0 is stated to fix all the flaws. Ghostscript (an external program) and olefile (an optional dependency that enables the FPX path) are context, not affected packages. The FPX JPEG flaw and the stale-image-data bug have no id in the text."
+  },
+  {
+   "name": "russia-linked-hackers-used-n",
+   "source": "the-hacker-news",
+   "title": "Russia-Linked Hackers Used New Mesh Network Backdoor in Destructive Ukraine Attack",
+   "url": "https://thehackernews.com/2026/10/russian-linked-hackers-used-new-mesh.html",
+   "published": "2026-10-23",
+   "vulnerability": false,
+   "note": "Threat-actor/malware report (MythicRatatoskr backdoor, Sandworm wiper attack); no software package vulnerability."
+  },
+  {
+   "name": "ruby-fixes-three-regex-engin",
+   "source": "the-hacker-news",
+   "title": "Ruby Fixes Three Regex Engine Bugs Responsible for Four Critical GitLab RCE Flaws",
+   "url": "https://thehackernews.com/2026/10/ruby-fixes-three-regex-engine-bugs.html",
+   "published": "2026-10-23",
+   "vulnerability": false,
+   "note": "The bugs are in Onigmo, built into the Ruby interpreter (fixed in 4.0.9/3.4.12/3.3.13), and in GitLab, which bundles Ruby. Both are a runtime or a product, not registry packages. GitLab CVEs given include CVE-2026-97229 and CVE-2026-110264."
+  },
+  {
+   "name": "cisa-flags-two-actively-expl",
+   "source": "the-hacker-news",
+   "title": "CISA Flags Two Actively Exploited Critical Flaws in Collabora Online and Arista VeloCloud",
+   "url": "https://thehackernews.com/2026/10/cisa-flags-two-actively-exploited.html",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "tolerated": [
+    "richdocumentscode"
+   ],
+   "note": "Borderline. Arista VCO is an appliance. Collabora Online Built-in CODE Server (richdocumentscode) is a Nextcloud server app from the Nextcloud app store, not a package registry in the sense of the rules. A reader who treats it as a registry package would give it ecosystem \"\", fixed 26.4.303, so it is tolerated. CVE-2026-16812 and CVE-2026-93952 are context only."
+  },
+  {
+   "name": "researchers-push-over-2-mill",
+   "source": "the-hacker-news",
+   "title": "Researchers Push Over 2 Million Updates to Remotely Disable Popcorn Time Updater That Could Fuel a Botnet",
+   "url": "https://thehackernews.com/2026/10/researchers-push-over-2-million-updates.html",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "note": "CVE-2026-30612 affects the Time4Popcorn desktop/Android app's updater, a desktop application not installed from a package registry."
+  },
+  {
+   "name": "leaked-litellm-master-key-le",
+   "source": "the-hacker-news",
+   "title": "Leaked LiteLLM Master Key Let Attackers Steal GitHub Tokens and Hijack Release Pipeline",
+   "url": "https://thehackernews.com/2026/10/leaked-litellm-master-key-let-attackers.html",
+   "published": "2026-10-24",
+   "vulnerability": true,
+   "packages": [
+    {
+     "ecosystem": "PyPI",
+     "name": "litellm",
+     "fixed": ""
+    }
+   ],
+   "note": "Malicious release litellm 1.107.0 was published to PyPI and then quarantined. No clean fixed version and no advisory id are stated."
+  },
+  {
+   "name": "brotli-decoder-flaw-behind-n",
+   "source": "the-hacker-news",
+   "title": "Brotli Decoder Flaw Behind Node.js RCE Also Affects Bun, Python and Other Widely Used Software",
+   "url": "https://thehackernews.com/2026/10/brotli-decoder-flaw-behind-nodejs-rce.html",
+   "published": "2026-10-24",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-111497",
+    "PYSEC-2026-4322",
+    "PYSEC-2026-4323"
+   ],
+   "packages": [
+    {
+     "ecosystem": "PyPI",
+     "name": "Brotli",
+     "fixed": "1.2.1"
+    },
+    {
+     "ecosystem": "PyPI",
+     "name": "brotlicffi",
+     "fixed": "1.2.1.0"
+    }
+   ],
+   "tolerated": [
+    "google/brotli",
+    "cdxgen",
+    "istio"
+   ],
+   "note": "The registry packages are the two PyPI packages. Node.js, Bun and Envoy are runtimes or products. Istio and cdxgen (affected only as standalone binaries/images) are tolerated. The Google Brotli C library (fixes 1.0.10, 1.1.1, 1.2.1) is not published in a listed registry, so it is tolerated. Express, body-parser, requests, urllib3, httpx and aiohttp are only conduits. Debian and Amazon Linux brotli packages are OS packages."
+  },
+  {
+   "name": "openai-ai-agents-demonstrate",
+   "source": "the-hacker-news",
+   "title": "OpenAI AI Agents Demonstrate VM Escapes and Secret Cross-Sandbox Communication",
+   "url": "https://thehackernews.com/2026/10/openai-ai-agents-demonstrate-vm-escapes.html",
+   "published": "2026-10-25",
+   "vulnerability": false,
+   "tolerated": [
+    "Brotli"
+   ],
+   "note": "Borderline. The article is about OpenAI's AI containment and red-teaming. Google Brotli (CVE-2026-111497) appears only in passing, as a C compression library with patches for libbrotli, Python, C++, Node.js, Bun, Envoy and Istio. No registry package is named as affected."
+  },
+  {
+   "name": "emudhra-ca-compromise-eight",
+   "source": "aikido",
+   "title": "eMudhra CA compromise: eight private keys, and one of them is 4",
+   "url": "https://www.aikido.dev/blog/emudhra-ca-compromise",
+   "published": "2026-10-22",
+   "vulnerability": true,
+   "packages": [
+    {
+     "ecosystem": "PyPI",
+     "name": "certifi",
+     "fixed": "2026.10.18"
+    }
+   ],
+   "tolerated": [
+    "webpki-roots",
+    "ca-certificates"
+   ],
+   "note": "Borderline. The root cause is a CA key compromise, not a code flaw, but the article says Python's certifi before 2026.10.18 still trusts the compromised intermediates (flagged Critical). Rust's webpki-roots is named as needing a release, with no version given. ca-certificates is a distro package. Go, Java and Node.js are runtimes. The sidebar links (Brotli, LiteLLM) are not part of the article."
+  },
+  {
+   "name": "node2shell-node-js-brotli-vu",
+   "source": "aikido",
+   "title": "Node2Shell: Node.js Brotli vulnerability allows remote code execution (CVE-2026-111497)",
+   "url": "https://www.aikido.dev/blog/node2shell-nodejs-brotli-rce-cve-2026-111497",
+   "published": "2026-10-22",
+   "vulnerability": false,
+   "tolerated": [
+    "Brotli",
+    "brotlicffi"
+   ],
+   "note": "Affected software is the Node.js and Bun runtimes, which are not registry packages, so this is false. Express 5 and body-parser 2.x are named only as paths to the runtime bug. Brotli fix versions appear only as other software that may need updates. Brotli and brotlicffi appear only in a 'Similar Posts' teaser, so they are tolerated. The LiteLLM malicious release is also only a sidebar teaser and is not reported."
+  },
+  {
+   "name": "node2shell-evolves-to-http2s",
+   "source": "aikido",
+   "title": "Node2Shell evolves to HTTP2Shell. Brotli flaw (CVE-2026-111497) blast radius affects many libraries & apps using HTTPs.",
+   "url": "https://www.aikido.dev/blog/python-packages-vulnerable-node2shell-brotli-cve-2026-111497",
+   "published": "2026-10-23",
+   "vulnerability": true,
+   "ids": [
+    "CVE-2026-111497"
+   ],
+   "packages": [
+    {
+     "ecosystem": "PyPI",
+     "name": "Brotli",
+     "fixed": "1.2.1"
+    },
+    {
+     "ecosystem": "PyPI",
+     "name": "brotlicffi",
+     "fixed": "1.2.1.0"
+    }
+   ],
+   "note": "Node.js, Bun, Envoy, Istio, curl/libcurl and native libbrotli are runtimes/products/system libraries, not registry packages. urllib3, requests, httpx, aiohttp and Scrapy only load or pull in the vulnerable packages, so they are context."
+  },
+  {
+   "name": "adding-aikido-ai-pentesting",
+   "source": "aikido",
+   "title": "Adding Aikido AI pentesting to your existing security stack",
+   "url": "https://www.aikido.dev/blog/ai-pentesting-existing-security-stack",
+   "published": "2026-10-24",
+   "vulnerability": false,
+   "note": "Vendor marketing about AI pentesting. It reports no vulnerability or package."
+  }
+ ]
+}

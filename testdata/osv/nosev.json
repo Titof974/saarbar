@@ -1,0 +1,11 @@
+{"results":[{"source":{"path":"/w/Cargo.lock","type":"lockfile"},"packages":[
+ {"package":{"name":"time","version":"0.1.44","ecosystem":"crates.io"},
+  "vulnerabilities":[
+   {"id":"RUSTSEC-2020-0071","summary":"Potential segfault","aliases":["CVE-2020-26235"],
+    "affected":[{"package":{"ecosystem":"crates.io","name":"time"},
+      "ranges":[{"type":"SEMVER","events":[{"introduced":"0.1.0"},{"fixed":"0.2.23"}]}]}]},
+   {"id":"GHSA-only-db","summary":"Label but no vector",
+    "database_specific":{"severity":"CRITICAL"},
+    "affected":[{"package":{"ecosystem":"crates.io","name":"time"},"ranges":[]}]}],
+  "groups":[{"ids":["RUSTSEC-2020-0071"],"max_severity":""},
+            {"ids":["GHSA-only-db"],"max_severity":""}]}]}]}

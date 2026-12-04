@@ -1,0 +1,121 @@
+{{template "head" page "threats" .Timezone .Warning}}
+<p class="advisory-filter">Every vulnerability affecting the branches, one row per {{term "threat" "threat"}}, whatever told of it.
+{{- with .Repository}} Showing {{.}}{{with $.Branch}}/<span class="mono">{{.}}</span>{{end}} only: <a href="/threats">every branch</a>.
+{{- else}}{{with .Project.Slug}} Showing the project {{$.Project.Name}} only: <a href="/threats">every project</a>.{{end}}{{end}}
+{{if .Past}}<a href="?{{with .Project.Slug}}project={{.}}&amp;{{end}}{{with .Repository}}repository={{.}}&amp;{{end}}{{with .Branch}}branch={{.}}{{end}}">Hide</a>{{else}}<a href="?past=1{{with .Project.Slug}}&amp;project={{.}}{{end}}{{with .Repository}}&amp;repository={{.}}{{end}}{{with .Branch}}&amp;branch={{.}}{{end}}">Show</a>{{end}} the threats no branch is affected by any more, and those dismissed.</p>
+<details class="about"><summary>How to read this page</summary>
+<p>A threat is {{term "confirmed" "confirmed"}} once a vulnerability database records it, unconfirmed while only articles
+report it.<br>
+Each branch shows the threat's {{term "impact" "impact"}} there and its {{term "maturity" "maturity"}}, how
+strongly the evidence ties it to the branch.</p>
+<p>{{term "kev" "Exploited"}} and {{term "epss" "EPSS"}} tell of attacks.<br>
+{{term "quality" "Quality"}} tells how far the evidence can be relied on.</p>
+<p>{{term "triage" "Triage"}} records that a threat does,
+or does not, apply to a branch: a dismissed threat is not notified there again, unless CISA lists it as exploited.</p>
+</details>
+{{with .OpenAlerts}}<div class="callout danger" id="alert-callout">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
+  <span><strong>{{len .}} open {{if eq (len .) 1}}{{term "alert" "alert"}} needs{{else}}{{term "alert" "alerts"}} need{{end}} a decision.</strong>
+    Acknowledge or resolve {{if eq (len .) 1}}it{{else}}them{{end}} on the threat's page.</span>
+  <button type="button" id="review-alerts">review the alerts</button>
+</div>{{end}}
+<button type="button" id="filters-open" class="trigger filters-open" aria-controls="threat-filters" aria-expanded="false">filters</button>
+<form class="filters" id="threat-filters" role="search">
+  <div class="checks" role="group" aria-label="show only">
+    <label class="pill"><input name="exploited" type="checkbox" value="1"> exploited <span class="pill-n" data-count="exploited"></span></label>
+    <label class="pill"><input name="alerted" type="checkbox" value="1"> open alert <span class="pill-n" data-count="alerted"></span></label>
+    <label class="pill"><input name="untriaged" type="checkbox" value="1"> not triaged <span class="pill-n" data-count="untriaged"></span></label>
+    <label class="pill"><input name="unconfirmed" type="checkbox" value="1"> unconfirmed <span class="pill-n" data-count="unconfirmed"></span></label>
+    <label class="pill"><input name="unread" type="checkbox" value="1"> unread <span class="pill-n" data-count="unread"></span></label>
+    <label class="pill"><input name="followed" type="checkbox" value="1"> followed <span class="pill-n" data-count="followed"></span></label>
+  </div>
+  <input name="q" type="search" placeholder="search: id, package, words…" aria-label="search the threats" autocomplete="off">
+  <select name="severity" aria-label="severity">
+    <option value="">any severity</option>
+    {{range severities}}<option value="{{.}}">{{.}}</option>{{end}}
+  </select>
+  <select name="on" aria-label="branch"><option value="">every branch</option></select>
+  <select name="maturity" aria-label="maturity">
+    <option value="">any maturity</option>
+    <option value="HIGH">HIGH</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option><option value="OK">OK</option>
+  </select>
+  <select name="sort" aria-label="order">
+    <option value="">newest first</option>
+    <option value="severity">most severe first</option>
+    <option value="epss">most likely exploited first</option>
+  </select>
+  <button type="button" id="threat-export" title="the threats shown, as a CSV file">export CSV</button>
+</form>
+<p id="threat-count" class="muted"></p>
+<div class="wrap inset scrolls"><table class="grid threat-list">
+<thead><tr><th class="fold-cell" aria-label="unfold"></th><th>{{term "severity" "Severity"}}</th><th>Threat</th><th>{{term "maturity" "Maturity"}}</th><th>Branches</th><th>{{term "epss" "EPSS"}}</th><th>{{term "confirmed" "Status"}}</th><th>First seen</th></tr></thead>
+<tbody id="threat-rows">
+{{range $t := .Threats}}
+<tr class="threat-row" data-severity="{{$t.Severity}}" data-first="{{$t.FirstSeen}}" data-epss="{{epssScore $t.Exploitation}}"
+  {{- if exploited $t.Threat}} data-exploited{{end}}{{if not $t.Confirmed}} data-unconfirmed{{end}}
+  {{- $m := marked $.Marks $t.Names}}{{if not $m.Read}} data-unread{{end}}{{if $m.Followed}} data-followed{{end}}{{if alerted $.OpenAlerts $t.Names}} data-alerted{{end}}
+  data-branches="{{range $t.Branches}}{{.Repository}}/{{.Branch}}|{{.Maturity}}|{{if .Decision}}decided{{else if eq .Impact "NOT_AFFECTED"}}decided{{end}} {{end}}"
+  data-id="{{$t.ID}}" data-search="{{threatSearch $t}}" data-aliases="{{threatAliases $t}}" data-told="{{threatTold $t}}">
+  <td class="fold-cell"><button type="button" class="unfold" aria-expanded="false" aria-label="show the branches of {{$t.ID}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></td>
+  <td class="exploit"><span class="sev {{$t.Severity}}">{{$t.Severity}}</span>{{if kev $t.Exploitation}} <span class="kev" title="{{$t.Exploitation.Describe}}">exploited</span>{{end}}</td>
+  <td class="advisory threat">{{if $m.Followed}}<span class="followed" title="you follow it">★</span> {{end}}<a class="threat-id{{if not $m.Read}} unread{{end}}" href="{{threatPath $t.ID}}" title="everything known of this threat">{{$t.ID}}</a>
+    <span class="summary">{{$t.Summary}}</span></td>
+  <td class="worst-maturity"></td>
+  <td class="branch-count"></td>
+  <td class="epss-cell">{{with epss $t.Exploitation}}<span class="epss" title="{{$t.Exploitation.Describe}}">{{.}}<span class="meter" aria-hidden="true"><span data-width="{{epssWidth $t.Exploitation}}"></span></span></span>{{else}}<span class="muted">—</span>{{end}}</td>
+  <td>{{if $t.Confirmed}}<span class="status confirmed">confirmed</span>{{else}}<span class="status unconfirmed" title="no vulnerability database records it yet: only articles report it">unconfirmed</span>{{end}}</td>
+  <td class="first"><time datetime="{{$t.FirstSeen}}">{{$t.FirstSeen}}</time></td>
+</tr>
+{{else}}
+<tr><td colspan="8" class="muted">No threat{{if not .Past}} affects a branch now{{end}}.</td></tr>
+{{end}}
+<tr id="threat-none" hidden><td colspan="8" class="muted">No threat matches these filters.</td></tr>
+</tbody>
+</table></div>
+<script defer src="/static/triage.js"></script>
+<script defer src="/static/threats.js"></script>
+{{template "foot"}}
+{{define "threatDetail"}}    <div class="threat-detail-body">
+      <div class="threat-detail-ids">{{range $.T.IDs}}{{if ne . $.T.ID}}<span class="muted alias">{{.}}</span> {{end}}{{end}}
+        <span class="quality {{$.T.Quality.Band}}" title="quality of the evidence: {{$.T.Quality.Detail}}">{{$.T.Quality.Label}}</span>
+        {{- range $.T.Contradictions}} <span class="contradiction" title="the evidence disagrees: kept as it is, not settled">{{.}}</span>{{end}}
+        <span class="row-links"><a href="{{threatPath $.T.ID}}">open the threat</a><a href="/graph?node={{$.T.ID}}" title="this threat in the threat graph">graph</a><a href="/ask?threat={{$.T.ID}}" title="ask about this threat">ask</a></span></div>
+      {{range $b := $.T.Branches}}<div class="threat-branch{{if .Dismissed}} dismissed{{end}}">
+        <div class="threat-branch-head">{{template "projectMark" (mark $.ProjectMarks .Project)}}<a href="{{dashboardPath .Repository .Branch}}{{if .CheckID}}#check={{.CheckID}}{{end}}">{{.Repository}}/<span class="mono">{{.Branch}}</span></a>
+        {{- with .Maturity}} <span class="maturity {{.}}" title="maturity, by policy rule: {{$b.Rule}}">{{.}}</span> <span class="impact muted" title="impact: what the evidence says of this branch">{{$b.Impact}}</span>{{end}}
+        {{- if ne .State "affected"}} <span class="branch-state">{{.State}}</span>{{end}}
+        {{- with .Decision}}<div class="decision {{.Action}}">{{template "decision" .}}</div>{{end}}</div>
+        <div class="threat-branch-packages">{{range .Packages}}<div>{{.Ecosystem}} <span class="mono">{{.Package}}</span> <span class="muted">{{.Version}}</span>{{if .Undetermined}} <span class="undetermined" title="this version could not be compared with what the evidence says is affected: check it by hand">?</span>{{end}}{{with .FixedVersion}} <span class="muted">→ fixed in</span> {{.}}{{end}}</div>{{end}}</div>
+        {{template "triage" (triageFor $.T.ID .)}}</div>{{end}}
+      <div class="told">{{range $.T.Advisories}}<div><a class="external" href="{{osvPage .}}" target="_blank" rel="noopener">{{.}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a></div>{{end}}
+        {{- range $.T.Articles}}<div>{{if .URL}}<a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{else}}{{.Title}}{{end}} <span class="muted">{{.Source}}</span>
+          {{- if and .Family (ne .Family .ID)}} <span class="repeat" title="derived from the same original disclosure as article {{.Family}}: counted once">same story</span>{{end}}</div>{{end}}
+        {{- if gt (len $.T.Articles) 1}}<div class="muted lineages" title="articles derived from one original disclosure count once">{{$.T.Lineages}} independent {{if eq $.T.Lineages 1}}{{term "lineage" "lineage"}}{{else}}{{term "lineage" "lineages"}}{{end}} among {{len $.T.Articles}} articles</div>{{end}}</div>
+    </div>
+{{end}}
+{{define "decision"}}{{if eq .Action "dismiss"}}{{if .Lapsed}}dismissal lapsed on {{.Until}}{{else}}dismissed{{end}}{{else if eq .Action "false_positive"}}marked a false positive{{else if eq .Action "confirm"}}confirmed{{else if eq .Action "override"}}overridden to {{.Maturity}}{{with .Impact}}, {{.}}{{end}}{{else if eq .Action "exploited"}}reported exploited{{else}}reopened{{end}}{{if eq .Scope "repository"}} on every branch of {{.Repository}}{{else if eq .Scope "project"}} on every branch of the project{{end}} by {{.By}} on {{day .At}}{{if ne .Scope "branch"}} (from {{.Repository}}/<span class="mono">{{.Branch}}</span>){{end}}{{if and (eq .Action "dismiss") .Until (not .Lapsed)}}, until {{.Until}}{{end}}: {{.Reason}}{{end}}
+{{define "triage"}}    <details class="triage"><summary>triage</summary>
+      <form class="triage-form" data-repository="{{.Branch.Repository}}" data-branch="{{.Branch.Branch}}" data-threat="{{$.Threat}}">
+        <select name="action" aria-label="decision">
+          <option value="dismiss">dismiss: does not apply here</option>
+          <option value="false_positive">false positive: the match is wrong</option>
+          <option value="confirm">confirm: applies here</option>
+          <option value="override">override its maturity</option>
+          <option value="exploited">exploited: there is evidence of it</option>
+          {{- if .Branch.Decision}}<option value="reopen">reopen: take the decision back</option>{{end}}
+        </select>
+        <select name="scope" aria-label="how far it reaches" title="how far the decision reaches">
+          <option value="branch">on this branch</option>
+          <option value="repository">on every branch of {{.Branch.Repository}}</option>
+          <option value="project">on every branch of the project</option>
+        </select>
+        <label class="override-only">to <select name="maturity" aria-label="maturity">
+          <option>HIGH</option><option>MEDIUM</option><option>LOW</option><option>OK</option></select></label>
+        <label class="override-only">impact <select name="impact" aria-label="impact">
+          <option value="">as the evidence says</option><option>AFFECTED</option><option>POTENTIALLY_AFFECTED</option><option>NOT_AFFECTED</option></select></label>
+        <input name="reason" type="text" required placeholder="why, for whoever reads it later" aria-label="reason">
+        <label class="muted dismiss-only">until <input name="until" type="date" title="the last day a dismissal holds; empty for no end"></label>
+        <button type="submit">record</button>
+      </form>
+      {{- range .Branch.History}}<div class="decision {{.Action}} muted">{{template "decision" .}}</div>{{end}}
+    </details>{{end}}

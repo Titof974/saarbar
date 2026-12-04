@@ -1,0 +1,81 @@
+{{template "head" page "packages" .Timezone .Warning}}
+<form class="inventory-search" method="get" action="/inventory">
+  <label>package
+    <input name="package" type="search" value="{{.Query.Name}}" required autofocus
+      autocomplete="off" placeholder="lodash, golang.org/x/net, xz…"></label>
+  <label class="check"><input name="contains" type="checkbox" value="true"
+    {{if .Query.Contains}}checked{{end}}> any name containing it</label>
+  <label>ecosystem
+    <input name="ecosystem" list="ecosystems" value="{{.Query.Ecosystem}}" autocomplete="off" placeholder="any"></label>
+  <datalist id="ecosystems">{{range .Ecosystems}}<option value="{{.}}">{{end}}</datalist>
+  <label title="an advisory's introduced event: versions at or above it">from
+    <input name="introduced" value="{{.Range.Introduced}}" autocomplete="off" placeholder="any" size="10"></label>
+  <label title="an advisory's fixed event: versions below it">below
+    <input name="fixed" value="{{.Range.Fixed}}" autocomplete="off" placeholder="any" size="10"></label>
+  <label>branches
+    <select name="source">
+      <option value=""        {{if eq .Query.Source ""}}selected{{end}}>all</option>
+      <option value="dashboard" {{if eq .Query.Source "dashboard"}}selected{{end}}>added</option>
+      <option value="request" {{if eq .Query.Source "request"}}selected{{end}}>requested</option>
+    </select></label>
+  <button type="submit">search</button>
+</form>
+{{with .Error}}<p class="inventory-note failed" role="alert">{{.}}</p>{{end}}
+{{if not .Searched}}{{if not .Error}}
+<section class="spreads" aria-label="the packages installed in the most versions">
+{{with .Spreads}}
+  <p class="list-title">Installed in the most versions</p>
+  <ul class="spread-list">
+  {{range .}}<li><a class="wrap" href="/inventory?package={{.Name}}&amp;ecosystem={{.Ecosystem}}">
+    <span class="mono package-name">{{.Name}}</span> <span class="tag-soft">{{.Ecosystem}}</span>
+    <span class="muted">{{.Versions}} versions in {{.Branches}} branch{{if ne .Branches 1}}es{{end}}</span></a></li>
+  {{end}}</ul>
+{{else}}
+  <p class="empty-note">No package is installed in more than one version{{if not $.Ecosystems}}, nor yet recorded: a branch's packages are recorded at its first check{{end}}.  Name one above to see where it is installed.</p>
+{{end}}
+</section>
+{{end}}{{end}}
+{{if .Searched}}
+<p class="list-title">{{len .Packages}} package{{if ne (len .Packages) 1}}s{{end}}, installed {{len .Answer.Usages}} time{{if ne (len .Answer.Usages) 1}}s{{end}}</p>
+<div class="packages">
+{{range .Packages}}
+<section class="wrap package-card" aria-label="{{.Name}}">
+  <div class="package-head">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"/></svg>
+    <span class="mono package-name">{{.Name}}</span>
+    <span class="tag-soft">{{.Ecosystem}}</span>
+    <span class="muted">{{len .Versions}} version{{if ne (len .Versions) 1}}s{{end}} across {{.Branches}} installation{{if ne .Branches 1}}s{{end}}</span>
+  </div>
+  {{range .Versions}}
+  <div class="package-version">
+    <span class="version-name">{{.Version}}</span>
+    <div class="package-usages">
+    {{range .Usages}}
+      <div class="usage">
+        <a href="{{dashboardPath .Repository .Branch}}#check={{.CheckID}}">{{.Repository}}/<span class="mono">{{.Branch}}</span></a>
+        {{- if eq .Source "request"}} <span class="requested" title="checked when asked for, not on a period">requested</span>{{end}}
+        {{- if .Disabled}} <span class="muted" title="the checks of this branch are disabled">disabled</span>{{end}}
+        {{- range .Groups}} <span class="requested" title="dependency group">{{.}}</span>{{end}}
+        {{- if .Undetermined}} <span class="undetermined" title="this version could not be compared with the range: it may or may not lie in it">?</span>{{end}}
+        <span class="num muted">{{.SourcePath}}</span>
+        <time datetime="{{.CheckedAt}}">{{.CheckedAt}}</time>
+      </div>
+    {{end}}
+    </div>
+  </div>
+  {{end}}
+</section>
+{{else}}
+<p class="empty-note">No branch has it installed.</p>
+{{end}}
+</div>
+{{with .Answer.Uninventoried}}
+<div class="inventory-note muted">
+<p>Not covered, their last successful check having recorded no packages:</p>
+<ul>
+{{range .}}<li><a href="{{dashboardPath .Repository .Branch}}">{{.Repository}}/<span class="mono">{{.Branch}}</span></a></li>
+{{end}}</ul>
+</div>
+{{end}}
+{{end}}
+{{template "foot"}}

@@ -1,0 +1,283 @@
+{
+ "version": "2",
+ "labeled": "2026-10-26: fixture and questions written and labeled by Claude (Opus 5.5); for each question, the threats a careful analyst would want in the evidence. Not yet reviewed by a person. Version 2 (2026-10-26) adds three questions written after the retrieval learned repository names and nicknames, to test them on questions it was not changed for.",
+ "branches": [
+  {
+   "repository": "shop",
+   "branch": "main",
+   "findings": [
+    {
+     "osv": "GHSA-35jh-r3h4-6jhm",
+     "aliases": [
+      "CVE-2021-23337"
+     ],
+     "ecosystem": "npm",
+     "package": "lodash",
+     "version": "4.17.20",
+     "fixed": "4.17.21",
+     "severity": "high",
+     "summary": "Command injection in lodash template"
+    },
+    {
+     "osv": "GHSA-x9c2-4m7q-pq3r",
+     "aliases": [
+      "CVE-2026-60001"
+     ],
+     "ecosystem": "npm",
+     "package": "next",
+     "version": "16.1.6",
+     "fixed": "16.1.7",
+     "severity": "critical",
+     "summary": "Unauthenticated remote code execution in Next.js server actions"
+    },
+    {
+     "osv": "GHSA-wf5p-g6vw-rhxx",
+     "aliases": [
+      "CVE-2023-45857"
+     ],
+     "ecosystem": "npm",
+     "package": "axios",
+     "version": "1.6.0",
+     "fixed": "1.6.1",
+     "severity": "medium",
+     "summary": "Cross-site request forgery token leakage in axios"
+    }
+   ]
+  },
+  {
+   "repository": "api",
+   "branch": "main",
+   "findings": [
+    {
+     "osv": "GHSA-4374-p667-p6c8",
+     "aliases": [
+      "CVE-2023-44487"
+     ],
+     "ecosystem": "Go",
+     "package": "golang.org/x/net",
+     "version": "0.16.0",
+     "fixed": "0.17.0",
+     "severity": "high",
+     "summary": "HTTP/2 rapid reset can cause excessive work in net/http"
+    },
+    {
+     "osv": "GO-2023-2185",
+     "aliases": [
+      "CVE-2023-45284"
+     ],
+     "ecosystem": "Go",
+     "package": "stdlib",
+     "version": "1.21.4",
+     "fixed": "1.21.5",
+     "severity": "medium",
+     "summary": "Insecure parsing of Windows paths with a \\\\??\\\\ prefix in path/filepath"
+    }
+   ]
+  },
+  {
+   "repository": "billing",
+   "branch": "main",
+   "findings": [
+    {
+     "osv": "GHSA-jfh8-c2jp-5v3q",
+     "aliases": [
+      "CVE-2021-44228"
+     ],
+     "ecosystem": "Maven",
+     "package": "org.apache.logging.log4j:log4j-core",
+     "version": "2.14.1",
+     "fixed": "2.15.0",
+     "severity": "critical",
+     "summary": "Remote code injection in Log4j via JNDI lookups"
+    },
+    {
+     "osv": "GHSA-57j2-w4cx-62h2",
+     "aliases": [
+      "CVE-2020-36518"
+     ],
+     "ecosystem": "Maven",
+     "package": "com.fasterxml.jackson.core:jackson-databind",
+     "version": "2.9.10",
+     "fixed": "2.12.6.1",
+     "severity": "high",
+     "summary": "Deeply nested JSON can exhaust the stack in jackson-databind"
+    }
+   ]
+  },
+  {
+   "repository": "infra",
+   "branch": "main",
+   "findings": [
+    {
+     "osv": "RUSTSEC-2025-0023",
+     "aliases": [],
+     "ecosystem": "crates.io",
+     "package": "tokio",
+     "version": "1.38.0",
+     "fixed": "1.38.2",
+     "severity": "unknown",
+     "summary": "Broadcast channel calls clone in parallel, but does not require Sync"
+    },
+    {
+     "osv": "DSA-5343-1",
+     "aliases": [
+      "CVE-2023-0286"
+     ],
+     "ecosystem": "Debian:11",
+     "package": "openssl",
+     "version": "1.1.1n-0+deb11u3",
+     "fixed": "1.1.1n-0+deb11u4",
+     "severity": "high",
+     "summary": "Type confusion in X.400 address processing in OpenSSL"
+    }
+   ]
+  }
+ ],
+ "articles": [
+  {
+   "id": "fxp",
+   "branch": "shop/main",
+   "source": "the-daily-patch",
+   "title": "fast-xml-parser entity expansion lets attackers exhaust memory",
+   "url": "https://dailypatch.example/news/fast-xml-parser",
+   "summary": "An entity expansion flaw in fast-xml-parser 5.3.4 lets a crafted document exhaust memory; fixed in 5.3.5.",
+   "ids": [
+    "CVE-2026-60010"
+   ],
+   "ecosystem": "npm",
+   "package": "fast-xml-parser",
+   "version": "5.3.4",
+   "fixed": "5.3.5"
+  },
+  {
+   "id": "reset",
+   "branch": "",
+   "source": "northwind-blog",
+   "title": "HTTP/2 Rapid Reset: what we saw on our edge",
+   "url": "https://northwind.example/blog/rapid-reset",
+   "summary": "Rapid reset attacks opened and cancelled HTTP/2 streams at a record rate; golang.org/x/net 0.17.0 limits them.",
+   "ids": [
+    "CVE-2023-44487"
+   ],
+   "ecosystem": "Go",
+   "package": "golang.org/x/net",
+   "version": "",
+   "fixed": "0.17.0"
+  }
+ ],
+ "questions": [
+  {
+   "q": "Are we affected by Log4Shell?",
+   "relevant": [
+    "CVE-2021-44228"
+   ]
+  },
+  {
+   "q": "What fixes CVE-2023-44487?",
+   "relevant": [
+    "CVE-2023-44487"
+   ]
+  },
+  {
+   "q": "Which threats affect billing?",
+   "relevant": [
+    "CVE-2021-44228",
+    "CVE-2020-36518"
+   ]
+  },
+  {
+   "q": "Is there a remote code execution in next?",
+   "relevant": [
+    "CVE-2026-60001"
+   ]
+  },
+  {
+   "q": "lodash command injection",
+   "relevant": [
+    "CVE-2021-23337"
+   ]
+  },
+  {
+   "q": "HTTP/2 denial of service",
+   "relevant": [
+    "CVE-2023-44487"
+   ]
+  },
+  {
+   "q": "Do we have anything in jackson-databind?",
+   "relevant": [
+    "CVE-2020-36518"
+   ]
+  },
+  {
+   "q": "What do the articles say about fast-xml-parser?",
+   "relevant": [
+    "CVE-2026-60010"
+   ]
+  },
+  {
+   "q": "Which vulnerabilities allow remote code execution?",
+   "relevant": [
+    "CVE-2021-44228",
+    "CVE-2026-60001"
+   ]
+  },
+  {
+   "q": "openssl type confusion on infra",
+   "relevant": [
+    "CVE-2023-0286"
+   ]
+  },
+  {
+   "q": "tokio broadcast channel",
+   "relevant": [
+    "RUSTSEC-2025-0023"
+   ]
+  },
+  {
+   "q": "Are we exposed to the xz backdoor, CVE-2024-3094?",
+   "relevant": [],
+   "note": "not installed anywhere: the evidence should be empty"
+  },
+  {
+   "q": "axios token leak",
+   "relevant": [
+    "CVE-2023-45857"
+   ]
+  },
+  {
+   "q": "Tell me about GHSA-35jh-r3h4-6jhm",
+   "relevant": [
+    "CVE-2021-23337"
+   ]
+  },
+  {
+   "q": "Which denial of service bugs do we have?",
+   "relevant": [
+    "CVE-2023-44487",
+    "CVE-2020-36518"
+   ]
+  },
+  {
+   "q": "What do we need to patch in shop?",
+   "relevant": [
+    "CVE-2021-23337",
+    "CVE-2026-60001",
+    "CVE-2023-45857",
+    "CVE-2026-60010"
+   ],
+   "note": "every threat affecting the shop repository now, the article's included"
+  },
+  {
+   "q": "Is the API exposed to Rapid Reset?",
+   "relevant": [
+    "CVE-2023-44487"
+   ]
+  },
+  {
+   "q": "Should we worry about Heartbleed?",
+   "relevant": [],
+   "note": "not installed anywhere: the evidence should be empty"
+  }
+ ]
+}

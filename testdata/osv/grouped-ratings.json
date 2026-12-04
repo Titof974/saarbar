@@ -1,0 +1,18 @@
+{"results":[{"source":{"path":"/checkout/sbom.cdx.json","type":"sbom"},"packages":[
+ {"package":{"name":"libexample1","version":"1.0.0-1ubuntu1","ecosystem":"Ubuntu:24.04:LTS"},
+  "vulnerabilities":[
+   {"id":"CVE-2026-1001","summary":"Rated by NVD in v4 only",
+    "severity":[{"type":"CVSS_V4","score":"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"}],
+    "affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"libexample1"},"ranges":[]}]},
+   {"id":"UBUNTU-CVE-2026-1001","summary":"Ubuntu's record","upstream":["CVE-2026-1001"],
+    "severity":[{"type":"Ubuntu","score":"high"},
+                {"type":"CVSS_V3","score":"CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:L/A:N"}],
+    "affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"libexample1"},"ranges":[]}]},
+   {"id":"CVE-2026-1002","summary":"Rated by NVD in v4 only",
+    "severity":[{"type":"CVSS_V4","score":"CVSS:4.0/AV:L/AC:H/AT:P/PR:H/UI:A/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N"}],
+    "affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"libexample1"},"ranges":[]}]},
+   {"id":"UBUNTU-CVE-2026-1002","summary":"Ubuntu's record","upstream":["CVE-2026-1002"],
+    "severity":[{"type":"Ubuntu","score":"negligible"}],
+    "affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"libexample1"},"ranges":[]}]}],
+  "groups":[{"ids":["CVE-2026-1001","UBUNTU-CVE-2026-1001"],"max_severity":""},
+            {"ids":["CVE-2026-1002","UBUNTU-CVE-2026-1002"],"max_severity":""}]}]}]}

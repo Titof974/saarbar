@@ -1,0 +1,97 @@
+{{template "head" page "access" .Timezone .Warning}}
+<p class="advisory-filter">Who may use this server, and what they may do.
+The <b>owners</b>, whom the configuration names, and the <b>admins</b> they choose see every project and manage it all;
+only an owner makes an admin.
+Anyone else sees the projects where a role is given to them or to one of their groups, and does there what the role allows.</p>
+{{$owner := .Owner}}{{$perms := .Permissions}}{{$roles := .Roles}}{{$groups := .Groups}}
+<nav class="page-tabs" aria-label="the parts of this page">
+  <a href="#users">users</a><a href="#roles">roles</a><a href="#groups">groups</a><a href="#every-project">roles on every project</a>
+</nav>
+<section class="access-section" id="users">
+
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>Users</h2>
+<div class="wrap inset scrolls"><table class="grid users">
+<thead><tr><th>Login</th><th>Is</th><th>Added by</th><th>Added</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .People}}<tr><td>{{.Login}}</td>
+{{- if .Owner}}<td><span class="kind owner">owner</span></td><td class="muted" colspan="2">named by the configuration</td><td></td>
+{{- else}}<td>{{if .Admin}}<span class="kind admin" title="made an admin by {{.AdminBy}}">admin</span>{{else}}<span class="kind">user</span>{{end}}</td><td>{{.AddedBy}}</td><td><time datetime="{{.AddedAt}}">{{.AddedAt}}</time></td>
+  <td class="action">{{if $owner}}{{if .Admin}}<button type="button" class="unadmin trigger" data-login="{{.Login}}">no longer admin</button>{{else}}<button type="button" class="admin trigger" data-login="{{.Login}}">make admin</button>{{end}} {{end}}<button type="button" class="remove-user trigger" data-login="{{.Login}}">remove</button></td>
+{{- end}}</tr>
+{{end}}</tbody>
+</table></div>
+<form id="add-user" class="inventory-search">
+  <label>Login <input name="login" type="text" autocomplete="off" required placeholder="name@example.com"></label>
+  <button type="submit">let in</button>
+</form>
+<p class="muted inset">A person let in sees nothing until a role is given to them, or to one of their groups; giving them a role, or
+putting them in a group, lets them in too.  Removing someone takes back their roles, groups and admin.</p>
+</section>
+<section class="access-section" id="roles">
+
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>Roles</h2>
+<div class="wrap inset scrolls"><table class="grid roles">
+<thead><tr><th>Role</th>{{range $perms}}<th class="permission" title="{{.Allow}}">{{.Name}}</th>{{end}}<th class="action"></th></tr></thead>
+<tbody>
+{{range $roles}}
+<tr class="role" data-role="{{.Name}}" data-description="{{.Description}}">
+  <td class="role-name"{{with .Description}} title="{{.}}"{{end}}><b>{{.Name}}</b></td>
+  {{range $perms}}<td class="permission"><input type="checkbox" value="{{.Name}}" title="{{.Allow}}"></td>{{end}}
+  <td class="action"><button type="button" class="save-role trigger">save</button> <button type="button" class="delete-role trigger">delete</button></td>
+</tr>
+{{end}}
+</tbody>
+</table></div>
+<form id="add-role" class="inventory-search">
+  <label>New role <input name="name" type="text" autocomplete="off" required placeholder="auditor"></label>
+  <label>what it is for <input name="description" type="text" autocomplete="off" size="40"></label>
+  <button type="submit">create</button>
+</form>
+<p class="muted inset">Any permission includes reading the project.  A change to a role changes it wherever it is given.</p>
+</section>
+<section class="access-section" id="groups">
+
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-1a2 2 0 00-2-2H9a2 2 0 00-2 2v1"/><path d="M19 10h1a2 2 0 012 2v1"/><path d="M5 10H4a2 2 0 00-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>Groups</h2>
+{{range $groups}}
+<section class="group" data-group="{{.Name}}">
+<h3 class="inset">{{.Name}} <small class="muted">{{.Description}}</small> <button type="button" class="delete-group trigger">delete</button></h3>
+<p class="inset">{{range .Members}}<span class="member">{{.}} <button type="button" class="remove-member trigger" data-login="{{.}}" title="take out of the group">×</button></span> {{else}}<span class="muted">No one yet.</span>{{end}}</p>
+<form class="add-member inventory-search">
+  <label>add <input name="login" type="text" autocomplete="off" required placeholder="name@example.com"></label>
+  <button type="submit">add</button>
+</form>
+</section>
+{{else}}
+<p class="muted inset">No group yet.</p>
+{{end}}
+<form id="add-group" class="inventory-search">
+  <label>New group <input name="name" type="text" autocomplete="off" required placeholder="security team"></label>
+  <label>what it is for <input name="description" type="text" autocomplete="off" size="40"></label>
+  <button type="submit">create</button>
+</form>
+</section>
+<section class="access-section" id="every-project">
+<h2 class="list-title">Roles given on every project</h2>
+<div class="wrap inset scrolls"><table class="grid users">
+<thead><tr><th>Who</th><th>Role</th><th>Given by</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Grants}}
+<tr><td>{{with .Login}}{{.}}{{else}}group <b>{{.Group}}</b>{{end}}</td><td>{{.Role}}</td>
+  <td>{{.GrantedBy}}, <time datetime="{{.GrantedAt}}">{{.GrantedAt}}</time></td>
+  <td class="action"><button type="button" class="revoke trigger" data-grant="{{.ID}}">take back</button></td></tr>
+{{else}}
+<tr><td colspan="4" class="muted">None</td></tr>
+{{end}}
+</tbody>
+</table></div>
+<form id="add-grant" class="inventory-search">
+  <label>Role <select name="role">{{range $roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
+  <label>to <input name="login" type="text" autocomplete="off" placeholder="name@example.com"></label>
+  {{if $groups}}<label>or group <select name="group"><option value="">—</option>{{range $groups}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>{{end}}
+  <button type="submit">give on every project</button>
+</form>
+<p class="muted inset">Roles can be given <b>per project</b> on the <a href="/projects">projects</a> page.</p>
+</section>
+<script type="application/json" id="roles-data">{{.Roles}}</script>
+<script defer src="/static/access.js"></script>
+{{template "foot"}}

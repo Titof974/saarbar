@@ -1,0 +1,17 @@
+# Built binary, and what records the image the deployment last built
+/saarbar
+/.built
+/.version
+
+# Everything local to one machine: bearer token, project list, SSH host keys,
+# and the compose overrides that wire them in.
+/.env
+.env.*
+/deploy/
+/docker-compose.override.yml
+
+.DS_Store
+
+# Claude Code's settings and sessions on this machine.  The rules every agent shares are
+# in AGENTS.md.
+/.claude/

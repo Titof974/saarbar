@@ -1,0 +1,204 @@
+{{template "head" page "API" .Timezone .Warning}}
+<div class="docs">
+  <nav class="docs-index" aria-label="the sections of the page">
+    <a href="#connect">connect</a><a href="#api">API</a><a href="#routes">routes</a><a href="#mcp">MCP</a><a href="#skills">skills</a>
+  </nav>
+
+  <section class="docs-section" id="connect">
+    <h2>Connect an agent</h2>
+    <p>Claude Code, Codex and any other MCP client reach this server's tools at
+      <code><span class="origin">{{.Origin}}</span>/mcp</code>, over HTTP.  An agent connected
+      with your personal token sees what you see, and what it does is recorded as yours.</p>
+    {{if .SignedIn}}
+    <form class="inventory-search token-form" id="token-form">
+      <label>What it is for <input name="name" type="text" placeholder="Claude Code" maxlength="60" autocomplete="off"></label>
+      <button type="submit">make a token</button>
+    </form>
+    <div class="token-made" id="token-made" hidden>
+      <p class="token-once">The token is shown this once: copy the command for your agent now.
+        Revoke it below when you no longer use it.</p>
+      <h3>Claude Code</h3>
+      <div class="code"><pre><code id="connect-claude"></code></pre></div>
+      <h3>Codex</h3>
+      <p>Add the server to <code>~/.codex/config.toml</code>, and export the token where Codex
+        starts, in your shell profile for one:</p>
+      <div class="code"><pre><code id="connect-codex"></code></pre></div>
+      <div class="code"><pre><code id="connect-codex-env"></code></pre></div>
+      <h3>Another MCP client</h3>
+      <p>Streamable HTTP at <code><span class="origin">{{.Origin}}</span>/mcp</code>, with the
+        header <code>Authorization: Bearer</code> and the token.</p>
+    </div>
+    <h3>Your tokens</h3>
+    <div class="wrap">
+      <table class="grid tokens">
+        <thead><tr><th>for</th><th>token</th><th>made</th><th>last used</th><th></th></tr></thead>
+        <tbody id="tokens"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="no-tokens" hidden>You have no token.</p>
+    {{else if .Open}}
+    <p>This server asks for no token, so an agent on this machine connects with the address
+      alone:</p>
+    <div class="code"><pre><code>claude mcp add --transport http --scope user saarbar <span class="origin">{{.Origin}}</span>/mcp</code></pre></div>
+    {{else}}
+    <p class="muted">A personal token is made by someone signed in: sign in on this server's
+      public address to make one.  A program holding a token of the server's connects with it
+      in the same header.</p>
+    {{end}}
+  </section>
+
+  <section class="docs-section" id="api">
+    <h2>API</h2>
+    <p>Every page of saarbar reads and changes what it shows through a JSON API, and a script, a
+      CI job or another service can call it the same way.  Answers are JSON; a refusal is
+      <code>{"error": "…"}</code> with its HTTP status.</p>
+
+    <h3>Signing a request</h3>
+    <p>Outside a browser, a request carries a token as <code>Authorization: Bearer …</code>.
+      The server's tokens are set in its configuration, and this page never shows one.</p>
+    <ul>
+      <li><strong>A personal token</strong> is a person's own, made under
+        <a href="#connect">Connect an agent</a>: it opens what that person's roles allow, as them.</li>
+      <li><strong>The main token</strong> opens every route, as an owner.</li>
+      <li><strong>The request token</strong> opens <code>POST /v1/checks</code> alone.  It is the
+        one to give a CI job that asks for checks, since it reads no finding.</li>
+      <li><strong>The metrics token</strong> opens <code>/metrics</code> alone, for Prometheus.</li>
+      <li><strong>An integration's token</strong> opens the routes listed for it in
+        <code>auth.integrations</code>, written as below, and records what it does under its
+        name.  It is the one to give a program that writes back, such as a platform that verifies the threats at run time,
+        and, held to a project, the one to give a pipeline that uploads its image's SBOM.</li>
+    </ul>
+    <p>A browser sends the session of whoever signed in, with what that person's roles allow.
+      A server on a loopback address with no token configured asks for none.</p>
+    <p><code>{repository}</code> and <code>{branch}</code> are one segment of the path each, so a
+      branch named <code>feature/cart</code> is written <code>feature%2Fcart</code>.</p>
+
+    <h3>Examples</h3>
+    <p>The branches you see, with their last check:</p>
+    <div class="code"><pre><code>curl -fsS -H "Authorization: Bearer $SAARBAR_TOKEN" \
+  <span class="origin">{{.Origin}}</span>/v1/vulns</code></pre></div>
+    <p>The last check of a branch, with its findings:</p>
+    <div class="code"><pre><code>curl -fsS -H "Authorization: Bearer $SAARBAR_TOKEN" \
+  <span class="origin">{{.Origin}}</span>/v1/vulns/shop/main/checks/latest</code></pre></div>
+    <p>A check of a pull request's commit, from CI, with the request token.  The answer waits
+      for the check.  <code>scripts/saarbar-check.sh</code> in the repository does the same and
+      fails the job on what it finds.</p>
+    <div class="code"><pre><code>curl -fsS -X POST -H "Authorization: Bearer $SAARBAR_REQUEST_TOKEN" \
+  -d '{"repository": "shop", "branch": "feature/cart", "commit": "'"$(git rev-parse HEAD)"'"}' \
+  <span class="origin">{{.Origin}}</span>/v1/checks</code></pre></div>
+    <p>An image monitored from its SBOM, uploaded by the pipeline that builds it with an
+      integration's token held to its project:</p>
+    <div class="code"><pre><code>syft registry.example.org/api:4.2 -o cyclonedx-json &gt; api.cdx.json
+curl -fsS -X PUT -H "Authorization: Bearer $SAARBAR_SBOM_TOKEN" --data-binary @api.cdx.json \
+  <span class="origin">{{.Origin}}</span>/v1/vulns/api-image/production/sbom</code></pre></div>
+  </section>
+
+  <section class="docs-section" id="routes">
+    <h2>Routes</h2>
+    <p>A route answers only what the caller's roles let it see, and changes only what they let
+      it change.</p>
+    {{range .Groups}}
+    <h3>{{.Title}}</h3>
+    <div class="wrap routes">
+      {{range .Routes}}
+      <div class="route">
+        <span class="method {{.Method}}">{{.Method}}</span>
+        <code class="route-path">{{.Path}}</code>
+        <p>{{.Summary}}</p>
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+
+  <section class="docs-section" id="mcp">
+    <h2>MCP</h2>
+    <p>The server serves its findings to MCP clients itself, at <code>/mcp</code>: see
+      <a href="#connect">Connect an agent</a>.  <code>saarbar mcp</code> serves the same tools
+      over stdin and stdout, for a client that starts its servers itself: it is the same binary
+      as the server, run where the client runs, and calls the API above.</p>
+
+    <h3>Registering saarbar mcp with Claude Code</h3>
+    <p>Build the binary from the repository with <code>make build</code>, then, in its
+      directory:</p>
+    <div class="code"><pre><code>claude mcp add-json -s user saarbar "$(cat &lt;&lt;EOF
+{"type": "stdio", "command": "$PWD/saarbar", "args": ["mcp"],
+ "env": {"SAARBAR_URL": "<span class="origin">{{.Origin}}</span>",
+         "SAARBAR_TOKEN": "\${SAARBAR_TOKEN}"}}
+EOF
+)"</code></pre></div>
+    <p>The registration keeps a reference to <code>SAARBAR_TOKEN</code>, not the token: Claude
+      Code reads it from its own environment when it starts the server.  Export it in the
+      shell profile, then start a new Claude Code session.  For a server on this machine that
+      asks for no token it can be left unset.  <code>claude mcp get saarbar</code>
+      shows the registration.</p>
+
+    <h3>Tools</h3>
+    {{if .Tools}}
+    <div class="wrap routes">
+      {{range .Tools}}
+      <div class="tool">
+        <h4><code>{{.Name}}</code> {{if .ReadOnly}}<span class="tool-kind">reads</span>{{else}}<span class="tool-kind acts">acts</span>{{end}}</h4>
+        <p>{{.Description}}</p>
+        {{with .Params}}
+        <dl class="params">
+          {{range .}}<dt><code>{{.Name}}</code>{{if not .Required}} <span class="muted">optional</span>{{end}}</dt><dd>{{.Description}}</dd>{{end}}
+        </dl>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="muted">This server was started without the list of tools.</p>
+    {{end}}
+  </section>
+
+  <section class="docs-section" id="skills">
+    <h2>Skills</h2>
+    <p>A Claude Code skill is a procedure Claude follows when asked, or when typed as
+      <code>/name</code>.  Saarbar's skills are built on the MCP tools above, so they need
+      <code>saarbar mcp</code> registered.</p>
+
+    <h3>How a skill is built</h3>
+    <p>A skill is a directory holding one file, <code>SKILL.md</code>, in two parts.</p>
+    <ul>
+      <li><strong>The head</strong>, between two <code>---</code> lines:
+        <code>name</code>; <code>description</code>, which is what Claude reads to decide the
+        skill fits a request, so it says what the skill does and when to use it; and
+        <code>argument-hint</code>, what may follow <code>/name</code>.</li>
+      <li><strong>The procedure</strong>, in Markdown: numbered steps Claude carries out in
+        turn.  <code>$ARGUMENTS</code> stands for what followed <code>/name</code>.</li>
+    </ul>
+    <p>Saarbar's skills follow one pattern.  They stop and say so when the MCP server is
+      missing.  They take the repository from <code>git remote get-url origin</code> and the
+      branch from the checkout, so they work in any clone of a repository the server holds.
+      They compare the revision of the last check with the branch's head, and call
+      <code>check</code> when it is behind, so they never act on an old result.  Only then do
+      they act: list, or fix in a worktree of their own and open a pull request.</p>
+
+    <h3>Installing them</h3>
+    <p>From a checkout of saarbar, <code>make install-claude</code> links them into
+      <code>~/.claude/skills</code>, so they follow the checkout.  Without one, fetch them from
+      this server:</p>
+    <div class="code"><pre><code>{{range .Skills}}curl -fsS --create-dirs -H "Authorization: Bearer $SAARBAR_TOKEN" \
+  -o ~/.claude/skills/{{.Name}}/SKILL.md <span class="origin">{{$.Origin}}</span>/v1/skills/{{.Name}}
+{{end}}</code></pre></div>
+
+    {{range .Skills}}
+    <article class="wrap skill" id="skill-{{.Name}}">
+      <h3><code>/{{.Name}}{{with .ArgumentHint}} {{.}}{{end}}</code></h3>
+      <p>{{.Description}}</p>
+      {{with .Tools}}<p class="muted">Calls {{range $i, $t := .}}{{if $i}}, {{end}}<code>{{$t}}</code>{{end}}.</p>{{end}}
+      <details>
+        <summary>SKILL.md</summary>
+        <div class="code"><pre><code>{{.Text}}</code></pre></div>
+        <p><a href="/v1/skills/{{.Name}}">The file as served</a></p>
+      </details>
+    </article>
+    {{else}}
+    <p class="muted">This server carries no skill.</p>
+    {{end}}
+  </section>
+</div>
+<script defer src="/static/api.js"></script>
+{{template "foot"}}

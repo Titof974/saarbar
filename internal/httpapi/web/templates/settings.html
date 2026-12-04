@@ -1,0 +1,126 @@
+{{template "head" page "settings" .Timezone .Warning}}
+<p class="advisory-filter">The models the server asks, and the providers that serve them, local or not.  A change
+applies at once, without a restart.  Every change is in the audit log, with who made it.</p>
+{{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
+<section class="access-section" id="tasks">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"/></svg>What each task uses</h2>
+<div class="wrap inset scrolls"><table class="grid model-tasks">
+<thead><tr><th>Task</th><th>Provider</th><th>Model</th><th>Options</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Tasks}}
+<tr class="model-task" data-task="{{.Task.Task}}">
+  <td><b>{{.Title}}</b><div class="muted">{{.What}}</div>
+    {{with .Problem}}<div class="failed">{{.}}</div>{{end}}
+    {{if not .Model}}<div class="muted">off: no model is set</div>{{end}}</td>
+  <td><select name="provider" aria-label="the provider for {{.Title}}"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></td>
+  <td><input name="model" class="mono" list="models-{{.Task.Task}}" value="{{.Model}}" autocomplete="off" spellcheck="false" aria-label="the model for {{.Title}}"><datalist id="models-{{.Task.Task}}"></datalist></td>
+  <td class="model-options">
+    {{if .Reads}}<select name="effort" aria-label="how long a thinking model thinks first">{{$e := .Options.Effort}}{{range $v := $.Efforts}}<option value="{{$v}}"{{if eq $v $e}} selected{{end}}>{{if $v}}effort {{$v}}{{else}}effort: default{{end}}</option>{{end}}</select>{{end}}
+    {{if .Contexts}}<input name="context" type="number" min="8192" step="1024" placeholder="32768" value="{{if .Options.Context}}{{.Options.Context}}{{end}}" aria-label="the context, in tokens" title="the context, in tokens">{{end}}
+    {{if .Embeds}}<input name="revision" value="{{.Options.Revision}}" placeholder="revision" autocomplete="off" aria-label="the model's revision" title="a change of it indexes everything anew">{{end}}
+  </td>
+  <td class="action"><button type="button" class="save-task trigger">save</button></td>
+</tr>
+{{end}}
+</tbody>
+</table></div>
+<p class="muted inset">Anthropic serves no embedding model, so it is not offered for embeddings.  An Ollama or OpenAI-compatible
+provider with one, such as <code>nomic-embed-text</code>, turns search by meaning on.  A model's menu fills from what its
+provider serves.</p>
+</section>
+<section class="access-section" id="providers">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>Providers</h2>
+<div class="provider-cards inset">
+{{range .Providers}}
+<article class="wrap provider" data-id="{{.ID}}" data-name="{{.Name}}" data-kind="{{.Kind}}" data-url="{{.URL}}" data-key="{{.Key}}">
+  <h3>{{.Name}} <span class="kind">{{.KindTitle}}</span>{{if eq .Origin "config"}} <span class="kind">from config.yaml</span>{{end}}</h3>
+  <dl>
+    <dt>address</dt><dd class="mono">{{if .URL}}{{.URL}}{{else}}the API's own{{end}}</dd>
+    <dt>key</dt><dd>{{.KeyLine}}</dd>
+    <dt>used by</dt><dd>{{if .UsedBy}}{{.UsedBy}}{{else}}no task{{end}}</dd>
+  </dl>
+  <p class="provider-models muted" aria-live="polite"></p>
+  <div class="provider-actions">
+    <button type="button" class="test-provider trigger">test</button>
+    <button type="button" class="edit-provider trigger">edit</button>
+    <button type="button" class="remove-provider trigger"{{if .UsedBy}} disabled title="a task uses it"{{end}}>remove</button>
+  </div>
+</article>
+{{else}}
+<p class="muted">No provider yet: add one, then give each task its model.</p>
+{{end}}
+</div>
+<p class="inset"><button type="button" id="add-provider" class="trigger">add a provider</button></p>
+</section>
+{{with .Articles}}{{$quality := .Quality}}
+<section class="access-section" id="articles">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.5"/></svg>The article watch</h2>
+{{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
+<form id="article-watch" class="inventory-search article-watch">
+  <label>read every <select name="period">{{range .Periods}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <label class="check"><input name="prefilter" type="checkbox"{{if .Settings.Prefilter}} checked{{end}}> only the articles that name an installed package go to the model</label>
+  <label>at most <input name="budget_articles" type="number" min="0" step="1" value="{{if .Settings.BudgetArticles}}{{.Settings.BudgetArticles}}{{end}}" placeholder="any" aria-label="articles per reading"> articles</label>
+  <label>and <input name="budget_tokens" type="number" min="0" step="1000" value="{{if .Settings.BudgetTokens}}{{.Settings.BudgetTokens}}{{end}}" placeholder="any" aria-label="tokens per reading"> tokens per reading</label>
+  <button type="submit">save</button>
+</form>
+<p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The model that
+reads them is the one reading articles uses, above.</p>
+<h3 class="inset article-sources-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
+<div class="wrap inset scrolls wide"><table class="grid article-sources">
+<thead><tr><th>Source</th><th>Address</th><th>State</th><th>Last read</th><th>{{term "quality" "Record"}}</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Sources}}
+<tr class="article-source{{if .PausedAt}} paused{{end}}" data-name="{{.Name}}" data-url="{{.URL}}" data-paused="{{if .PausedAt}}true{{else}}false{{end}}">
+  <td><b>{{.Name}}</b>{{if eq .Origin "config"}} <span class="kind">from config.yaml</span>{{end}}
+    <div class="muted">{{.Articles}} article{{if ne .Articles 1}}s{{end}}{{with .Newest}}, the newest <time datetime="{{.}}">{{.}}</time>{{end}}</div></td>
+  <td class="mono source-url">{{.URL}}</td>
+  <td>{{if .PausedAt}}<span class="source-state paused">paused</span><div class="muted">by {{.PausedBy}}, <time datetime="{{.PausedAt}}">{{.PausedAt}}</time></div>
+    {{- else if .ReadError}}<span class="source-state failing">failing</span>
+    {{- else if .ReadAt}}<span class="source-state reading">read</span>
+    {{- else}}<span class="source-state">not read yet</span>{{end}}</td>
+  <td class="source-read">{{if .ReadError}}<span class="failed">{{.ReadError}}</span>
+    <div class="muted">{{with .ReadOKAt}}last read well <time datetime="{{.}}">{{.}}</time>{{else}}never read well{{end}}</div>
+    {{- else if .ReadAt}}<time datetime="{{.ReadAt}}">{{.ReadAt}}</time><div class="muted">{{.ReadItems}} in its feed</div>
+    {{- else}}<span class="muted">—</span>{{end}}</td>
+  <td>{{$q := index $quality .Name}}{{if $q.Label}}<span class="quality {{$q.Band}}" title="{{$q.Detail}}">{{$q.Label}}</span>{{else}}<span class="muted">no record</span>{{end}}</td>
+  <td class="action"><button type="button" class="pause-source trigger">{{if .PausedAt}}resume{{else}}pause{{end}}</button>
+    <button type="button" class="edit-source trigger">edit</button>
+    <button type="button" class="remove-source trigger">remove</button></td>
+</tr>
+{{else}}
+<tr><td colspan="6" class="muted">The article watch is off: no source is read.  Add one below to start it, without a restart.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+<form id="add-source" class="inventory-search add-source">
+  <label>name <input name="name" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autocomplete="off" spellcheck="false" required placeholder="cert-eu"></label>
+  <label class="grow">feed address <input name="url" class="mono" type="url" autocomplete="off" spellcheck="false" required placeholder="https://example.org/feed.xml"></label>
+  <button type="submit">add a source</button>
+</form>
+<p class="muted inset">Adding reads the feed once, and refuses an address that answers no RSS or Atom.  A source's name keys
+its record, so it is fixed once added.  Removing keeps the articles read and the record: adding the name again carries on
+with them.  Every change is in the audit log, with who made it.</p>
+</section>
+{{end}}
+<dialog id="provider-setter" aria-labelledby="provider-title" data-encryption="{{.Encryption}}">
+  <h2 id="provider-title">Add a provider</h2>
+  <div class="provider-presets" role="group" aria-label="presets">
+    <button type="button" data-kind="ollama" data-url="http://localhost:11434" data-name="Ollama">Ollama<small>on this machine or your network</small></button>
+    <button type="button" data-kind="anthropic" data-url="" data-name="Anthropic">Anthropic<small>Claude, by the Anthropic API</small></button>
+    <button type="button" data-kind="openai" data-url="https://api.openai.com/v1" data-name="OpenAI">OpenAI<small>the OpenAI API</small></button>
+    <button type="button" data-kind="openai" data-url="https://openrouter.ai/api/v1" data-name="OpenRouter">OpenRouter<small>many models, one key</small></button>
+    <button type="button" data-kind="openai" data-url="http://localhost:8080/v1" data-name="My server">OpenAI-compatible<small>vLLM, llama-server, LM Studio…</small></button>
+  </div>
+  <label class="field">Name, as the tasks show it <input id="provider-name" maxlength="60" autocomplete="off" required></label>
+  <label class="field">Kind <select id="provider-kind">{{range .Kinds}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+  <label class="field">Address <input id="provider-url" class="mono" type="url" autocomplete="off" spellcheck="false"></label>
+  <label class="field">API key <input id="provider-key" type="password" autocomplete="off"{{if not .Encryption}} disabled placeholder="unavailable until the server has a secret key"{{end}}></label>
+  <p id="provider-key-note" class="muted"></p>
+  <p id="provider-error" class="failed" role="alert" hidden></p>
+  <div class="actions">
+    <button id="provider-cancel" type="button">Cancel</button>
+    <button id="provider-save" type="button">Save</button>
+  </div>
+</dialog>
+<script defer src="/static/settings.js"></script>
+{{template "foot"}}

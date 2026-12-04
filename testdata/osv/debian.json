@@ -1,0 +1,94 @@
+{
+ "results": [
+  {
+   "source": {
+    "path": "/src/bom.cdx.json",
+    "type": "sbom"
+   },
+   "packages": [
+    {
+     "package": {
+      "name": "openssl",
+      "version": "1.1.1k-1",
+      "ecosystem": "Debian:11"
+     },
+     "groups": [
+      {
+       "ids": [
+        "DSA-5417-1"
+       ],
+       "aliases": [
+        "CVE-2023-0464",
+        "CVE-2023-0465",
+        "CVE-2023-0466",
+        "CVE-2023-2650",
+        "DEBIAN-CVE-2023-0464",
+        "DEBIAN-CVE-2023-0465",
+        "DEBIAN-CVE-2023-0466",
+        "DEBIAN-CVE-2023-2650",
+        "DSA-5417-1"
+       ],
+       "max_severity": ""
+      }
+     ],
+     "vulnerabilities": [
+      {
+       "affected": [
+        {
+         "database_specific": {
+          "source": "https://storage.googleapis.com/debian-osv/dsa-osv/DSA-5417-1.json"
+         },
+         "package": {
+          "ecosystem": "Debian:11",
+          "name": "openssl",
+          "purl": "pkg:deb/debian/openssl?arch=source"
+         },
+         "ranges": [
+          {
+           "events": [
+            {
+             "introduced": "0"
+            },
+            {
+             "fixed": "1.1.1n-0+deb11u5"
+            }
+           ],
+           "type": "ECOSYSTEM"
+          }
+         ],
+         "versions": [
+          "1.1.1k-1",
+          "1.1.1k-1+deb11u1",
+          "1.1.1k-1+deb11u2",
+          "1.1.1l-1",
+          "1.1.1m-0+deb11u1",
+          "1.1.1m-1",
+          "1.1.1n-0+deb11u1",
+          "1.1.1n-0+deb11u2",
+          "1.1.1n-0+deb11u3",
+          "1.1.1n-0+deb11u4"
+         ]
+        }
+       ],
+       "id": "DSA-5417-1",
+       "modified": "2026-03-09T02:09:39.950679Z",
+       "published": "2023-05-31T00:00:00Z",
+       "schema_version": "1.7.3",
+       "summary": "openssl - security update",
+       "upstream": [
+        "CVE-2023-0464",
+        "CVE-2023-0465",
+        "CVE-2023-0466",
+        "CVE-2023-2650",
+        "DEBIAN-CVE-2023-0464",
+        "DEBIAN-CVE-2023-0465",
+        "DEBIAN-CVE-2023-0466",
+        "DEBIAN-CVE-2023-2650"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
