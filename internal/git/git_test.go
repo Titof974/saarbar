@@ -109,11 +109,11 @@ func TestBranchesWithLikeNamesHaveTheirOwnCheckouts(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 
-	slash, err := Fetch(ctx, root, "p", src, "feature/x", "", "")
+	slash, err := Fetch(ctx, root, "p", src, "feature/x", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	underscore, err := Fetch(ctx, root, "p", src, "feature_x", "", "")
+	underscore, err := Fetch(ctx, root, "p", src, "feature_x", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,11 +156,11 @@ func TestRemoveBranchTakesItsOwnCheckoutAlone(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 
-	slash, err := Fetch(ctx, root, "p", src, "feature/x", "", "")
+	slash, err := Fetch(ctx, root, "p", src, "feature/x", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	underscore, err := Fetch(ctx, root, "p", src, "feature_x", "", "")
+	underscore, err := Fetch(ctx, root, "p", src, "feature_x", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestRemoveBranchFindsAnUppercaseName(t *testing.T) {
 	branchAt(t, src, "Release")
 	root := t.TempDir()
 
-	co, err := Fetch(context.Background(), root, "p", src, "Release", "", "")
+	co, err := Fetch(context.Background(), root, "p", src, "Release", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestFetchClonesAndUpdates(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 
-	co, err := Fetch(ctx, root, "p", src, "main", "", "")
+	co, err := Fetch(ctx, root, "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestFetchClonesAndUpdates(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	again, err := Fetch(ctx, root, "p", src, "main", "", "")
+	again, err := Fetch(ctx, root, "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,11 +236,11 @@ func TestFetchSeparatesBranches(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 
-	main, err := Fetch(ctx, root, "p", src, "main", "", "")
+	main, err := Fetch(ctx, root, "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	feature, err := Fetch(ctx, root, "p", src, "feature/x", "", "")
+	feature, err := Fetch(ctx, root, "p", src, "feature/x", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestFetchCleansUntracked(t *testing.T) {
 	src := origin(t)
 	root := t.TempDir()
 	ctx := context.Background()
-	co, err := Fetch(ctx, root, "p", src, "main", "", "")
+	co, err := Fetch(ctx, root, "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestFetchCleansUntracked(t *testing.T) {
 	if err := os.WriteFile(stray, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Fetch(ctx, root, "p", src, "main", "", ""); err != nil {
+	if _, err := Fetch(ctx, root, "p", src, "main", "", Auth{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stray); err == nil {
@@ -280,7 +280,7 @@ func TestFetchCleansUntracked(t *testing.T) {
 
 func TestFetchReportsMissingBranch(t *testing.T) {
 	src := origin(t)
-	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "nope", "", "")
+	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "nope", "", Auth{})
 	if err == nil {
 		t.Fatal("fetching an absent branch succeeded")
 	}
@@ -308,7 +308,7 @@ func TestFetchNamesTagsOnTheCommit(t *testing.T) {
 	git("tag", "on-another-branch")
 	git("checkout", "--quiet", "main")
 
-	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", "", "")
+	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestFetchNamesTagsOnTheCommit(t *testing.T) {
 
 func TestFetchWithoutTags(t *testing.T) {
 	src := origin(t)
-	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", "", "")
+	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestFetchChecksOutTheCommitAsked(t *testing.T) {
 		t.Fatal("the branch did not move")
 	}
 
-	co, err := Fetch(ctx, root, "p", src, "main", first, "")
+	co, err := Fetch(ctx, root, "p", src, "main", first, Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestFetchChecksOutTheCommitAsked(t *testing.T) {
 		t.Errorf("checked out %s, want the commit asked for %s", co.Commit, first)
 	}
 	// Without one, the tip is what gets checked out.
-	tip, err := Fetch(ctx, root, "p", src, "main", "", "")
+	tip, err := Fetch(ctx, root, "p", src, "main", "", Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestFetchChecksOutTheCommitAsked(t *testing.T) {
 func TestFetchRefusesACommitThatIsNotThere(t *testing.T) {
 	src := origin(t)
 	absent := "0000000000000000000000000000000000000000"
-	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", absent, "")
+	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", absent, Auth{})
 	if err == nil {
 		t.Fatal("checked out a commit the remote does not have")
 	}
@@ -384,7 +384,7 @@ func TestFetchRefusesACommitThatIsNotThere(t *testing.T) {
 func TestFetchTakesTheCommitOverTheBranch(t *testing.T) {
 	src := origin(t)
 	other := head(t, src, "feature/x")
-	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", other, "")
+	co, err := Fetch(context.Background(), t.TempDir(), "p", src, "main", other, Auth{})
 	if err != nil {
 		t.Skipf("this remote will not serve a commit by name: %v", err)
 	}
@@ -395,7 +395,7 @@ func TestFetchTakesTheCommitOverTheBranch(t *testing.T) {
 
 func TestTokenGoesToGitHubOnly(t *testing.T) {
 	ctx := context.Background()
-	co, err := Fetch(ctx, t.TempDir(), "p", origin(t), "main", "", "s3cret")
+	co, err := Fetch(ctx, t.TempDir(), "p", origin(t), "main", "", Auth{GitHubToken: "s3cret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +427,7 @@ func TestTokenGoesToGitHubOnly(t *testing.T) {
 func TestFetchReadsABranchAsAName(t *testing.T) {
 	src := origin(t)
 	marker := filepath.Join(t.TempDir(), "ran")
-	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "--upload-pack=touch "+marker, "", "")
+	_, err := Fetch(context.Background(), t.TempDir(), "p", src, "--upload-pack=touch "+marker, "", Auth{})
 	if err == nil {
 		t.Error("fetching a branch named like an option succeeded")
 	}

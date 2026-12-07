@@ -19,8 +19,11 @@ func (s *subsystems) buildModels() error {
 			return fmt.Errorf("secrets: %w", err)
 		}
 	} else {
-		s.log.Info("no secret key is set: the settings keep no API key until secrets.key_file or " +
-			config.SecretKeyVariable + " gives one")
+		s.log.Info("no secret key is set: the settings keep no API key and no repository credential until " +
+			"secrets.key_file or " + config.SecretKeyVariable + " gives one")
+	}
+	if s.repositories != nil {
+		s.repositories.Sealer = sealer
 	}
 	registry, settings, seeded, err := models.Open(s.db, cfg, sealer, s.log)
 	if err != nil {

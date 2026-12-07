@@ -9,6 +9,7 @@ import (
 	"crypto/sha1"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -141,8 +142,78 @@ type Component struct {
 	Version    string     `json:"version,omitempty"`
 	Purl       string     `json:"purl,omitempty"`
 	Scope      string     `json:"scope,omitempty"`
+	Licenses   []Licence  `json:"licenses,omitempty"`
 	External   []Link     `json:"externalReferences,omitempty"`
 	Properties []Property `json:"properties,omitempty"`
+}
+
+// Licence is one entry of a component's licences: a licence by name, or one SPDX expression
+// standing for them all, which CycloneDX allows alone in the list.
+type Licence struct {
+	License    *NamedLicence `json:"license,omitempty"`
+	Expression string        `json:"expression,omitempty"`
+}
+
+type NamedLicence struct {
+	Name string `json:"name"`
+}
+
+// licenceID is an SPDX licence id, or a LicenseRef, as an expression names them.
+var licenceID = regexp.MustCompile(`^[A-Za-z0-9.+:-]+$`)
+
+// isExpression reports whether s reads as an SPDX licence expression: ids joined by AND, OR
+// or WITH, in balanced parentheses.  "Apache 2.0", two ids side by side, is none.
+func isExpression(s string) bool {
+	tokens := strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ").Replace(s))
+	depth, wantID := 0, true
+	for _, t := range tokens {
+		switch {
+		case t == "(" && wantID:
+			depth++
+		case t == ")" && !wantID && depth > 0:
+			depth--
+		case (t == "AND" || t == "OR" || t == "WITH") && !wantID:
+			wantID = true
+		case wantID && licenceID.MatchString(t):
+			wantID = false
+		default:
+			return false
+		}
+	}
+	return len(tokens) > 0 && depth == 0 && !wantID
+}
+
+// Expression joins a package's licences into one SPDX expression, empty when one of them is
+// no expression, which is then given by name.
+func Expression(licences []string) string {
+	if len(licences) == 0 {
+		return ""
+	}
+	for _, l := range licences {
+		if !isExpression(l) {
+			return ""
+		}
+	}
+	if len(licences) == 1 {
+		return licences[0]
+	}
+	parts := make([]string, len(licences))
+	for i, l := range licences {
+		parts[i] = "(" + l + ")"
+	}
+	return strings.Join(parts, " AND ")
+}
+
+// licencesOf is how a component lists a package's licences.
+func licencesOf(licences []string) []Licence {
+	if e := Expression(licences); e != "" {
+		return []Licence{{Expression: e}}
+	}
+	out := make([]Licence, len(licences))
+	for i, l := range licences {
+		out[i] = Licence{License: &NamedLicence{Name: l}}
+	}
+	return out
 }
 
 type Link struct {
@@ -250,6 +321,9 @@ func Write(s Subject, packages []store.Package, findings []store.Finding) BOM {
 		}
 		devOnly[ref] = devOnly[ref] && dev
 		c := &bom.Components[i]
+		if len(c.Licenses) == 0 && len(p.Licenses) > 0 {
+			c.Licenses = licencesOf(p.Licenses)
+		}
 		if p.SourcePath != "" && !slices.Contains(c.Properties, Property{Name: "saarbar:lockfile", Value: p.SourcePath}) {
 			c.Properties = append(c.Properties, Property{Name: "saarbar:lockfile", Value: p.SourcePath})
 		}

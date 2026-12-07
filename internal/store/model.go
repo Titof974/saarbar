@@ -220,6 +220,8 @@ type Package struct {
 	// Groups are the dependency groups the lockfile places the package in, such as dev.
 	// Empty is the default group, which is what the project ships.
 	Groups []string `json:"dependency_groups,omitempty"`
+	// Licenses are the package's licences, as SPDX expressions, where the check read them.
+	Licenses []string `json:"licenses,omitempty"`
 }
 
 // Usage is a package in the current inventory of a branch: that of its most recent

@@ -19,6 +19,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/dependencytrack"
 	"github.com/canarytech-io/saarbar/internal/embed"
 	"github.com/canarytech-io/saarbar/internal/fetch"
+	"github.com/canarytech-io/saarbar/internal/gitaccess"
 	"github.com/canarytech-io/saarbar/internal/github"
 	"github.com/canarytech-io/saarbar/internal/graph"
 	"github.com/canarytech-io/saarbar/internal/gravatar"
@@ -54,6 +55,10 @@ type subsystems struct {
 
 	// models holds the model each task uses, as the settings page chooses it.
 	models *models.Registry
+	// repositories opens the keys and credentials of the repositories added by hand, for
+	// the checker and the settings page alike.  It gets the secret key once the models
+	// have opened it.
+	repositories *gitaccess.Keeper
 
 	// What the configuration may leave out, nil when it does.
 	dtrack       *dependencytrack.Connector
@@ -71,6 +76,7 @@ func (s *subsystems) newScanner(configPath string) (*scanner.Scanner, error) {
 		return nil, fmt.Errorf("scanner configuration: %w", err)
 	}
 	scan.EmptyConfig = emptyConfig
+	scan.Licenses = s.cfg.ScanLicenses()
 	version, err := scan.Version(context.Background())
 	if err != nil {
 		return nil, fmt.Errorf("osv-scanner: %w", err)
@@ -130,12 +136,14 @@ func (s *subsystems) buildNotifier(baseURL string) error {
 // connector, which queues its checks through the scheduler.
 func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	cfg := s.cfg
+	s.repositories = &gitaccess.Keeper{Store: s.db}
 	check := &checker.Checker{
 		Store:                  s.db,
 		Scanner:                scan,
 		Notifier:               s.notifier,
 		Workdir:                cfg.Workdir,
 		GitHubToken:            cfg.GitHub.Token,
+		Access:                 s.repositories,
 		Timeout:                cfg.CheckTimeout,
 		NotifyOnFirstCheck:     cfg.NotifyOnFirstCheck,
 		Log:                    s.log,
@@ -200,6 +208,7 @@ func (s *subsystems) buildAPI(watch string) error {
 		MCP:             mcp.Handler,
 		Skills:          claude.Skills,
 		Models:          s.models,
+		Repositories:    s.repositories,
 		Assets:          assets,
 		Build:           build,
 		Log:             s.log,

@@ -139,22 +139,17 @@ func (s *Server) handleCheckSBOM(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusConflict, fmt.Errorf("check %d %s: only a succeeded check has an inventory", check.ID, check.Status))
 		return
 	}
-	packages, err := s.Store.Packages(check.ID)
+	bom, _, err := s.checkBOM(b, check)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	findings, err := s.Store.Findings(check.ID, "")
-	if err != nil {
-		s.fail(w, http.StatusInternalServerError, err)
-		return
-	}
-	subject := sbom.Subject{Repository: b.Repository, RepoURL: b.RepoURL, Branch: b.Name,
-		Check: check, Tool: logging.Version}
-	var document any = sbom.Write(subject, packages, findings)
+	var document any = bom
 	kind, ext := sbom.MediaType, "cdx.json"
 	if format == sbom.SPDX {
-		document = sbom.WriteSPDX(subject, document.(sbom.BOM))
+		subject := sbom.Subject{Repository: b.Repository, RepoURL: b.RepoURL, Branch: b.Name,
+			Check: check, Tool: logging.Version}
+		document = sbom.WriteSPDX(subject, bom)
 		kind, ext = sbom.SPDXMediaType, "spdx.json"
 	}
 	name := fmt.Sprintf("%s-%s-%d.%s", b.Repository, strings.ReplaceAll(b.Name, "/", "-"), check.ID, ext)

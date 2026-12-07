@@ -382,7 +382,7 @@ a.term { color: inherit; text-decoration: underline dotted var(--muted); text-un
 a.term:hover { color: var(--accent); }
 /* The floating windows: the dialogs, the menus, the tooltips and the reload notice.
    Each theme sets their material. */
-#confirm, #notice, #adder, #notifier, #sbom-uploader, #icon-setter, #provider-setter, .menu-items, #graph-tip, #node-tip,
+#confirm, #notice, #adder, #notifier, #sbom-uploader, #icon-setter, #provider-setter, #repository-setter, .menu-items, #graph-tip, #node-tip,
 #term-tip, #reload-notice, #finder {
   background: var(--float-bg); box-shadow: var(--float-shadow);
   backdrop-filter: var(--float-blur);
@@ -642,11 +642,39 @@ form.new-project strong { margin-right: .5rem; }
 .provider-presets button small { font-weight: 400; font-size: .72rem; color: var(--muted); }
 .provider-presets button.on { border-color: var(--accent); background: var(--accent-tint); }
 .provider-presets button[hidden] { display: none; }
-#provider-setter .field select, #provider-setter .field input {
+#provider-setter .field select, #repository-setter .field select, #provider-setter .field input, #repository-setter .field input {
   display: block; width: 100%; margin-top: .25rem; padding: .3rem .5rem; font: inherit;
   border: 1px solid var(--line); border-radius: var(--field-radius); background: var(--float-field-bg); color: var(--fg);
 }
-#provider-setter .field input[disabled], #provider-setter .field select[disabled] { opacity: .6; }
+#provider-setter .field input[disabled], #repository-setter .field input[disabled], #provider-setter .field select[disabled], #repository-setter .field select[disabled] { opacity: .6; }
+/* The repositories added by hand: a row each, its address and its key wrapping where they
+   must.  The dialog that adds one shows one step at a time, a field it does not need hidden,
+   which the rule of its fields would otherwise show. */
+.grid.manual-repositories tbody td:nth-child(n) { white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.grid.manual-repositories tbody td.action { white-space: nowrap; }
+.grid.manual-repositories th, .grid.manual-repositories td { padding-left: .6rem; padding-right: .6rem; }
+.manual-repositories td.mono { font-size: .8rem; min-width: 9rem; }
+.manual-repositories .muted.mono { font-size: .75rem; }
+.manual-repositories .branches a { margin-right: .4rem; }
+/* On a phone a repository is a block of its own, as an article source is. */
+@media (max-width: 700px) {
+  .manual-repositories thead { display: none; }
+  .manual-repositories, .manual-repositories tbody, .manual-repositories tr, .manual-repositories td { display: block; width: auto; }
+  .grid.manual-repositories tbody td:nth-child(n) { border: 0; padding: .2rem .75rem; background: none; }
+  .grid.manual-repositories tbody td.action { white-space: normal; padding-bottom: .5rem; }
+  .manual-repositories tr + tr { border-top: 1px solid var(--line); }
+  .manual-repositories tr { padding: .4rem 0; }
+}
+#repository-setter { width: min(36rem, 92vw); }
+#repository-setter [hidden] { display: none; }
+#repository-setter p { overflow-wrap: anywhere; }
+#repository-setter textarea {
+  display: block; width: 100%; margin: .25rem 0 .5rem; padding: .4rem .5rem; font: .8rem/1.4 var(--mono);
+  border: 1px solid var(--line); border-radius: var(--field-radius); background: var(--float-field-bg); color: var(--fg);
+  resize: none; overflow-wrap: anywhere;
+}
+#repository-setter .key-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+#repository-setter .picker { max-height: 12rem; }
 /* The article watch: how it reads, in one row of fields, then its sources, a row each. */
 .article-watch input[type="number"] { width: 6.5rem; }
 .article-watch input[name="budget_tokens"] { width: 8rem; }
@@ -945,30 +973,43 @@ nav.branches > .swatch { width: 24px; height: 24px; border-radius: 6px; font-siz
   border-color: var(--on-border); background: var(--tab-on-bg);
   color: var(--fg);
 }
-/* Beside the ecosystems, whether the findings are listed by package or by advisory. */
-.tabs .grouping { margin-left: 1rem; }
-.tabs .grouping button { padding: .2rem .7rem; border: 0; border-radius: var(--field-radius); background: none;
-  color: var(--muted); font-size: .82rem; }
-.tabs .grouping button[aria-pressed="true"] { color: var(--fg); background: var(--button-bg); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
-/* By package, a row a package, its advisories unfolding under it. */
-.by-package .package-row { cursor: pointer; }
-.by-package .package-row:hover, .by-package .package-row.open { background: var(--subtle); }
-.by-package th, .by-package .package-row td:first-child, .by-package td.package { white-space: nowrap; }
-.by-package button.unfold { width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--field-radius); display: inline-flex;
-  align-items: center; justify-content: center; vertical-align: middle; background: none; color: var(--muted); cursor: pointer; }
-.by-package button.unfold svg { width: 13px; height: 13px; transition: transform .15s; }
-.by-package .package-row.open button.unfold svg { transform: rotate(90deg); }
-.by-package .package-advisories > td { padding: 0 0 .4rem 2rem; background: var(--subtle); }
-.by-package .package-advisories table { width: 100%; }
-/* Under its package, an advisory leaves out the package, the version installed and the
-   lockfile, which its row already shows, so that the summary has the room. */
-.package-advisories td:nth-child(3), .package-advisories td:nth-child(4), .package-advisories td:nth-child(7) { display: none; }
-.package-advisories td:nth-child(5) { text-align: left; white-space: nowrap; }
-.package-advisories td:nth-child(8) { white-space: normal; min-width: 14rem; }
-@media (prefers-reduced-motion: reduce) { .by-package button.unfold svg { transition: none; } }
+/* The findings of a check: how many are shown, then the table, whose second heading row
+   filters it, a field or a menu a column, and whose headings sort it. */
+.findings-count, .table-count { display: flex; justify-content: center; align-items: center; gap: .75rem; margin: 1.25rem 0 .6rem; font-size: .85rem; }
+.findings-count .trigger[hidden], .table-count[hidden] { display: none; }
+.findings-table .sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit;
+  letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+.findings-table th[aria-sort="ascending"] .sort::after { content: " ↑"; }
+.findings-table th[aria-sort="descending"] .sort::after { content: " ↓"; }
+/* Every data table, the findings' too: a row under the headings filters it, a field or a
+   menu a column, in the dialogs' field. */
+tr.column-filters td { padding-top: .35rem; padding-bottom: .5rem; background: var(--subtle); }
+tr.column-filters[hidden] { display: none; }
+tr.column-filters input, tr.column-filters select {
+  width: 100%; min-width: 4.5rem; box-sizing: border-box; padding: .15rem .35rem; font: inherit; font-size: .8rem;
+  color: var(--fg); background: var(--float-field-bg); border: 1px solid var(--line); border-radius: var(--field-radius);
+}
+/* Beside each heading of a table the tools take, the button that sorts by it: two arrows
+   while it sorts nothing, the one of its order once it does. */
+.column-sort { border: 0; background: none; padding: 0 .2rem; margin-left: .15rem; font: inherit; font-size: .75rem;
+  color: var(--muted); cursor: pointer; vertical-align: baseline; }
+.column-sort::after { content: "⇅"; }
+th[aria-sort="ascending"] .column-sort::after { content: "↑"; color: var(--fg); }
+th[aria-sort="descending"] .column-sort::after { content: "↓"; color: var(--fg); }
+.column-sort:focus-visible { outline: 2px solid var(--accent); border-radius: 3px; }
+/* A table whose columns are fixed keeps them: its fields take the width of their column. */
+#list tr.column-filters input, #list tr.column-filters select,
+.threat-list tr.column-filters input, .threat-list tr.column-filters select { min-width: 0; }
+/* A row the filters leave out, whatever its page shows or hides of it otherwise. */
+tr.filtered-out { display: none; }
+.table-count + .wrap.inset { margin-top: 0; }
+.findings-table td.ecosystem { white-space: nowrap; }
+/* A summary is the longest text of a row, and takes the room it needs to read as a line. */
+.findings-table tbody td:last-child { min-width: 16rem; }
+.findings-table tr.none td { text-align: center; padding: 1rem; }
 /* The control that asks for a check, on both dashboards: the pill of the ecosystem tabs,
    dimmed the way a spent scroll arrow is while a check of its branch runs. */
-.trigger {
+.trigger, .table-clear {
   padding: .25rem .7rem; border: var(--button-border-width) solid var(--button-border);
   background: var(--button-bg);
   color: var(--fg); border-radius: var(--button-radius); cursor: pointer; font: inherit;
@@ -1114,16 +1155,16 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 .revision .copy:hover { color: var(--fg); }
 .revision .copy svg { width: 1em; height: 1em; }
 #timeline button.scroll svg { width: 1rem; height: 1rem; }
-#adder, #notifier, #sbom-uploader, #icon-setter, #provider-setter {
+#adder, #notifier, #sbom-uploader, #icon-setter, #provider-setter, #repository-setter {
   border: 1px solid var(--float-border); border-radius: var(--box-radius);
   padding: 1.25rem; color: var(--fg); font: inherit; width: min(32rem, 92vw);
 }
 /* The dialog that adds branches has the corners of the box of the branches. */
 #adder { border-radius: var(--box-radius); }
-#adder::backdrop, #notifier::backdrop, #sbom-uploader::backdrop, #icon-setter::backdrop, #provider-setter::backdrop { background: var(--dialog-backdrop); }
-#adder h2, #notifier h2, #sbom-uploader h2, #icon-setter h2, #provider-setter h2 { margin: 0 0 1rem; font-size: 1.05rem; }
+#adder::backdrop, #notifier::backdrop, #sbom-uploader::backdrop, #icon-setter::backdrop, #provider-setter::backdrop, #repository-setter::backdrop { background: var(--dialog-backdrop); }
+#adder h2, #notifier h2, #sbom-uploader h2, #icon-setter h2, #provider-setter h2, #repository-setter h2 { margin: 0 0 1rem; font-size: 1.05rem; }
 #adder .warning { margin: 0 0 1rem; padding: .5rem .75rem; border: 0; border-radius: 4px; }
-#adder .field, #notifier .field, #sbom-uploader .field, #icon-setter .field, #provider-setter .field {
+#adder .field, #notifier .field, #sbom-uploader .field, #icon-setter .field, #provider-setter .field, #repository-setter .field {
   display: block; position: relative; margin: 0 0 .35rem; color: var(--muted); font-size: .82rem;
 }
 /* The project field shows only when there is a choice of project. */
@@ -1138,14 +1179,14 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 @media (prefers-reduced-motion: reduce) {
   #adder .field.loading::after { animation-duration: 3s; }
 }
-#adder .field input, #adder .field textarea, #adder .field select, #notifier .field input, #sbom-uploader .field input, #sbom-uploader .field select, #notifier .field textarea, #sbom-uploader .field textarea, #icon-setter .field input, #provider-setter .field input {
+#adder .field input, #adder .field textarea, #adder .field select, #notifier .field input, #sbom-uploader .field input, #sbom-uploader .field select, #notifier .field textarea, #sbom-uploader .field textarea, #icon-setter .field input, #provider-setter .field input, #repository-setter .field input {
   display: block; width: 100%; margin-top: .25rem; padding: .3rem .5rem; font: inherit;
   border: 1px solid var(--line); border-radius: var(--field-radius); background: var(--float-field-bg);
   color: var(--fg);
 }
 #adder .field textarea, #notifier .field textarea, #sbom-uploader .field textarea { resize: vertical; margin-bottom: 1rem; }
 /* The file picker's button is a pill, as the dialog's other buttons. */
-#sbom-uploader input[type="file"]::file-selector-button, #icon-setter input[type="file"]::file-selector-button, #provider-setter input[type="file"]::file-selector-button {
+#sbom-uploader input[type="file"]::file-selector-button, #icon-setter input[type="file"]::file-selector-button, #provider-setter input[type="file"]::file-selector-button, #repository-setter input[type="file"]::file-selector-button {
   margin-right: .6rem; padding: .2rem .8rem; font: inherit; color: var(--fg);
   border: var(--button-border-width) solid var(--button-border); border-radius: var(--button-radius);
   background: var(--button-bg); cursor: pointer;
@@ -1189,18 +1230,18 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 #notifier-tabs .count { color: color-mix(in srgb, currentColor 60%, transparent); }
 /* Wide enough for the tabs of the usual means on one line. */
 #notifier { width: min(40rem, 92vw); }
-#sbom-uploader p.muted, #icon-setter p.muted, #provider-setter p.muted, #adder-landed-what, #sbom-landed-what { margin: 0 0 1rem; font-size: .85rem; }
+#sbom-uploader p.muted, #icon-setter p.muted, #provider-setter p.muted, #repository-setter p.muted, #adder-landed-what, #sbom-landed-what { margin: 0 0 1rem; font-size: .85rem; }
 #notifier .field input, #sbom-uploader .field input { margin-bottom: 1rem; }
-#adder .actions, #notifier .actions, #sbom-uploader .actions, #icon-setter .actions, #provider-setter .actions { display: flex; justify-content: flex-end; gap: .5rem; }
+#adder .actions, #notifier .actions, #sbom-uploader .actions, #icon-setter .actions, #provider-setter .actions, #repository-setter .actions { display: flex; justify-content: flex-end; gap: .5rem; }
 /* The notifications dialog closes from a row of its own, apart from the last section's Add. */
 #notifier > .actions:last-child { margin-top: 1.5rem; }
-#adder .actions button, #notifier .actions button, #sbom-uploader .actions button, #icon-setter .actions button, #provider-setter .actions button {
+#adder .actions button, #notifier .actions button, #sbom-uploader .actions button, #icon-setter .actions button, #provider-setter .actions button, #repository-setter .actions button {
   padding: .25rem .9rem; border: var(--button-border-width) solid var(--button-border);
   background: var(--float-field-bg);
   color: var(--fg); border-radius: var(--button-radius); cursor: pointer; font: inherit;
 }
-#adder .actions button[disabled], #notifier .actions button[disabled], #sbom-uploader .actions button[disabled], #icon-setter .actions button[disabled], #provider-setter .actions button[disabled] { opacity: .35; cursor: default; }
-#adder .failed, #notifier .failed, #sbom-uploader .failed, #icon-setter .failed, #provider-setter .failed { margin: 0 0 1rem; }
+#adder .actions button[disabled], #notifier .actions button[disabled], #sbom-uploader .actions button[disabled], #icon-setter .actions button[disabled], #provider-setter .actions button[disabled], #repository-setter .actions button[disabled] { opacity: .35; cursor: default; }
+#adder .failed, #notifier .failed, #sbom-uploader .failed, #icon-setter .failed, #provider-setter .failed, #repository-setter .failed { margin: 0 0 1rem; }
 /* What a project holds now heads the dialog that changes it, and removing it stands apart from
    saving. */
 #icon-setter .icon-now { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-size: .9rem; }
@@ -1214,24 +1255,24 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 }
 /* The shadow and the blur of the buttons; the pill buttons take a fill of their own under
    the pointer, except the selected tab, whose fill is the accent tint. */
-.trigger, #add, #sbom-open, .more, .tabs button, #timeline button.scroll, #confirm .actions button,
-#adder .actions button, #notifier .actions button, #sbom-uploader .actions button, #icon-setter .actions button, #provider-setter .actions button, #notice button,
+.trigger, .table-clear, #add, #sbom-open, .more, .tabs button, #timeline button.scroll, #confirm .actions button,
+#adder .actions button, #notifier .actions button, #sbom-uploader .actions button, #icon-setter .actions button, #provider-setter .actions button, #repository-setter .actions button, #notice button,
 .filters button, .graph-bar button, .research-form button, .inventory-search button,
 .ask button, .note-form button, .alert-form button, .triage-form button, button.follow,
 a.button, .callout button {
   box-shadow: var(--button-shadow); backdrop-filter: var(--button-blur);
 }
-.trigger:not([disabled]):hover, #add:hover, #sbom-open:hover, .more:hover, .tabs button:not(.on):hover,
+.trigger:not([disabled]):hover, .table-clear:hover, #add:hover, #sbom-open:hover, .more:hover, .tabs button:not(.on):hover,
 #timeline button.scroll:not([disabled]):hover, a.button:not(.primary):hover, .callout button:hover,
 .filters button:hover, .graph-bar button:hover, .research-form button:hover, .inventory-search button:hover, .ask button:hover, .note-form button:hover, .alert-form button:hover, .triage-form button:hover, button.follow:hover {
   background: var(--button-hover-bg);
 }
 /* A button held down takes the pressed fill and scale.  The buttons that delete keep their
    red. */
-.trigger:not([disabled]):active, #add:active, #sbom-open:active, .more:active, .tabs button:active,
+.trigger:not([disabled]):active, .table-clear:active, #add:active, #sbom-open:active, .more:active, .tabs button:active,
 #timeline button.scroll:not([disabled]):active,
 #confirm .actions button:not(.danger):not([disabled]):active,
-#adder .actions button:not([disabled]):active, #notifier .actions button:not([disabled]):active, #sbom-uploader .actions button:not([disabled]):active, #icon-setter .actions button:not([disabled]):active, #provider-setter .actions button:not([disabled]):active,
+#adder .actions button:not([disabled]):active, #notifier .actions button:not([disabled]):active, #sbom-uploader .actions button:not([disabled]):active, #icon-setter .actions button:not([disabled]):active, #provider-setter .actions button:not([disabled]):active, #repository-setter .actions button:not([disabled]):active,
 #notice button:active, .menu-items button:not(.delete):not([disabled]):active,
 a.button:active, .callout button:active,
 .filters button:active, .graph-bar button:active, .research-form button:active, .inventory-search button:active, .ask button:active, .note-form button:active, .alert-form button:active, .triage-form button:active, button.follow:active {
@@ -1335,7 +1376,6 @@ td.exploit { white-space: nowrap; }
 .wrap tbody tr:last-child td { background: none; }
 /* The findings table keeps its columns where they are whatever it shows.  A hidden
    suppressed finding is a collapsed row, which keeps its part in the column widths. */
-.findings tr.hidden { visibility: collapse; }
 /* An identifier or a path breaks where a line may break, and only a word that fits nowhere
    is split, which keeps a source path on two lines rather than filling each one to the
    character. */
@@ -2084,9 +2124,59 @@ a.unread { font-weight: 650; }
 .alert-form { display: inline-flex; gap: .4rem; }
 .alert-events { flex-basis: 100%; }
 .findings td { overflow-wrap: break-word; }
-/* The versions, installed and fixed, stand against the right edge of their column, under
-   their heading. */
-.findings th:nth-child(4), .findings td:nth-child(4),
-.findings th:nth-child(5), .findings td:nth-child(5) {
+/* The versions, installed and fixed, stand against the right edge of their column. */
+.findings tbody td:nth-child(5), .findings tbody td:nth-child(6) {
   text-align: right;
+}
+/* The SBOM page.  The chart is rings around what the SBOM describes, a component to an
+   arc, coloured by the gravest vulnerability in it or below it and otherwise in the clean
+   colour, lighter outwards; its detail stands beside it, under it on a phone. */
+.sbom-nav { flex-wrap: wrap; gap: .5rem 1rem; }
+.sbom-nav .repo-name a { color: inherit; text-decoration: none; }
+.sbom-summary .band-findings { flex-wrap: wrap; }
+.sbom-summary .sevbar { display: inline-flex; width: 8rem; vertical-align: middle; }
+.sbom-chart { display: grid; grid-template-columns: minmax(0, 34rem) minmax(14rem, 1fr); gap: 1.25rem; align-items: start; margin-top: 1rem; }
+#sbom-chart { width: 100%; height: auto; }
+#sbom-chart .arc { stroke: var(--bg); stroke-width: .6; cursor: pointer; }
+#sbom-chart .arc:hover, #sbom-chart .arc:focus, #sbom-chart .centre:focus { stroke: var(--fg); stroke-width: 1.2; outline: none; }
+#sbom-chart .clean { fill: color-mix(in srgb, var(--clean) 80%, var(--bg)); }
+#sbom-chart .clean.depth-2 { fill: color-mix(in srgb, var(--clean) 64%, var(--bg)); }
+#sbom-chart .clean.depth-3 { fill: color-mix(in srgb, var(--clean) 50%, var(--bg)); }
+#sbom-chart .clean.depth-4, #sbom-chart .clean.depth-5, #sbom-chart .clean.depth-6 { fill: color-mix(in srgb, var(--clean) 40%, var(--bg)); }
+#sbom-chart .group.clean { fill: color-mix(in srgb, var(--muted) 45%, var(--bg)); }
+#sbom-chart .critical { fill: var(--critical); } #sbom-chart .high { fill: var(--high); }
+#sbom-chart .medium { fill: var(--medium); } #sbom-chart .low { fill: var(--low); }
+#sbom-chart .unknown { fill: var(--unknown); }
+/* The centre is what the SBOM describes: the page's surface, ringed in the colour of the
+   gravest vulnerability anywhere in it, so that it does not outweigh the rings. */
+#sbom-chart .centre { fill: var(--float-field-bg); stroke-width: 4; }
+#sbom-chart .centre.clean { stroke: var(--clean); } #sbom-chart .centre.critical { stroke: var(--critical); }
+#sbom-chart .centre.high { stroke: var(--high); } #sbom-chart .centre.medium { stroke: var(--medium); }
+#sbom-chart .centre.low { stroke: var(--low); } #sbom-chart .centre.unknown { stroke: var(--unknown); }
+#sbom-chart .centre-name { fill: var(--fg); font-size: 11px; font-weight: 600; pointer-events: none; }
+.sbom-detail { padding: .8rem 1rem; font-size: .85rem; }
+.sbom-detail h3 { margin: 0 0 .4rem; font-size: .95rem; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.sbom-detail p { margin: 0 0 .5rem; }
+.sbom-facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .8rem; font-size: .85rem; }
+.sbom-facts dt { color: var(--muted); }
+.sbom-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sbom-facts .mono { font-family: var(--mono); font-size: .78rem; white-space: pre-wrap; }
+.sbom-components tr.sbom-row { cursor: pointer; }
+.sbom-components tr.sbom-row:hover, .sbom-components tr.sbom-row:focus { background: var(--accent-tint); outline: none; }
+.sbom-components tr.sbom-unfolded td { background: var(--bg); padding-left: 1.6rem; }
+.grid.sbom-components td, .grid.sbom-found td, .grid.sbom-stated td { white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.sbom-found tr.ignored td { color: var(--muted); }
+.sbom-heading { margin: 1.25rem 1.25rem .4rem; font-size: .95rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; }
+.sbom-heading .muted { font-size: .8rem; font-weight: 400; }
+.sbom-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .75rem; margin-top: 1rem; }
+/* Each count fills its column, over the rule that fits a box to its table, and a long
+   licence expression wraps rather than push its count out of the box. */
+.sbom-counts > .wrap { width: auto; min-width: 0; padding: .6rem .2rem; }
+.grid.sbom-counts-list td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.sbom-counts h3 { margin: 0 .8rem .3rem; font-size: .9rem; }
+.sbom-counts .grid { width: 100%; }
+.sbom-counts td { overflow-wrap: anywhere; }
+.sbom-counts td.num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .sbom-chart { grid-template-columns: 1fr; }
 }

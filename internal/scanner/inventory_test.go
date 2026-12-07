@@ -117,5 +117,5 @@ func TestStoredOutputDropsCleanPackages(t *testing.T) {
 
 func equalPackage(a, b store.Package) bool {
 	return a.Ecosystem == b.Ecosystem && a.Name == b.Name && a.Version == b.Version &&
-		a.SourcePath == b.SourcePath && slices.Equal(a.Groups, b.Groups)
+		a.SourcePath == b.SourcePath && slices.Equal(a.Groups, b.Groups) && slices.Equal(a.Licenses, b.Licenses)
 }

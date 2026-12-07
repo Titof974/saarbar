@@ -25,6 +25,8 @@
     <div><dt>checked</dt><dd>{{if $b.Disabled}}disabled{{else if requested $b}}when asked{{else}}every {{period $b.PeriodS $.DefaultPeriod}}{{end}},
       {{if fromSBOM $b}}from its SBOM{{else if requested $b}}requested by a pipeline{{else}}added from the dashboard{{end}}</dd></div>
     <div><dt>project</dt><dd><a href="/dashboard?project={{or .Project.Slug "unassigned"}}">{{or .Project.Name "Unassigned"}}</a></dd></div>
+    {{if or (fromSBOM $b) (and $c (eq $c.Status "succeeded"))}}<div><dt>SBOM</dt><dd><a href="{{dashboardPath .Repository .Branch}}/sbom">what it holds</a></dd></div>{{end}}
+    {{with .BranchLink}}<div><dt>source</dt><dd><a href="{{.}}" target="_blank" rel="noreferrer noopener">the branch on its host</a></dd></div>{{end}}
   </dl>
 </section>
 <nav class="page-tabs branch-tabs" role="tablist" aria-label="the branch">
@@ -60,6 +62,7 @@
   {{if or .Name .Version}}<span>of {{.Name}}{{with .Version}} {{.}}{{end}}</span>{{end}}
   <span title="the packages without a purl are ones no advisory database can match">{{.Components}} package{{if ne .Components 1}}s{{end}}, {{.Identified}} with a purl</span>
   <span>uploaded <time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time>{{with .UploadedBy}} by {{.}}{{end}}</span>
+  <a href="{{dashboardPath $.Repository $.Branch}}/sbom">view</a>
   <a href="{{sbomPath $.Repository $.Branch}}" download>download</a>
   <label class="replace">replace<input class="upload" data-what="sbom" type="file" accept=".json,application/json" hidden></label>
 </section>

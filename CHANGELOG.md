@@ -7,6 +7,12 @@ What changes for someone running Saarbar, or reading its code, release by releas
 ### Fixed
 
 - A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
+- An admin adds a repository on any git host, GitLab, Gitea, Forgejo, another GitHub account or a plain git server, from the settings page, so the server is no longer limited to one GitHub organization and runs with none.  It is reached with a deploy key the server makes, over SSH, or with a token or a password over HTTPS, sealed under the secret key; an SSH host's keys are trusted at the first contact and held to after.  New routes: `GET` and `POST /v1/settings/repositories`, `PATCH` and `DELETE /v1/settings/repositories/{name}`, `POST /v1/settings/repositories/{name}/connect`.  `POST /v1/branches` takes the branches of such a repository too.  New table: `repository_access`.  New audit kind: `repositories`.
+- A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
+- A check records each package's licences, read by osv-scanner from deps.dev, which its CycloneDX and SPDX SBOMs and the SBOM page then carry; a check that cannot reach deps.dev succeeds without them.  New configuration key: `scanner_licenses`, on unless false.  The schema gains `inventory_package.licenses`, and `GET …/checks/{id}/packages` a `licenses` field.
+- Every table of data sorts by any column from a button beside its heading, and filters by any column from a row under the headings.
+- The SBOM page shows what an SBOM holds, an uploaded one or any check's, CycloneDX or SPDX: its dependencies as rings coloured by the vulnerabilities found, its components to search and sort with their licences, hashes and suppliers, the vulnerabilities found and stated, and the licences counted.  New routes: `GET /v1/vulns/{repository}/{branch}/sbom/contents` and `GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom/contents`, and the page `/dashboard/{repository}/{branch}/sbom`.
+- A branch's page links the branch and its commits to its repository's own host, GitLab's, Gitea's and Forgejo's pages as GitHub's, and a failed check says what to do on the settings page when a host refuses a key or credentials.
 
 ### Changed
 

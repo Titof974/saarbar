@@ -31,7 +31,8 @@ The image is built for the architecture that runs it, x86_64 included.
 ## Unit of checking
 
 A check covers one branch of one repository.  Repositories are addressed by the name the
-organization gives them, unique among those stored; branches by their git name.  Every route, dashboard row and history
+organization gives them, or the one an admin gives a repository added by hand, unique among
+those stored; branches by their git name.  Every route, dashboard row and history
 entry names both.  A branch named by a caller, asking for a check or adding branches, must be
 a name `git check-ref-format --branch` takes, which never starts with a dash: anything else is
 refused with 400 before git is run.  git is also told where its options end, so a name is
@@ -47,7 +48,7 @@ or rejected with 409 listing them when the repository has more than one.
 ## Configuration
 
 The configuration holds the server settings.  It does not name repositories or branches:
-those are entered from the dashboard and held in the database.
+those are entered from the dashboard and the settings page, and held in the database.
 
 - The check period, applied to every branch.  A branch's own period, a column of the
   database, is honoured when set, but no route or page sets it.
@@ -126,6 +127,9 @@ never read a key, could otherwise have it sent where they choose.  A path change
 same host keeps it.  For the same reason only Anthropic's own API takes the credentials of
 the server's environment (`ANTHROPIC_API_KEY`, an `ant auth login`): an Anthropic provider
 at an address of its own sends the key it is given, or none.
+
+The same secret key seals the keys and the credentials of the
+[repositories added by hand](#repositories-added-by-hand), and without it none is added.
 
 The first start that finds a model in the configuration (`articles.extractor`,
 `embeddings`) turns it into providers and tasks: the extractor's model reads articles and
@@ -317,8 +321,16 @@ A vulnerability is disclosed before every database records it against a package,
 check reports only what the database records.  To answer "where do we use this package?"
 the moment an advisory, an article or a mailing list names one, each succeeded check also
 records every package it found installed, vulnerable or not: the ecosystem, the name, the
-version, the lockfile it came from, and the dependency groups the lockfile places it in,
-such as `dev`.  These are the check's inventory.
+version, the lockfile it came from, the dependency groups the lockfile places it in, such
+as `dev`, and its licences.  These are the check's inventory.
+
+The licences are what the scanner reads from deps.dev with `--licenses`, as SPDX
+expressions, deps.dev's `UNKNOWN` counting as none.  A scan that fails with them, deps.dev
+out of reach, is made again without, and the check succeeds without licences, saying so in
+the log.  `scanner_licenses: false` keeps the checks from reaching deps.dev.  An inventory
+is stored once by the digest of its content, which counts the licences only where there are
+some: one recorded before them keeps its digest, and the same packages found with licences
+are another inventory.
 
 The scanner gives no group to a Gradle lockfile's packages, though each line names the
 configurations that resolve it, so the server reads them.  A package no shipped runtime
@@ -1304,7 +1316,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `POST /v1/checks`                                   | Check a branch at a commit, and wait for it.       |
 | `GET /v1/organization/repositories`                 | What the organization holds: see below.            |
 | `GET /v1/organization/repositories/<repo>/branches` | The branches of one of them.                       |
-| `POST /v1/branches`                                 | Monitor branches of one of them.  Returns 201.     |
+| `POST /v1/branches`                                 | Monitor branches of one of them, or of a repository added by hand.  Returns 201. |
 | `GET /v1/users`                                     | The owners, the users, and who is asking.          |
 | `PUT /v1/users/<login>`                             | Let a login in.  201, or 200 if it was.            |
 | `DELETE /v1/users/<login>`                          | Stop letting it in.  An owner is refused with 409. |
@@ -1366,7 +1378,11 @@ dashboard records it from `/threats`.
 Adding a branch names the repository and the branches, never an address: the address to
 clone comes from the organization, so the server clones what the organization holds and
 nothing else.  A repository the server does not already hold is created.  A repository or a
-branch the organization does not hold is refused with 404.
+branch the organization does not hold is refused with 404.  A repository an admin
+[added by hand](#repositories-added-by-hand) is the exception: it is held already, whether
+or not an organization is configured, and its branches are read from its own host, a branch
+it does not hold being refused with 404.  Whoever may add branches to its project adds them,
+as to any repository held.
 
 The request may also give e-mail addresses to notify and Google Chat webhook URLs to post
 to.  They become the notification targets of the branches the request adds, and a branch
@@ -1516,6 +1532,19 @@ reaches git through its environment, as a header configured for `https://github.
 alone: no other remote receives it, and it is written neither into a checkout nor onto a
 command line.
 
+### Tables
+
+Every table of data sorts and filters the same way.  A button beside each heading sorts the
+rows by its column, and again in the other order: by time, by number, by severity from the
+gravest, or by text, an empty cell last.  The row under the headings filters it, from two
+rows up: a menu for a column of at most eight values, each short, which matches one whole,
+and a field for the others, which matches any part of a cell.  While a filter is set, the
+table says how many rows it shows of how many, with a way to clear them.  A table a script
+fills, or fills again, keeps its filters, whose menus take the values it holds; its own
+order stands until a heading is pressed.  A row that unfolds under another sorts and hides
+with it.  The findings of a check sort and filter by rules of their own, and a table of
+controls, such as the models', has none of this.
+
 ### Typography
 
 Every page sets these in a fixed-width font:
@@ -1573,8 +1602,9 @@ it is closed; the top of the page's controls go straight on, as they always have
 shown alone keeps its card with these controls when it has no branch.  Where the reader sees
 no branch at all, and neither a project nor a kind of branch narrows what is listed, the page
 says how to begin, listed by project or as one list, by what the reader may do: **add branch** where an organization is
-configured and they hold `branches` somewhere; naming `github.organization` and restarting,
-where none is and they hold it; **upload SBOM**, where they hold `sbom`; otherwise, that a
+configured and they hold `branches` somewhere; where none is and they hold it, that an admin
+adds a repository on any git host from the settings page, or that naming
+`github.organization` and restarting offers the organization's; **upload SBOM**, where they hold `sbom`; otherwise, that a
 project's branches appear once someone adds them or an owner gives them a role.  A kind
 chosen that holds nothing says only "Nothing to show.".  There is one row per
 repository and branch.  For each it shows:
@@ -1658,10 +1688,14 @@ stands on those panels too.
 
 That result shows:
 - The overall number of vulnerabilities for each level, regardless of the ecosystem.
-- One tab per ecosystem (npm, crates.io, etc), with each tab containing a table listing
-  the vulnerabilities reported by the check for this ecosystem.  The ecosystem chosen
-  holds as the reader moves along the timeline, a check that does not report it falling
-  back to its first.
+- One table of every vulnerability the check reported, whatever its ecosystem: its
+  severity, package, ecosystem, version installed, fixed version, advisory, source and
+  summary.  Nothing is filtered when the page opens.  A heading sorts the table by its
+  column, the gravest first on a tie, and the row under the headings filters it, column by
+  column: a menu for the severity and the ecosystem, a field matching any part of the
+  package, the versions, the advisory and its aliases, the source or the summary.  The
+  filters and the sort hold as the reader moves along the timeline, and the table says how
+  many findings of the check they show.
 
 In that table a vulnerability the previous succeeded check of the branch did not report is
 marked `NEW`, and one it did report is marked with nothing.  One the previous check
@@ -1672,6 +1706,71 @@ The comparison is made once, as the check is stored, and kept with it.  A comple
 therefore says the same thing for as long as it is held, whatever is pruned after it, and
 whatever the configuration suppresses later.  A check with no earlier succeeded check to
 compare against marks nothing.
+
+## Repositories added by hand
+
+An admin adds a repository on any git host, from the settings page: one of the GitHub
+organization's own is added from the dashboard instead, and a server with no organization
+configured checks only these.  A repository added by hand names its address, a name, unique
+among the repositories and the SBOM subjects, which is the address's last part unless given,
+and the project it goes in, none for an admin who names none.  It is then a repository like
+any other: its branches are checked on the period, a pipeline asks for checks of it by its
+address, and it is moved between projects as any is.
+
+The server reaches it in one of three ways:
+
+- **A deploy key**, over SSH.  The address is `ssh://[user@]host[:port]/path` or
+  `user@host:path`.  The server makes an Ed25519 key pair, keeps the private half sealed, and
+  answers the public half, which the admin gives the host as a read-only deploy key.
+- **A token**, over HTTPS, at `https://host[:port]/path`.  The host is named, GitHub, GitLab,
+  Gitea or Forgejo, since it decides how the token is sent: as `x-access-token` to GitHub, as
+  `oauth2` to GitLab, and as the password of the account that made it to Gitea and Forgejo,
+  whose account is then given too.
+- **A user and a password**, over HTTPS, sent as given.
+
+An address holding a user or a password over HTTPS is refused: the credentials are kept
+apart, so that no address the server stores, logs, writes into a checkout or exports in an
+SBOM carries one.  So is anything git would read as a local path, a file, an option or
+another transport, and git reads these repositories over `https` and `ssh` alone.
+
+The key, the token and the password are sealed as the model providers' keys are, under the
+server's secret key: without one, adding is refused with 409, saying how to make one.  None is
+ever answered, logged or recorded; the settings show a token's or a password's last four
+characters, when it is at least sixteen long, and a key's SHA256 fingerprint.  They reach git
+through its environment and a directory only the server's user reads, removed once git is
+done: a basic authorization configured for the repository's own origin alone, which no
+other host receives, and never the organization's token; or the key, with `ssh` told to read
+no configuration of the machine's and no agent.
+
+The SSH host's keys are trusted at the first contact and kept, and every later contact is
+held to them: a host answering with another key is refused, the check saying so, until an
+admin forgets the keys kept, when the next contact trusts the new ones.  The settings show
+them by their SHA256 fingerprints, to be compared with what the host publishes.
+
+Over HTTPS the credentials are checked before they are kept, by reading the repository's
+branches: credentials the host refuses are answered 400, saying what the host said, and an
+unreachable host 502, nothing being kept.  Over SSH the key cannot be checked before the
+host has it, so the repository is kept with it, and its access is checked once the admin
+has given the host the key, which reads the branches to choose from.
+
+The kind of host also says where its pages are: the dashboard links a branch and its commits
+to GitHub's, GitLab's, Gitea's or Forgejo's pages of the repository, over HTTPS at the
+address's host, and links nothing for another host.
+
+`GET /v1/settings/repositories` lists them, with their public keys and host keys and the
+branches watched, never a secret.  `POST /v1/settings/repositories` adds one, from
+`{"address", "method": ssh, token or password, "host", "username", "secret", "name",
+"project"}`, answering 201 with the public key over SSH, and with the branches over HTTPS;
+400 for an address, a method, a host or a name refused, or credentials the host refused; 409
+for a name or an address another repository holds, or no secret key.
+`POST /v1/settings/repositories/{name}/connect` checks the access and answers the branches.
+`PATCH /v1/settings/repositories/{name}` changes the host, or the user and the secret, checked
+first, over HTTPS; over SSH it makes a new key, `{"new_key": true}`, or forgets the host's
+keys, `{"forget_host_keys": true}`.  `DELETE /v1/settings/repositories/{name}` removes the
+repository, its branches and what was recorded against them, its key or credentials, and its
+checkouts, answering 204.  Every route is an admin's alone: the keys and credentials reach
+other systems.  A repository added by hand outlives its last branch, keeping its key, and goes
+only when removed.  Every change is in the audit log, with who made it and never a secret.
 
 ## Checks
 
@@ -1718,6 +1817,7 @@ which tools that read SBOMs, Dependency-Track among them, take as it is.
 - The component it describes is the repository at the commit checked, with its address,
   its branch, its tags and the check; the tool is the server, with the scanner's version.
 - Each package of the inventory is a component, once whatever lockfiles hold it: its
+  licences, as one SPDX expression where each reads as one, else by name; its
   package URL, its group (an npm scope, a Maven group, a Packagist vendor), the lockfiles and
   the dependency groups, and the scope `excluded` for a package installed only in the `dev`
   group, built or tested with rather than shipped.  The repository depends on every one;
@@ -1779,6 +1879,37 @@ whichever one the request named, so this can differ from what was asked for.  Th
 token gets no field: it may upload to any project and reads nothing, so it is told neither a
 name nor null.  A name refused with 409 because it is a git repository landed nothing and
 carries none.  A failed read of the project leaves the field out and the status as it was.
+
+### Reading an SBOM
+
+The SBOM page, `/dashboard/<repository>/<branch>/sbom`, shows what an SBOM holds: for an
+SBOM subject the one uploaded, and with `?check=<id>` the one of a succeeded check, its
+latest succeeded check's by default for a branch of a repository.  The branch's page leads to
+it from its band, from its SBOM tab, and from each succeeded check, beside the SBOM's
+download.  It reads it in five parts:
+
+- what it describes, its format and version, when and by what it was made, how many
+  components it lists and how many a purl names, and what the check found, by severity;
+- its dependencies as rings around what it describes, a component to an arc as wide as what
+  is drawn under it, coloured by the gravest vulnerability the check found in it or under
+  it.  Each component is drawn once, under its nearest dependant, what it describes counting
+  as one only for what nothing else needs, since generators make it depend on every
+  package; what the graph does not reach is drawn by ecosystem, outside it.  An SBOM that
+  records no graph, as a check's own, is drawn by ecosystem.  The files an image's SBOM lists
+  are not drawn;
+- its components, the vulnerable first, each unfolding into its type, purl, supplier, scope,
+  licences, the component it is listed within, what it depends on, its hashes and what was
+  found in it;
+- the vulnerabilities the check found, each on the component it matched, by purl or else by
+  name and version, and those the SBOM states, with its analysis of each;
+- how many components carry each licence, type and ecosystem, files counted among the types
+  alone.
+
+`GET /v1/vulns/<repository>/<branch>/sbom/contents` and
+`GET /v1/vulns/<repository>/<branch>/checks/<id>/sbom/contents` answer what the page draws:
+CycloneDX and SPDX 2 read into one shape, the check's findings joined to the components.  A
+check that did not succeed is answered 409, and so is the uploaded SBOM of a branch of a
+repository, which has none.
 
 ### What changed
 

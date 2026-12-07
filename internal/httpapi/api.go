@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/dependencytrack"
+	"github.com/canarytech-io/saarbar/internal/gitaccess"
 	"github.com/canarytech-io/saarbar/internal/github"
 	"github.com/canarytech-io/saarbar/internal/graph"
 	"github.com/canarytech-io/saarbar/internal/logging"
@@ -95,6 +96,9 @@ type Server struct {
 	// Models keeps the model providers and each task's model, which the settings page
 	// changes; nil serves no settings.
 	Models ModelSettings
+	// Repositories reaches the repositories an admin adds by hand, on any git host, with
+	// their own keys or credentials; nil adds none.
+	Repositories *gitaccess.Keeper
 	// MCPTools are the tools `saarbar mcp` serves, which the API page lists; Skills holds the
 	// Claude Code skills it serves, a directory each.  Nil for none.
 	MCPTools []MCPTool
@@ -163,9 +167,11 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/checks/{id}", s.handleCheckResult)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/checks/{id}/packages", s.handleCheckPackages)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom", s.handleCheckSBOM)
+	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom/contents", s.handleCheckSBOMContents)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/checks/{id}/changes", s.handleChanges)
 	mux.HandleFunc("PUT /v1/vulns/{repository}/{branch}/sbom", s.handlePutSBOM)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/sbom", s.handleGetSBOM)
+	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/sbom/contents", s.handleSBOMContents)
 	mux.HandleFunc("PUT /v1/vulns/{repository}/{branch}/vex", s.handlePutVEX)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/vex", s.handleGetVEX)
 	mux.HandleFunc("DELETE /v1/vulns/{repository}/{branch}/vex", s.handleDeleteVEX)
@@ -241,6 +247,11 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("POST /v1/settings/articles/sources", s.handleAddArticleSource)
 	mux.HandleFunc("PATCH /v1/settings/articles/sources/{name}", s.handleChangeArticleSource)
 	mux.HandleFunc("DELETE /v1/settings/articles/sources/{name}", s.handleRemoveArticleSource)
+	mux.HandleFunc("GET /v1/settings/repositories", s.handleRepositories)
+	mux.HandleFunc("POST /v1/settings/repositories", s.handleAddRepository)
+	mux.HandleFunc("PATCH /v1/settings/repositories/{name}", s.handleChangeRepository)
+	mux.HandleFunc("DELETE /v1/settings/repositories/{name}", s.handleRemoveRepository)
+	mux.HandleFunc("POST /v1/settings/repositories/{name}/connect", s.handleConnectRepository)
 	mux.HandleFunc("GET /v1/skills", s.handleSkills)
 	mux.HandleFunc("GET /v1/skills/{name}", s.handleSkill)
 	s.routeDashboards(mux)

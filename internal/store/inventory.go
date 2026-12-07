@@ -20,8 +20,14 @@ func digest(packages []Package) string {
 	lines := make([]string, 0, len(packages))
 	for _, p := range packages {
 		// The unit separator cannot occur in a name, a version or a path a lockfile gives.
-		lines = append(lines, strings.Join([]string{p.Ecosystem, p.Name, p.Version,
-			p.SourcePath, strings.Join(p.Groups, ",")}, "\x1f"))
+		fields := []string{p.Ecosystem, p.Name, p.Version, p.SourcePath, strings.Join(p.Groups, ",")}
+		// Licences count only where there are some, so that an inventory recorded without
+		// them keeps its digest, and one found again with them is stored anew rather than
+		// taken for it.
+		if len(p.Licenses) > 0 {
+			fields = append(fields, strings.Join(p.Licenses, ","))
+		}
+		lines = append(lines, strings.Join(fields, "\x1f"))
 	}
 	slices.Sort(lines)
 	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
@@ -52,11 +58,15 @@ func storeInventory(tx execer, packages []Package) (int64, error) {
 		if err != nil {
 			return 0, err
 		}
+		licenses, err := listToJSON(p.Licenses)
+		if err != nil {
+			return 0, err
+		}
 		// The same package listed twice in one lockfile is one package.
 		if _, err := tx.Exec(`INSERT INTO inventory_package
-			(inventory_id, ecosystem, name, version, source_path, dependency_groups)
-			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			id, p.Ecosystem, p.Name, p.Version, p.SourcePath, groups); err != nil {
+			(inventory_id, ecosystem, name, version, source_path, dependency_groups, licenses)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			id, p.Ecosystem, p.Name, p.Version, p.SourcePath, groups, licenses); err != nil {
 			return 0, err
 		}
 	}
@@ -71,10 +81,11 @@ func dropUnreferencedInventories(tx execer) error {
 	return err
 }
 
-const packageCols = `ip.ecosystem, ip.name, ip.version, ip.source_path, ip.dependency_groups`
+const packageCols = `ip.ecosystem, ip.name, ip.version, ip.source_path, ip.dependency_groups, ip.licenses`
 
-func scanPackage(groups sql.NullString, p *Package) {
+func scanPackage(groups, licenses sql.NullString, p *Package) {
 	FromJSON(groups.String, &p.Groups)
+	FromJSON(licenses.String, &p.Licenses)
 }
 
 // Packages returns the inventory of a check, ordered by ecosystem, name and version.  It
@@ -83,11 +94,11 @@ func scanPackage(groups sql.NullString, p *Package) {
 func (s *Store) Packages(checkID int64) ([]Package, error) {
 	return queryAll(s.db, func(row rowScanner) (Package, error) {
 		var p Package
-		var groups sql.NullString
-		if err := row.Scan(&p.Ecosystem, &p.Name, &p.Version, &p.SourcePath, &groups); err != nil {
+		var groups, licenses sql.NullString
+		if err := row.Scan(&p.Ecosystem, &p.Name, &p.Version, &p.SourcePath, &groups, &licenses); err != nil {
 			return p, err
 		}
-		scanPackage(groups, &p)
+		scanPackage(groups, licenses, &p)
 		return p, nil
 	}, `SELECT `+packageCols+` FROM check_run c
 		JOIN inventory_package ip ON ip.inventory_id = c.inventory_id
@@ -157,13 +168,13 @@ func (s *Store) Usages(scope Scope, q PackageQuery) ([]Usage, error) {
 
 	return queryAll(s.db, func(row rowScanner) (Usage, error) {
 		var u Usage
-		var groups sql.NullString
+		var groups, licenses sql.NullString
 		if err := row.Scan(&u.BranchID, &u.Repository, &u.Branch, &u.Source, &u.Disabled, &u.CheckID,
 			&u.Revision, &u.CheckedAt, &u.Ecosystem, &u.Name, &u.Version, &u.SourcePath,
-			&groups); err != nil {
+			&groups, &licenses); err != nil {
 			return u, err
 		}
-		scanPackage(groups, &u.Package)
+		scanPackage(groups, licenses, &u.Package)
 		return u, nil
 	}, query, args...)
 }

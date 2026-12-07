@@ -213,3 +213,34 @@ func TestSpreadsListThePackagesInstalledInTheMostVersions(t *testing.T) {
 		t.Errorf("the zero scope sees %+v", none)
 	}
 }
+
+// A package's licences are kept with it.  An inventory found again with licences is another
+// one, while one without keeps its digest, which an older binary recorded.
+func TestAnInventoryKeepsItsLicences(t *testing.T) {
+	s := open(t)
+	seed(t, s, "p", "main")
+	b, _ := s.FindBranch("p", "main")
+	plain := pkg("crates.io", "anyhow", "1.0.105")
+	complete(t, s, b, plain)
+	before := digest([]Package{plain})
+	if before != digest([]Package{{Ecosystem: "crates.io", Name: "anyhow", Version: "1.0.105", SourcePath: "lockfile", Licenses: []string{}}}) {
+		t.Error("no licence changed the digest")
+	}
+	licensed := plain
+	licensed.Licenses = []string{"Apache-2.0 OR MIT"}
+	id := complete(t, s, b, licensed)
+	if n := countRows(t, s, "inventory"); n != 2 {
+		t.Errorf("inventories = %d, want the licensed one apart", n)
+	}
+	got, err := s.Packages(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !slices.Equal(got[0].Licenses, []string{"Apache-2.0 OR MIT"}) {
+		t.Errorf("packages = %+v", got)
+	}
+	usages, err := s.Usages(Everywhere, PackageQuery{Name: "anyhow"})
+	if err != nil || len(usages) != 1 || !slices.Equal(usages[0].Licenses, []string{"Apache-2.0 OR MIT"}) {
+		t.Errorf("usages = %+v, %v", usages, err)
+	}
+}

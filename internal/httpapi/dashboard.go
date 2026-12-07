@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/gitaccess"
 	"github.com/canarytech-io/saarbar/internal/logging"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -306,6 +307,7 @@ func (s *Server) routeDashboards(mux *router) {
 	mux.HandleFunc("GET /dashboard/{$}", s.handleGlobalDashboard)
 	mux.HandleFunc("GET /dashboard/{repository}", s.handleRepositoryDashboard)
 	mux.HandleFunc("GET /dashboard/{repository}/{branch}", s.handleRepositoryDashboard)
+	mux.HandleFunc("GET /dashboard/{repository}/{branch}/sbom", s.handleSBOMDashboard)
 	// Outside /dashboard, where every name is a repository's.
 	mux.HandleFunc("GET /inventory", s.handleInventoryDashboard)
 	mux.HandleFunc("GET /advisories", s.handleAdvisoriesDashboard)
@@ -332,8 +334,9 @@ type repositoryView struct {
 	Source     string
 	pageHead
 	// CommitBase is what a commit number is appended to to link the commit on the
-	// forge, empty where the repository address gives no page to link to.
-	CommitBase string
+	// repository's host, and BranchLink is the branch's page there; each is empty where
+	// the host or the address gives no page to link to.
+	CommitBase, BranchLink string
 	// SBOM is what an SBOM subject is checked from, nil for a branch of a repository.
 	SBOM *store.SBOM
 	// Current is the branch shown, with its last check, which the figures over the
@@ -344,15 +347,38 @@ type repositoryView struct {
 	ProjectMarks  map[string]ProjectMark
 }
 
-// commitBase is where the commit pages of a repository sit: the repository's own address
-// on the forge, with the scheme a browser follows.  It is empty for an address that names
-// no path, which no page can be built from.
+// commitBase is where the commit pages of a repository of the organization sit: the
+// repository's own page on GitHub.  It is empty for an address that names no page.
 func commitBase(repoURL string) string {
-	path := store.NormaliseRepository(repoURL)
-	if !strings.Contains(path, "/") {
+	return gitaccess.LinksOf(gitaccess.GitHub, repoURL).Commit
+}
+
+// linksOf is where the pages of a branch's repository sit: on GitHub for one of the
+// organization, and on its own host for one added by hand, which names the kind of host.
+// A read that fails costs the links and nothing else.
+func (s *Server) linksOf(b store.Branch) gitaccess.Links {
+	a, err := s.Store.RepositoryAccessNamed(b.Repository)
+	switch {
+	case err == nil:
+		return gitaccess.LinksOf(gitaccess.Host(a.Host), b.RepoURL)
+	case !errors.Is(err, store.ErrNotFound):
+		s.Log.Error("reading how a repository is reached", "repository", b.Repository, "err", err)
+		return gitaccess.Links{}
+	}
+	return gitaccess.LinksOf(gitaccess.GitHub, b.RepoURL)
+}
+
+// branchLink is a branch's page on its repository's host, empty where there is none.  Each
+// part of the name is escaped, its slashes being the host's path too.
+func branchLink(links gitaccess.Links, b store.Branch) string {
+	if links.Branch == "" || b.Source == store.SourceSBOM {
 		return ""
 	}
-	return "https://" + path + "/commit/"
+	parts := strings.Split(b.Name, "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return links.Branch + strings.Join(parts, "/")
 }
 
 func (s *Server) handleRepositoryDashboard(w http.ResponseWriter, r *http.Request) {
@@ -384,6 +410,7 @@ func (s *Server) handleRepositoryDashboard(w http.ResponseWriter, r *http.Reques
 		}
 		siblings = append(siblings, sum)
 	}
+	links := s.linksOf(b)
 	view := repositoryView{
 		Repository:    b.Repository,
 		Branch:        b.Name,
@@ -391,7 +418,8 @@ func (s *Server) handleRepositoryDashboard(w http.ResponseWriter, r *http.Reques
 		Requested:     b.Source == store.SourceRequest,
 		Source:        source,
 		pageHead:      s.pageHead(),
-		CommitBase:    commitBase(b.RepoURL),
+		CommitBase:    links.Commit,
+		BranchLink:    branchLink(links, b),
 		Current:       current,
 		DefaultPeriod: human(s.DefaultPeriod),
 		ProjectMarks:  s.projectMarks(),

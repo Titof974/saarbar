@@ -23,6 +23,8 @@ type inventoryOutput struct {
 				Ecosystem string `json:"ecosystem"`
 			} `json:"package"`
 			DependencyGroups []string `json:"dependency_groups"`
+			// Licenses are listed when the scan was asked for them, --licenses.
+			Licenses []string `json:"licenses"`
 		} `json:"packages"`
 	} `json:"results"`
 }
@@ -59,6 +61,12 @@ func Inventory(raw []byte, relTo string) ([]store.Package, error) {
 			for _, g := range p.DependencyGroups {
 				if !slices.Contains(packages[i].Groups, g) {
 					packages[i].Groups = append(packages[i].Groups, g)
+				}
+			}
+			// UNKNOWN is deps.dev's word for having none to give, which is no licence.
+			for _, l := range p.Licenses {
+				if l != "" && l != "UNKNOWN" && !slices.Contains(packages[i].Licenses, l) {
+					packages[i].Licenses = append(packages[i].Licenses, l)
 				}
 			}
 		}

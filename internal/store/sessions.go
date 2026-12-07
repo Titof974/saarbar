@@ -84,6 +84,9 @@ const (
 	// AuditArticles is an article source added, changed, paused, resumed or removed, or a
 	// change of how the article watch reads them.
 	AuditArticles = "articles"
+	// AuditRepositories is a repository added by hand, its key or credentials changed, or
+	// the repository removed.
+	AuditRepositories = "repositories"
 	// AuditPersonalToken is a personal token made or revoked.
 	AuditPersonalToken = "personal_token"
 )

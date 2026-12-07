@@ -21,6 +21,9 @@ type Checkout struct {
 	Dir    string
 	Commit string
 	Tags   []string // tags the remote points at Commit
+	// HostKeys are the keys an SSH host answered with at the first contact, as known_hosts
+	// lines, for the caller to keep and give back; empty otherwise.
+	HostKeys string
 }
 
 // Fetch brings the checkout of branch under root up to date and returns it.  The
@@ -34,15 +37,19 @@ type Checkout struct {
 // the history a shallow fetch exists to avoid, so the branch says where the caller places
 // the commit and the commit says what was scanned.
 //
-// A token, when given, authenticates the requests to github.com over HTTPS.  It reaches git
-// through its environment, so it is written neither into the checkout's configuration nor
-// onto a command line that any process on the host may list.
-func Fetch(ctx context.Context, root, repository, url, branch, commit, token string) (Checkout, error) {
+// auth is what the remote is read with: see Auth.
+func Fetch(ctx context.Context, root, repository, url, branch, commit string, auth Auth) (_ Checkout, err error) {
 	dir := filepath.Join(root, repository, checkoutDir(branch))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return Checkout{}, err
 	}
-	env := githubAuth(token)
+	s, err := auth.open()
+	if err != nil {
+		return Checkout{}, err
+	}
+	defer s.close()
+	defer func() { err = s.mask(err) }()
+	env := s.env
 	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
 		if err := run(ctx, dir, env, "init", "--quiet"); err != nil {
 			return Checkout{}, err
@@ -92,7 +99,7 @@ func Fetch(ctx context.Context, root, repository, url, branch, commit, token str
 	if err != nil {
 		return Checkout{}, err
 	}
-	return Checkout{Dir: dir, Commit: head, Tags: tags}, nil
+	return Checkout{Dir: dir, Commit: head, Tags: tags, HostKeys: s.hostKeys(auth.KnownHosts)}, nil
 }
 
 // tagsAt names the remote tags pointing at commit.  A lightweight tag resolves to the
@@ -167,9 +174,12 @@ func run(ctx context.Context, dir string, env []string, args ...string) error {
 }
 
 func output(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	out, err := command(ctx, dir, env, args...).Output()
+	cmd := command(ctx, dir, env, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %w", args[0], err)
+		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return strings.TrimSpace(string(out)), nil
 }
