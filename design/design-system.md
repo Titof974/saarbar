@@ -132,7 +132,7 @@ No template or script applies the class `failed` to a `.dot`: the rule `.dot.fai
 
 ### Floating windows
 
-The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifier`, `#sbom-uploader`, `#icon-setter`, `#provider-setter`, `#finder`), the menus (`.menu-items`), the tooltips (`#graph-tip`, `#node-tip`, `#term-tip`) and the reload notice (`#reload-notice`).  Their material is a set of tokens:
+The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifier`, `#sbom-uploader`, `#icon-setter`, `#provider-setter`, `#repository-setter`, `#finder`), the menus (`.menu-items`), the tooltips (`#graph-tip`, `#node-tip`, `#term-tip`) and the reload notice (`#reload-notice`).  Their material is a set of tokens:
 
 | Token | Used by |
 |---|---|
@@ -214,7 +214,7 @@ These values are the same in all themes.
 | Tint | Expression | Used by |
 |---|---|---|
 | `--accent-tint` | a token: `color-mix(in srgb, var(--accent) N%, transparent)`, with N set by each theme | `.picker button.on`, and the selected pills where the theme gives them a fill |
-| `--tab-on-bg` | a token: the background of the selected ecosystem tab, `.tabs button.on` | |
+| `--tab-on-bg` | a token: the background of the selected tab, `.tabs button.on` | |
 | `--on-border` | a token: the border colour of the selected tab | |
 | red tint 16% | `color-mix(in srgb, var(--red-text) 16%, transparent)` | `#result .failed` background |
 | red tint 12% | `color-mix(in srgb, var(--red-text) 12%, transparent)` | hover of `.menu-items button.delete` and of `button.remove` in `#notify-list`, `#chat-list` |
@@ -448,7 +448,7 @@ Buttons share `border: var(--button-border-width) solid var(--button-border)`, `
 |---|---|---|---|---|
 | `.trigger` (`check now`) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | `.82rem` |
 | `#add` (git-branch icon, `add branch`) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | `.82rem` |
-| `.tabs button` (ecosystems) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | inherited |
+| `.tabs button` (the notification media) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | inherited |
 | `.more` (`…`) | `.25rem .55rem` | `var(--button-bg)` | `var(--muted)` | `.82rem` |
 | dialog `.actions button`, `#notice button` | `.25rem .9rem` | `var(--float-field-bg)` | `var(--fg)` | inherited |
 
@@ -526,7 +526,7 @@ In the global table, each branch name is preceded by a `.dot` (`.7rem`).  The do
 
 The findings table and the global table are each wrapped in `.wrap`, a box with a `var(--box-border-width) solid var(--box-border)` border, the radius `var(--box-radius)` and the background `var(--box-bg)`; a row under the pointer takes `var(--box-hover-bg)`.  The line under each row is a 1px background of its cells in `var(--line)`, not a border, and stops 10px short of each side of the box; the last row has none.
 
-The box of the findings table, `.wrap.findings`, scrolls with `overflow-x: auto`.  The box of the global table does not scroll, so that the menu of a branch hangs out of it.
+The box of the findings table, `.wrap.findings`, scrolls with `overflow-x: auto`.  Above it `.findings-count` says how many findings are shown, with a `.trigger` that clears the filters while any is set.  The table, `.findings-table`, sorts from a `.sort` button in each heading, its order an arrow after it, and filters from a second heading row, `tr.column-filters`, in `var(--subtle)`: a field or a menu a column, `.8rem`, the field background and border of the dialogs.  The box of the global table does not scroll, so that the menu of a branch hangs out of it.
 
 The table of the branches, `#list .grid`, uses `table-layout: fixed`: its third to seventh headings are `6rem`, `12rem`, `10rem`, `15rem` and `9.5rem` wide, and a cell that overflows ends in an ellipsis.  Under 700 px its head is hidden and each row is a card of its own, without the period and next-check cells.
 
@@ -591,6 +591,7 @@ All dialogs are `<dialog>` elements opened with `showModal()`:
 | `#adder` | adding branches: repository picker, branch picker, e-mail and Google Chat fields | `width: min(32rem, 92vw)` |
 | `#notifier` | who a branch notifies: a tab per medium, each with its targets, a test and a way to add one | `width: min(40rem, 92vw)` |
 | `#sbom-uploader` | uploading an SBOM: its project, subject, version and file | `width: min(32rem, 92vw)` |
+| `#repository-setter` | adding a repository by hand, one step at a time: how it is reached, its public key, its branches | `width: min(36rem, 92vw)` |
 | `#finder` | finding a page, project, branch, threat or package by name, opened from the sidebar or with ⌘K or Ctrl K | `width: min(40rem, calc(100vw - 2rem))` |
 
 They share:
@@ -674,11 +675,13 @@ The pages this document does not take component by component build on the same t
 | both dashboards | `.sevbar`, `.segmented`, `.page-tabs`; on the global page `.overview` and its `.tile`s, and `.project-card`, which folds, with `.project-head`, holding `.project-actions`, and `.project-body`; where no branch is listed at all, `.empty-note.start`, the dashed `.empty-note` holding a line in `var(--fg)` and the first steps under it, centred and at most `40rem` wide; on a branch's page `.branch-band`, its `.band-findings` and `.band-facts` in one band over the tabs, and the findings `.by-package`, a `.package-row` each, its `.package-advisories` unfolding under it, with the `.grouping` switch beside the ecosystems |
 | `threats.html`, `threat.html` | the filters and their `.pill`s, folded behind `.filters-open` on a phone, `.meter`, `.triage-form`, `.note-form`; the list `.threat-list`, a `.threat-row` each, its `.threat-detail` fetched and unfolded under it the first time it is opened; on a threat's page `.threat-facts` |
 | `advisories.html`, `articles.html`, `research.html` | tables in a `.wrap.wide`, the width of the page, and on research `.funnel`; the article watch's matches in `table.article-matches`, two columns: `td.article-match`, `19rem`, holding the severity and the date, the repository and branch, the package and version, the fixed version and the file, a line each, then `td.article`, its title in bold over `.article-ids`, a bordered monospace chip per id, the summary at most `80ch`, and `.article-read`, small and muted; on a phone the match stands over its article |
+| `sbom.html` | `nav.sbom-nav`; the band `.sbom-summary`, its `.sevbar` painted from `data-grow`; the tabs of the branch page; `.sbom-chart` holding `svg#sbom-chart`, a component to a `path.arc` filled by severity or in the clean colour lighter outwards (`.depth-N`), a group in the muted colour, and a `.centre` in the surface colour ringed by severity, beside `.sbom-detail` and under it on a phone; `table.sbom-components`, a row unfolding into `.sbom-facts`; `table.sbom-found`, `table.sbom-stated`; `.sbom-counts`, a headed table each |
+| every page | `tables.js` gives each `table.grid` with one heading row a `.column-sort` button beside each heading (⇅, then the arrow of its order, `aria-sort` on the heading) and a `tr.column-filters` under them, in `var(--subtle)`, a field or a menu a column, shown from two rows; `.table-count` above the box says how many rows the filters show, with a `.table-clear`, drawn as a `.trigger` but no check's button, that clears them; a row they leave out takes `.filtered-out`.  `data-plain` keeps a table from them.  In the fixed columns of `#list` and `.threat-list` a field takes the width of its column |
 | `inventory.html` | `.package-card`, and before a search `.spreads` with its `.spread-list` |
 | `graph.html` | `.path-node`, and the views of `graph.js`, `paths.js` and `flow.js` |
 | `ask.html` | `.ask-page` with `.ask-history`, headed by `.ask-history-heading` and the `+` of `button.ask-new`, and its `.ask-list`, `.ask-thread` of `.ask-turn`s, each an `.ask-q` and an `.ask-answer`, `.cite`, `.ask-card` beside the answer (a sheet on a phone), `.ask-evidence`, and the `.ask-composer` kept at the foot |
 | `projects.html`, `access.html` | `section.project`, `section.group`, the rows of `tr.role`, each named in a `.role-name` whose tooltip says what it is for; on the projects page `#icon-setter`, under [A project's mark](#a-projects-mark) |
-| `settings.html` | `table.model-tasks`, a task to a row that stacks into a block on a phone, `.provider-cards` holding `.provider`, and `#provider-setter` with its `.provider-presets`; the article watch's `form.article-watch`, `table.article-sources`, a source to a row, its `.source-state` a dot (read, failing, paused), stacking into a block on a phone, and `form.add-source` |
+| `settings.html` | `table.manual-repositories`, a repository added by hand to a row, its address and keys wrapping anywhere, stacking into a block on a phone, and `#repository-setter`, whose steps (`#repository-access`, `#repository-key`, `#repository-branches`) show one at a time, its methods in `.provider-presets` tiles, its public key in a read-only `textarea` in the mono face and its branches in a `.picker` of checkboxes; `table.model-tasks`, a task to a row that stacks into a block on a phone, `.provider-cards` holding `.provider`, and `#provider-setter` with its `.provider-presets`; the article watch's `form.article-watch`, `table.article-sources`, a source to a row, its `.source-state` a dot (read, failing, paused), stacking into a block on a phone, and `form.add-source` |
 | `glossary.html` | `.glossary-section`, `.glossary-term` |
 | `api.html` | `.docs`, `.docs-index`, `.docs-section`, `.code` with its `.copy` button, `.token-form` (an `.inventory-search` on the text's margin), `.token-once` on the warning tokens, `.tokens` scrolling inside its `.wrap`, `.routes` holding `.route` and `.method`, `.tool` with `.tool-kind` and `.params`, `.skill` |
 | `login.html` | `.signin-split`, `.signin-about`, `.signin-brand`, `.signin-pitch`, and `.signin-art`, under [Sign-in drawing](#sign-in-drawing) |

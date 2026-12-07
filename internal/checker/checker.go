@@ -27,6 +27,14 @@ type Notifier interface {
 	Notify(ctx context.Context, check store.Check, branch store.Branch, appeared []store.Finding) error
 }
 
+// Access is how a repository added by hand is reached: false for one that is not, which
+// the organization's token reaches.  The host keys are those an SSH host answered with at
+// the first contact, kept so that a later contact is held to them.
+type Access interface {
+	Auth(ctx context.Context, repository string) (git.Auth, bool, error)
+	RecordHostKeys(repository, keys string) error
+}
+
 // Checker performs checks.
 type Checker struct {
 	Store    *store.Store
@@ -35,7 +43,10 @@ type Checker struct {
 	Workdir  string
 	// GitHubToken authenticates the fetches from github.com over HTTPS, which is how a
 	// private repository of the organization is cloned.
-	GitHubToken        string
+	GitHubToken string
+	// Access gives a repository added by hand its own key or credentials, which it is
+	// cloned with instead of the token.  nil means none is.
+	Access             Access
 	Timeout            time.Duration
 	NotifyOnFirstCheck bool
 	Log                *slog.Logger
@@ -62,6 +73,15 @@ func (c *Checker) trust(checkout bool) func(vex.Statement) bool {
 	}
 	return func(st vex.Statement) bool {
 		return slices.ContainsFunc(c.VEXIssuers, func(i string) bool { return strings.EqualFold(i, st.Issuer) })
+	}
+}
+
+// licensesMissed logs a check whose scan could not read the licences, which succeeds
+// without them.
+func (c *Checker) licensesMissed(b store.Branch, report scanner.Report) {
+	if report.LicensesError != nil {
+		c.Log.Warn("scanned without the licences", "repository", b.Repository, "branch", b.Name,
+			"err", report.LicensesError)
 	}
 }
 
@@ -113,9 +133,25 @@ func (c *Checker) scan(ctx context.Context, b store.Branch, commit string) (stor
 	if b.Source == store.SourceSBOM {
 		return c.scanSBOM(ctx, b)
 	}
-	checkout, err := git.Fetch(ctx, c.Workdir, b.Repository, b.RepoURL, b.Name, commit, c.GitHubToken)
+	auth := git.Auth{GitHubToken: c.GitHubToken}
+	if c.Access != nil {
+		own, ok, err := c.Access.Auth(ctx, b.Repository)
+		if err != nil {
+			return store.Result{}, err
+		}
+		if ok {
+			auth = own
+		}
+	}
+	checkout, err := git.Fetch(ctx, c.Workdir, b.Repository, b.RepoURL, b.Name, commit, auth)
 	if err != nil {
 		return store.Result{}, err
+	}
+	if checkout.HostKeys != "" {
+		// A failure to keep them costs only the check of the next contact against them.
+		if err := c.Access.RecordHostKeys(b.Repository, checkout.HostKeys); err != nil {
+			c.Log.Warn("keeping the host keys", "repository", b.Repository, "err", err)
+		}
 	}
 	version, err := c.Scanner.Version(ctx)
 	if err != nil {
@@ -134,6 +170,7 @@ func (c *Checker) scan(ctx context.Context, b store.Branch, commit string) (stor
 	if err != nil {
 		return store.Result{}, err
 	}
+	c.licensesMissed(b, report)
 	if err := applySuppressions(checkout.Dir, report.Findings, time.Now(), c.trust(true)); err != nil {
 		return store.Result{}, err
 	}
@@ -190,6 +227,7 @@ func (c *Checker) scanSBOM(ctx context.Context, b store.Branch) (store.Result, e
 	if err != nil {
 		return store.Result{}, err
 	}
+	c.licensesMissed(b, report)
 	// A CycloneDX SBOM may state what its vulnerabilities do to it, as VEX does, and so
 	// may the VEX uploaded beside it.
 	if err := applySuppressions(dir, report.Findings, time.Now(), c.trust(false)); err != nil {

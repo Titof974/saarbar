@@ -1,10 +1,41 @@
 {{template "head" page "settings" .Timezone .Warning}}
-<p class="advisory-filter">The models the server asks, and the providers that serve them, local or not.  A change
-applies at once, without a restart.  Every change is in the audit log, with who made it.</p>
+<p class="advisory-filter">The repositories added by hand, on any git host, the models the server asks, and the
+providers that serve them, local or not.  A change applies at once, without a restart.  Every change is in the audit
+log, with who made it.</p>
 {{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
+{{with .Repositories}}
+<section class="access-section" id="repositories">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Repositories added by hand</h2>
+<p class="muted inset">A repository on any git host, GitHub, GitLab, Gitea, Forgejo or another, reached with a deploy key the
+server makes, or with a token or a password.  Its branches are then checked as any other's.</p>
+<div class="wrap inset scrolls wide"><table class="grid manual-repositories">
+<thead><tr><th>Repository</th><th>Address</th><th>Reached by</th><th>Branches watched</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Rows}}
+<tr class="manual-repository" data-name="{{.Repository}}" data-method="{{.Method}}" data-host="{{.Host}}" data-username="{{.Username}}" data-public-key="{{.PublicKey}}" data-fingerprint="{{.KeyFingerprint}}" data-known="{{if .HostKeys}}true{{else}}false{{end}}" data-watched="{{range $i, $b := .Branches}}{{if $i}}&#10;{{end}}{{$b}}{{end}}">
+  <td><b>{{.Repository}}</b><div class="muted">{{with .Project}}in {{.}}{{else}}in no project{{end}}</div></td>
+  <td class="mono">{{.Address}}</td>
+  <td>{{.MethodTitle}}{{with .HostTitle}} · {{.}}{{end}}<div class="muted">{{.Credential}}</div>
+    {{range .HostKeys}}<div class="muted mono">host {{.}}</div>{{end}}</td>
+  <td class="branches">{{$name := .Repository}}{{range .Branches}}<a href="{{dashboardPath $name .}}">{{.}}</a>{{else}}<span class="muted">none yet</span>{{end}}</td>
+  <td class="action"><button type="button" class="watch-repository trigger">branches</button>
+    <button type="button" class="change-repository trigger">{{if eq .Method "ssh"}}key{{else}}credentials{{end}}</button>
+    <button type="button" class="remove-repository trigger">remove</button></td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">None yet.  A repository of the GitHub organization needs no adding here: its branches are added from the dashboard.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+{{if not .Encryption}}<p class="failed inset">No secret key is set, so no key or credential can be kept, and no repository added.  Make
+one with <code>openssl rand -base64 32</code>, name its file in <code>secrets.key_file</code> or set <code>SAARBAR_SECRET_KEY</code>,
+then restart the server.</p>{{end}}
+<p class="inset"><button type="button" id="add-repository" class="trigger"{{if not .Encryption}} disabled{{end}}>add a repository</button></p>
+</section>
+{{end}}
 <section class="access-section" id="tasks">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"/></svg>What each task uses</h2>
-<div class="wrap inset scrolls"><table class="grid model-tasks">
+<div class="wrap inset scrolls"><table class="grid model-tasks" data-plain>
 <thead><tr><th>Task</th><th>Provider</th><th>Model</th><th>Options</th><th class="action"></th></tr></thead>
 <tbody>
 {{range .Tasks}}
@@ -122,5 +153,47 @@ with them.  Every change is in the audit log, with who made it.</p>
     <button id="provider-save" type="button">Save</button>
   </div>
 </dialog>
+{{with .Repositories}}
+<dialog id="repository-setter" aria-labelledby="repository-title">
+  <h2 id="repository-title">Add a repository</h2>
+  <div id="repository-access">
+    <div class="provider-presets repository-methods" role="group" aria-label="how the server reaches it">
+      <button type="button" data-method="ssh" class="on">Deploy key<small>over SSH; the server makes the key</small></button>
+      <button type="button" data-method="token">Token<small>over HTTPS</small></button>
+      <button type="button" data-method="password">User and password<small>over HTTPS</small></button>
+    </div>
+    <label class="field">Address <input id="repository-address" class="mono" autocomplete="off" spellcheck="false" required></label>
+    <label class="field">Host <select id="repository-host">
+      <option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="gitea">Gitea</option>
+      <option value="forgejo">Forgejo</option><option value="" id="repository-host-other">another</option></select></label>
+    <label class="field" id="repository-username-field">Account <input id="repository-username" autocomplete="off" spellcheck="false"></label>
+    <label class="field" id="repository-secret-field"><span id="repository-secret-label">Token</span> <input id="repository-secret" type="password" autocomplete="off"></label>
+    <label class="field" id="repository-name-field">Name, as the dashboard shows it <input id="repository-name" maxlength="100" autocomplete="off" spellcheck="false"></label>
+    <label class="field" id="repository-project-field">Project <select id="repository-project"><option value="">none</option>{{range .Projects}}<option value="{{.Slug}}">{{.Name}}</option>{{end}}</select></label>
+    <p id="repository-access-note" class="muted"></p>
+  </div>
+  <div id="repository-key" hidden>
+    <p class="muted" id="repository-key-where"></p>
+    <label class="field">Public key <textarea id="repository-public-key" rows="3" readonly></textarea></label>
+    <p class="muted mono" id="repository-key-fingerprint"></p>
+    <div class="key-actions">
+      <button type="button" id="repository-copy" class="trigger">copy the key</button>
+      <button type="button" id="repository-new-key" class="trigger" hidden>make a new key</button>
+      <button type="button" id="repository-forget" class="trigger" hidden>forget the host's keys</button>
+    </div>
+  </div>
+  <div id="repository-branches" hidden>
+    <p class="muted" id="repository-host-keys"></p>
+    <p class="muted">The branches to watch, checked on the server's period from now on:</p>
+    <ul class="picker" id="repository-branch-list"></ul>
+    <label class="field">Notify, by e-mail <input id="repository-notify" type="text" autocomplete="off" spellcheck="false" placeholder="security@example.org, another@example.org"></label>
+  </div>
+  <p id="repository-error" class="failed" role="alert" hidden></p>
+  <div class="actions">
+    <button id="repository-cancel" type="button">Cancel</button>
+    <button id="repository-next" type="button">Add</button>
+  </div>
+</dialog>
+{{end}}
 <script defer src="/static/settings.js"></script>
 {{template "foot"}}

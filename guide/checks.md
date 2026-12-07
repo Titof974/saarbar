@@ -75,6 +75,28 @@ curl -s -H "Authorization: Bearer $SAARBAR_TOKEN" \
   https://saarbar.example.org/v1/vulns/shop/main/checks/latest/sbom > shop-main.cdx.json
 ```
 
+### Reading an SBOM
+
+**view** beside a check's **SBOM**, the band's **SBOM**, or **view** on an SBOM subject's
+**SBOM & VEX** tab opens the SBOM page.  It reads any SBOM the server holds, CycloneDX or
+SPDX, the uploaded ones and every check's:
+
+- **dependencies**: rings around what the SBOM describes, each component under what depends
+  on it, in red to yellow where the check found a vulnerability in it or under it.  Point at
+  an arc, or move to one with Tab, to see its component beside the chart.  A check's own SBOM
+  holds no dependency tree, osv-scanner giving none, so it is drawn by ecosystem;
+- **components**: every one, unfolding into its licences, hashes, supplier, dependencies and
+  vulnerabilities;
+- **vulnerabilities**: what the check found, on the component it matched, and what the SBOM
+  itself states, with its analysis;
+- **licences**: how many components carry each licence, type and ecosystem.
+
+Every table there, as on every page, sorts from the button beside each heading and filters
+from the row under them.  A check reads each package's licences from deps.dev, which a
+check's SBOM then carries; `scanner_licenses: false` in the configuration turns that off for a
+server that may not reach deps.dev, and a check made while deps.dev is out of reach succeeds
+without them.
+
 ### Monitoring an SBOM
 
 What the server cannot clone, a container image or a vendor's appliance, is monitored from

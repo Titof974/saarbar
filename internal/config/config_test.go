@@ -42,6 +42,17 @@ func TestLoadDefaults(t *testing.T) {
 	if c.ScannerPath != "osv-scanner" {
 		t.Errorf("scanner path = %q", c.ScannerPath)
 	}
+	// Unset, a check reads the licences; false keeps it from reaching deps.dev.
+	if !c.ScanLicenses() {
+		t.Error("licences are not read by default")
+	}
+	off, err := Load(write(t, minimal+"scanner_licenses: false\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if off.ScanLicenses() {
+		t.Error("scanner_licenses: false reads the licences")
+	}
 	if c.GitHub.Organization != "acme" {
 		t.Errorf("organization = %q", c.GitHub.Organization)
 	}

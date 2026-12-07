@@ -80,6 +80,10 @@ Ollama, works as it is, and saving a key is refused with the command above.  Los
 secret key loses the API keys kept with it, not the providers: their tasks stop, the
 settings page says why, and each key is given again.
 
+The same secret key seals the deploy keys, tokens and passwords of the
+[repositories added by hand](access.md#repositories-on-any-git-host).  Losing it fails their
+checks until each is given a new key or its credentials again.
+
 ## From config.yaml
 
 A server started with models in its configuration (`articles.extractor`, `embeddings`)

@@ -109,7 +109,9 @@ container is named after the checkout's directory, `saarbar` here, which `docker
    docker compose ps   # the status turns to (healthy)
    ```
 
-5. Open the dashboard as described in [Access](access.md), and add branches there.
+5. Open the dashboard as described in [Access](access.md), and add branches there: the
+   GitHub organization's from the dashboard, and a repository on any other host from the
+   settings page (see [Repositories on any git host](access.md#repositories-on-any-git-host)).
 
 To build an image without starting it:
 
@@ -165,8 +167,9 @@ docker logs saarbar-saarbar-1 2>&1 | grep 'check failed'
 |----------------------------------------------------------|-------------------------------------------------------------|
 | `git fetch: … could not read Username for 'https://github.com'` | No GitHub token is configured, or GitHub refuses it: expired, revoked, or not yet approved by the organization |
 | `git fetch: … Repository not found`                      | The token, or the SSH key's owner, has no access to the repository: for a fine-grained token, the repository is not among those it selects, or it lacks *Contents* |
-| `git fetch: … Permission denied (publickey)`             | An SSH address, and the SSH agent holds no key the host accepts |
-| `git fetch: … Host key verification failed`              | An SSH address, and `deploy/config/ssh/known_hosts` lacks the host's keys |
+| `git fetch: … Authentication failed`                     | A repository added by hand, and its host refuses the token or the password: give it again under its **credentials** on the settings page |
+| `git fetch: … Permission denied (publickey)`             | A repository added by hand over SSH, and the host has not been given its deploy key, or it was removed: the key is under **key** on the settings page.  For one of the organization at an old SSH address, the SSH agent holds no key the host accepts |
+| `git fetch: … Host key verification failed`              | A repository added by hand over SSH, and the host answered with another key than at the first contact: if the host did change its keys, **forget the host's keys** on the settings page |
 | `no dependency manifest or lockfile found in the checkout` | The branch holds no file osv-scanner reads: commit a lockfile, check the branch that has one, or upload an SBOM.  A lockfile that lists no dependency is checked clean, not failed |
 
 A check is asked for again from the branch's dashboard, or with:

@@ -97,12 +97,9 @@ func (s *Server) monitoredBranches(address string) ([]string, error) {
 // handleAddBranches records the branches chosen from the dashboard.  The repository is
 // created when the server does not already hold it, and both it and the branches must be
 // ones the organization names: the caller says which repository, and the address to clone
-// comes from the organization.
+// comes from the organization.  A repository an admin added by hand is the exception: it
+// is held already, and its branches are read from its own host.
 func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
-	if s.Org == nil {
-		s.fail(w, http.StatusNotFound, errNoOrganization)
-		return
-	}
 	var body struct {
 		// Project is the project a repository the server does not hold yet goes in, which
 		// can go unsaid where the caller may add branches to one project only.
@@ -147,6 +144,26 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, u := range webhooks {
 		targets = append(targets, store.Target{Medium: store.MediumGoogleChat, Address: u})
+	}
+	manual, err := s.Store.RepositoryAccessNamed(body.Repository)
+	switch {
+	case err == nil:
+		// Held in its project, which the caller has to see and add branches to.
+		if _, ok := s.allowRepository(w, r, manual.Repository, store.PermBranches); !ok {
+			return
+		}
+		if !s.manualBranches(w, r, manual, body.Branches) {
+			return
+		}
+		s.addBranches(w, r, manual.ProjectID, manual.Repository, manual.Address, body.Branches, targets)
+		return
+	case !errors.Is(err, store.ErrNotFound):
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	if s.Org == nil {
+		s.fail(w, http.StatusNotFound, errNoOrganization)
+		return
 	}
 	repository, err := s.organizationRepository(r, body.Repository)
 	if err != nil {

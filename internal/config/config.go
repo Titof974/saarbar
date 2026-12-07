@@ -18,7 +18,11 @@ type Config struct {
 	RetryDelay          time.Duration `yaml:"retry_delay"`
 	NotifyOnFirstCheck  bool          `yaml:"notify_on_first_check"`
 	ScannerPath         string        `yaml:"scanner_path"`
-	RequestWait         time.Duration `yaml:"request_wait"`
+	// ScannerLicenses has the scanner read each package's licences from deps.dev, which
+	// the SBOMs and the inventory then carry.  Unset is on; false keeps the checks from
+	// reaching deps.dev.
+	ScannerLicenses *bool         `yaml:"scanner_licenses"`
+	RequestWait     time.Duration `yaml:"request_wait"`
 	// Timezone is the zone the dashboards show dates in until a reader chooses another,
 	// named as the IANA database names it.  Dates are stored and served in UTC whatever
 	// it says.
@@ -62,13 +66,15 @@ type Config struct {
 	// VEX says whose VEX statements suppress a finding.
 	VEX VEX `yaml:"vex"`
 	// Secrets holds the key the credentials kept in the database are sealed with, such as
-	// the API keys of the model providers set on the settings page.
+	// the API keys of the model providers set on the settings page, and the keys and
+	// credentials of the repositories added by hand.
 	Secrets Secrets `yaml:"secrets"`
 }
 
 // Secrets gives the server the key it seals credentials with.  The key stays out of the
 // database, so a copy of the database alone gives none of them away.  Unset, the server
-// keeps no credential: a model provider that needs a key is then refused one.
+// keeps no credential: a model provider that needs a key is then refused one, and no
+// repository is added by hand.
 type Secrets struct {
 	// Key is 32 random bytes in base64, as `openssl rand -base64 32` prints them; KeyFile
 	// names a file holding it, exclusive with it as auth.token_file is with auth.token.
@@ -472,3 +478,7 @@ type Retention struct {
 	KeepChecks int `yaml:"keep_checks"`
 	KeepDays   int `yaml:"keep_days"`
 }
+
+// ScanLicenses reports whether the scanner reads the packages' licences: unless
+// scanner_licenses says false.
+func (c *Config) ScanLicenses() bool { return c.ScannerLicenses == nil || *c.ScannerLicenses }

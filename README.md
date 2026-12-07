@@ -50,8 +50,9 @@ theme, as the pages do.
 
 ### A branch, check by check
 
-Each branch has its findings by package, with the version installed, the one that fixes it
-and how likely it is to be exploited, under a timeline of its checks.  A check can be read
+Each branch has its findings in one table to sort and filter by severity, package,
+ecosystem, version, advisory, source or summary, with the version that fixes each and how
+likely it is to be exploited, under a timeline of its checks.  A check can be read
 again as it was, compared with the one before, or downloaded as a CycloneDX or SPDX SBOM.
 
 <picture>
@@ -97,7 +98,11 @@ scripts/open.sh                                          # opens the dashboard, 
 Add branches from the dashboard, which offers the repositories of the configured GitHub
 organization.  A GitHub token in `SAARBAR_GITHUB_TOKEN` lets it list and clone private ones.
 It has to be an organization: a personal account's repositories are not listed.  Any other
-repository, or one elsewhere than GitHub, is checked by uploading its SBOM: see
+repository, on GitLab, Gitea, Forgejo, a personal GitHub account or a plain git server, is
+added by an admin on the settings page, with a deploy key the server makes or a token; the
+organization is then optional.  See
+[Repositories on any git host](guide/access.md#repositories-on-any-git-host).  What no
+repository holds, such as a container image, is checked by uploading its SBOM: see
 [Checks, SBOMs and VEX](guide/checks.md).
 
 From source, with Go and `git`, for one person on their own machine, which needs no token and

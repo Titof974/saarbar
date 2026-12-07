@@ -1,0 +1,49 @@
+{{template "head" page .Repository .Timezone .Warning}}
+<nav class="branches sbom-nav">
+<h1 class="repo-name"><a href="{{dashboardPath .Repository .Branch}}">{{.Repository}}</a></h1>
+<span class="muted">{{.Branch}} · {{.What}}</span>
+{{if and .Uploaded .Check}}<a href="{{dashboardPath .Repository .Branch}}/sbom">the SBOM uploaded</a>{{end}}
+<a class="trigger" href="{{.Download}}" download>download</a>
+</nav>
+<section id="sbom-summary" class="branch-band sbom-summary" aria-live="polite"><p class="muted">Reading the SBOM…</p></section>
+<nav class="page-tabs branch-tabs" role="tablist" aria-label="the SBOM">
+  <button type="button" role="tab" data-tab="chart" aria-selected="true">dependencies</button>
+  <button type="button" role="tab" data-tab="components" aria-selected="false">components</button>
+  <button type="button" role="tab" data-tab="vulnerabilities" aria-selected="false">vulnerabilities</button>
+  <button type="button" role="tab" data-tab="licences" aria-selected="false">licences</button>
+</nav>
+<div class="branch-panel" data-panel="chart" role="tabpanel">
+  <div class="sbom-chart inset">
+    <svg id="sbom-chart" viewBox="-210 -210 420 420" role="group" aria-label="the components, in rings from what the SBOM describes outwards"></svg>
+    <aside id="sbom-detail" class="wrap sbom-detail" aria-live="polite"><p class="muted">Point at a ring, or move to one with Tab, to see its component.</p></aside>
+  </div>
+  <p id="sbom-chart-note" class="muted inset"></p>
+</div>
+<div class="branch-panel" data-panel="components" role="tabpanel" hidden>
+  <div class="wrap inset scrolls wide"><table class="grid sbom-components">
+    <thead><tr><th>Component</th><th>Version</th><th>Type</th><th>Ecosystem</th><th>Licences</th><th>Vulnerabilities</th></tr></thead>
+    <tbody id="sbom-rows"></tbody>
+  </table></div>
+</div>
+<div class="branch-panel" data-panel="vulnerabilities" role="tabpanel" hidden>
+  <h3 class="inset sbom-heading">Found by the check <span class="muted">matched on the SBOM's components</span></h3>
+  <div class="wrap inset scrolls wide"><table class="grid sbom-found">
+    <thead><tr><th>Vulnerability</th><th>Severity</th><th>Package</th><th>Fixed in</th><th>Component</th></tr></thead>
+    <tbody id="sbom-found"></tbody>
+  </table></div>
+  <h3 class="inset sbom-heading">Stated in the SBOM <span class="muted">what its author says of them</span></h3>
+  <div class="wrap inset scrolls wide"><table class="grid sbom-stated">
+    <thead><tr><th>Vulnerability</th><th>Severity</th><th>State</th><th>Why</th><th>Components</th></tr></thead>
+    <tbody id="sbom-stated"></tbody>
+  </table></div>
+</div>
+<div class="branch-panel" data-panel="licences" role="tabpanel" hidden>
+  <div class="sbom-counts inset">
+    <section class="wrap"><h3>Licences</h3><table class="grid sbom-counts-list"><thead><tr><th>Licence</th><th>Components</th></tr></thead><tbody id="sbom-licences"></tbody></table></section>
+    <section class="wrap"><h3>Types</h3><table class="grid sbom-counts-list"><thead><tr><th>Type</th><th>Components</th></tr></thead><tbody id="sbom-types"></tbody></table></section>
+    <section class="wrap"><h3>Ecosystems</h3><table class="grid sbom-counts-list"><thead><tr><th>Ecosystem</th><th>Components</th></tr></thead><tbody id="sbom-ecosystems"></tbody></table></section>
+  </div>
+</div>
+<script type="application/json" id="page-data">{"contents": {{.Contents}}}</script>
+<script defer src="/static/sbom.js"></script>
+{{template "foot"}}

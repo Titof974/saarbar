@@ -39,6 +39,7 @@ type SPDXPackage struct {
 	DownloadLocation string        `json:"downloadLocation"`
 	FilesAnalyzed    bool          `json:"filesAnalyzed"`
 	Purpose          string        `json:"primaryPackagePurpose,omitempty"`
+	LicenseDeclared  string        `json:"licenseDeclared,omitempty"`
 	Comment          string        `json:"comment,omitempty"`
 	ExternalRefs     []SPDXExtRef  `json:"externalRefs,omitempty"`
 	Annotations      []SPDXComment `json:"annotations,omitempty"`
@@ -119,7 +120,13 @@ func WriteSPDX(s Subject, bom BOM) SPDXDocument {
 
 	for i, c := range bom.Components {
 		p := SPDXPackage{SPDXID: fmt.Sprintf("SPDXRef-Package-%d", i+1), Name: fullName(c),
-			VersionInfo: c.Version, DownloadLocation: "NOASSERTION", Purpose: "LIBRARY"}
+			VersionInfo: c.Version, DownloadLocation: "NOASSERTION", Purpose: "LIBRARY", LicenseDeclared: "NOASSERTION"}
+		// SPDX takes an expression alone; a licence that is none is not asserted.
+		for _, l := range c.Licenses {
+			if l.Expression != "" {
+				p.LicenseDeclared = l.Expression
+			}
+		}
 		if c.Purl != "" {
 			p.ExternalRefs = append(p.ExternalRefs, SPDXExtRef{Category: "PACKAGE-MANAGER", Type: "purl", Locator: c.Purl})
 		}

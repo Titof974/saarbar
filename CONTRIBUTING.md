@@ -61,6 +61,7 @@ A change to a page is checked in a browser too, at a phone's width and in a ligh
 | `internal/logging`   | the log destination and the start banner                      |
 | `internal/store`     | schema, migrations, history queries                           |
 | `internal/git`       | one shallow checkout per repository branch                    |
+| `internal/gitaccess` | reaching a repository added by hand: key, credentials, links  |
 | `internal/advisories`| reading the OSV feeds, matching them against the inventories  |
 | `internal/articles`  | reading article feeds, having a model extract affected packages |
 | `internal/exploitation` | reading CISA's KEV catalog and FIRST's EPSS scores, telling branches of newly listed CVEs |
@@ -89,7 +90,7 @@ A change to a page is checked in a browser too, at a phone's width and in a ligh
 | `internal/fetch`     | the GET requests the server sends to other services           |
 | `internal/gravatar`  | fetching a project's icon from Gravatar, and only from there  |
 | `internal/models`    | the model providers and tasks kept in the settings            |
-| `internal/secrets`   | encrypting the API keys under the secret key                  |
+| `internal/secrets`   | encrypting API keys and repository credentials                |
 | `internal/periodic`  | the loops that run on a period                                |
 | `claude/skills`      | Claude Code skills that use `saarbar mcp`, which the server serves |
 | `testdata/osv`       | captured scanner output, one file per case the parser handles |

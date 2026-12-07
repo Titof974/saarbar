@@ -23,6 +23,10 @@ type Scanner struct {
 	// applied by the server instead, so that a suppressed finding is reported with the
 	// reason and the date rather than silently dropped.
 	EmptyConfig string
+	// Licenses asks the scanner for each package's licences, which it reads from deps.dev.
+	// A scan that fails with them is made again without, so that deps.dev being out of
+	// reach costs the licences and not the check.
+	Licenses bool
 }
 
 // New returns a scanner using the binary at path.
@@ -90,15 +94,39 @@ type Report struct {
 	// Raw is the scanner's output without the packages it found no vulnerability in,
 	// which the inventory holds instead.
 	Raw []byte
+	// LicensesError is why a scan asked for licences holds none: the scan with them
+	// failed, and this one was made without.
+	LicensesError error
 }
 
-// Scan scans a checkout and returns its findings, its packages and the raw output.
+// Scan scans a checkout and returns its findings, its packages and the raw output.  With
+// Licenses, a scan that fails for another reason than a checkout with nothing to scan is made
+// again without them, and the report says why it holds none.
 func (s *Scanner) Scan(ctx context.Context, dir string) (Report, error) {
+	if !s.Licenses {
+		return s.scan(ctx, dir, false)
+	}
+	report, err := s.scan(ctx, dir, true)
+	if err == nil || errors.Is(err, ErrNothingToScan) || ctx.Err() != nil {
+		return report, err
+	}
+	report, again := s.scan(ctx, dir, false)
+	if again == nil {
+		report.LicensesError = err
+	}
+	return report, again
+}
+
+func (s *Scanner) scan(ctx context.Context, dir string, licenses bool) (Report, error) {
 	// --all-packages lists the packages without vulnerabilities as well, which is what
 	// the inventory is made of.  The findings are read from the same output.
 	args := []string{"scan", "source", "--format", "json", "--recursive", "--all-packages"}
 	if s.EmptyConfig != "" {
 		args = append(args, "--config", s.EmptyConfig)
+	}
+	if licenses {
+		// With no allowlist, the scanner lists each package's licences and judges none.
+		args = append(args, "--licenses")
 	}
 	cmd := exec.CommandContext(ctx, s.Path, append(args, ".")...)
 	cmd.Dir = dir

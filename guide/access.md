@@ -323,10 +323,54 @@ Such a token reads those repositories and cannot write to any.  It reaches git t
 environment, as the header of the requests to `https://github.com/` and no other host, so
 it is written neither into a checkout nor onto a command line.
 
-### A repository added over SSH
+### A repository of the organization at an SSH address
 
-The dashboard adds every repository at its HTTPS address.  A repository keeps the address
-it was added with, though, and one a database holds at an SSH address, from before the clones
-moved to HTTPS, is fetched over SSH with whatever key and `known_hosts` the container's
-`ssh` finds.  Removing it and adding it again from the dashboard moves it to HTTPS and the
-token above.
+The dashboard adds every repository of the organization at its HTTPS address.  A repository
+keeps the address it was added with, though, and one a database holds at an SSH address,
+from before the clones moved to HTTPS, is fetched over SSH with whatever key and
+`known_hosts` the container's `ssh` finds.  Removing it and adding it again from the
+dashboard moves it to HTTPS and the token above.
+
+## Repositories on any git host
+
+A repository the GitHub organization does not hold, on GitLab, Gitea, Forgejo, another
+GitHub account or a plain git server, is added by an admin on the settings page, under
+**Repositories added by hand**.  A server with no `github.organization` checks only these.
+The server keeps the key or the credentials sealed under its secret key, so it needs one
+first: make it with `openssl rand -base64 32`, name its file in `secrets.key_file` or set
+`SAARBAR_SECRET_KEY`, and restart (see [models](models.md#api-keys-and-the-secret-key)).
+
+**add a repository** asks how the server reaches it:
+
+- **Deploy key**, over SSH.  Give the SSH address, `git@gitlab.example.org:group/repo.git` or
+  `ssh://git@git.example.org:2222/group/repo.git`.  The server makes a key pair and shows the
+  public key: give it to the repository as a read-only deploy key, then **check access**.
+
+  | Host    | Where the deploy key goes                                    |
+  |---------|--------------------------------------------------------------|
+  | GitHub  | the repository's Settings → Deploy keys → Add deploy key     |
+  | GitLab  | the project's Settings → Repository → Deploy keys            |
+  | Gitea   | the repository's Settings → Deploy keys → Add deploy key     |
+  | Forgejo | the repository's Settings → Deploy keys → Add deploy key     |
+
+  Leave write access off: the server only reads.  The host's own SSH keys are trusted at the
+  first contact and held to from then on; the row shows their fingerprints, to compare with
+  what the host publishes.  A host that changes its keys fails the checks until **key** →
+  **forget the host's keys**, after which the next contact trusts the new ones.
+- **Token**, over HTTPS.  Give the HTTPS address, `https://gitlab.example.org/group/repo.git`,
+  the host, and a token that reads the repository: on GitHub a fine-grained token with
+  *Contents* read-only, on GitLab a project or personal access token with `read_repository`,
+  on Gitea and Forgejo an access token with *repository* read, given with the account that
+  made it.  The server checks the token against the host before keeping it.
+- **User and password**, over HTTPS, for a host that gives no token.
+
+The address never holds the credentials: `https://user:token@…` is refused.  Once the access
+is checked, the dialog lists the repository's branches to watch, and they are checked from
+then on as any other.  A person who may add branches to the repository's project adds more
+of them later, from the dashboard's API as from the settings page's **branches**; only an
+admin adds a repository or changes its key or credentials.  **remove** removes the
+repository, its branches and their history, and the key or the credentials.
+
+A branch's page links the branch and its commits to the repository's pages on GitHub, GitLab,
+Gitea or Forgejo; a plain git server gets no links.
+

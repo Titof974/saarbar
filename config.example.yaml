@@ -34,6 +34,11 @@ timezone: UTC
 # Where the osv-scanner binary is, when it is not on PATH.
 # scanner_path: /usr/local/bin/osv-scanner
 
+# Whether a check reads each package's licences from deps.dev, which the SBOMs and the SBOM
+# page then show.  On unless false: a server that may not reach deps.dev turns it off.  A
+# check that cannot read them succeeds without them.
+# scanner_licenses: false
+
 # Serving the API over TLS in the server rather than behind something that terminates it
 # keeps the session cookie marking itself secure and a request logged with the caller's own
 # address.  Both are needed, or neither.
@@ -109,7 +114,8 @@ auth:
 #   trusted_proxies: [192.0.2.4]
 
 # The organization whose repositories the dashboard offers when a branch is added.  The
-# repositories and branches to check are entered there, not here.
+# repositories and branches to check are entered there, not here.  A repository on another
+# host is added by an admin on the settings page, and needs no organization.
 github:
   organization: <your-org>
   # The token the API requests carry, and the clones of the repositories over HTTPS.
@@ -280,8 +286,10 @@ exploitation:
 #   issuers: ["Red Hat Product Security", "acme api team"]
 #   # untrusted_repository: false
 
-# The secret key the API keys of the model providers are encrypted with, kept apart from the
+# The secret key the API keys of the model providers, and the deploy keys, tokens and
+# passwords of the repositories added by hand, are encrypted with, kept apart from the
 # database: 32 random bytes in base64, made once with openssl rand -base64 32.  Unset,
-# SAARBAR_SECRET_KEY is read; without either, a provider that needs a key cannot be saved.
+# SAARBAR_SECRET_KEY is read; without either, a provider that needs a key cannot be saved,
+# and no repository can be added by hand.
 # secrets:
 #   key_file: /etc/saarbar/secret.key

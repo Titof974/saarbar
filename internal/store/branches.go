@@ -229,20 +229,42 @@ func (s *Store) SetBranchDisabled(branchID int64, disabled bool) error {
 
 // DeleteBranch removes a branch and everything recorded against it.  The repository goes
 // with its last branch, nothing naming it afterwards; whether it did is reported, the
-// checkouts on disk being the caller's to drop.
+// checkouts on disk being the caller's to drop.  A repository added by hand stays, with its
+// key or its credentials, until it is removed itself: it can be given branches again.
 func (s *Store) DeleteBranch(branchID int64) (repositoryRemoved bool, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback()
-	var repositoryID int64
-	err = tx.QueryRow(`SELECT repository_id FROM branch WHERE id = ?`, branchID).Scan(&repositoryID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, ErrNotFound
-	}
+	repositoryID, err := deleteBranch(tx, branchID)
 	if err != nil {
 		return false, err
+	}
+	res, err := tx.Exec(`DELETE FROM repository WHERE id = ?
+		AND NOT EXISTS (SELECT 1 FROM branch WHERE repository_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM repository_access WHERE repository_id = ?)`,
+		repositoryID, repositoryID, repositoryID)
+	if err != nil {
+		return false, err
+	}
+	dropped, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return dropped > 0, tx.Commit()
+}
+
+// deleteBranch removes a branch and everything recorded against it, and returns its
+// repository's id.
+func deleteBranch(tx *sql.Tx, branchID int64) (int64, error) {
+	var repositoryID int64
+	err := tx.QueryRow(`SELECT repository_id FROM branch WHERE id = ?`, branchID).Scan(&repositoryID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, err
 	}
 	for _, statement := range []string{
 		`DELETE FROM finding WHERE check_run_id IN (SELECT id FROM check_run WHERE branch_id = ?)`,
@@ -256,23 +278,13 @@ func (s *Store) DeleteBranch(branchID int64) (repositoryRemoved bool, err error)
 		`DELETE FROM branch WHERE id = ?`,
 	} {
 		if _, err := tx.Exec(statement, branchID); err != nil {
-			return false, err
+			return 0, err
 		}
 	}
 	if err := dropUnreferencedInventories(tx); err != nil {
-		return false, err
+		return 0, err
 	}
-	res, err := tx.Exec(`DELETE FROM repository WHERE id = ?
-		AND NOT EXISTS (SELECT 1 FROM branch WHERE repository_id = ?)`,
-		repositoryID, repositoryID)
-	if err != nil {
-		return false, err
-	}
-	dropped, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	return dropped > 0, tx.Commit()
+	return repositoryID, nil
 }
 
 // PruneBranches drops the branches a request created that have no checks left, which is

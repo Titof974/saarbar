@@ -218,8 +218,8 @@
   <p><strong>No branch is checked yet.</strong></p>
   <p><b>add branch</b>, above, lists {{$.Organization}}'s repositories, and the branches you choose are checked from then on.{{if $.MayUploadSBOM}}  What no repository holds, a container image or a vendor's software, is monitored from its SBOM with <b>upload SBOM</b>.{{end}}</p>
 {{- else if $.MayAddBranches}}
-  <p><strong>No branch is checked yet, and none can be added: no GitHub organization is configured.</strong></p>
-  <p>Whoever runs the server names one as <code>github.organization</code> in its configuration and restarts it; <b>add branch</b> then appears above, listing its repositories.{{if $.MayUploadSBOM}}  Meanwhile, a container image or a vendor's software can be monitored from its SBOM with <b>upload SBOM</b>.{{end}}</p>
+  <p><strong>No branch is checked yet.</strong></p>
+  <p>An admin adds a repository on any git host, GitHub, GitLab, Gitea, Forgejo or another, from the <a href="/settings#repositories">settings page</a>, and chooses its branches there.  Or whoever runs the server names a GitHub organization as <code>github.organization</code> in its configuration and restarts it; <b>add branch</b> then appears above, listing its repositories.{{if $.MayUploadSBOM}}  A container image or a vendor's software is monitored from its SBOM with <b>upload SBOM</b>.{{end}}</p>
 {{- else if $.MayUploadSBOM}}
   <p><strong>No branch is checked yet.</strong></p>
   <p>A container image or a vendor's software is monitored from its SBOM with <b>upload SBOM</b>, above.  Branches are added by whoever may add them to your projects.</p>

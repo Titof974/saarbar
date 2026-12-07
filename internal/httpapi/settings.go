@@ -223,6 +223,10 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	view.Articles = articles
+	if view.Repositories, err = s.repositorySettings(); err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
 	if s.Models == nil {
 		view.Warning = "This server keeps no model settings."
 		s.render(w, r, "settings.html", view)
@@ -269,6 +273,9 @@ type settingsView struct {
 	Tasks     []taskView
 	// Articles is the article watch's section, nil where the server runs none.
 	Articles *articleSettingsView
+	// Repositories is the section of the repositories added by hand, nil where the server
+	// adds none.
+	Repositories *repositorySettingsView
 }
 
 type providerView struct {
