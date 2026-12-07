@@ -4,7 +4,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
-Nothing yet.
+- A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
 
 ## 2026-12-04: first public release
 

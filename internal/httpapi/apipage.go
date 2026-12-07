@@ -84,8 +84,10 @@ func (s *Server) skills() ([]Skill, error) {
 }
 
 // parseSkill reads the head of a SKILL.md, the lines between its two "---", as the
-// key: value pairs Claude Code reads there.
+// key: value pairs Claude Code reads there.  A file saved with CRLF is read as one with LF,
+// as Claude Code reads it, rather than refused for having no head.
 func parseSkill(text string) (Skill, error) {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	rest, ok := strings.CutPrefix(text, "---\n")
 	if !ok {
 		return Skill{}, errors.New("no head")
