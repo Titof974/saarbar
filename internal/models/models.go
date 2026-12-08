@@ -56,6 +56,14 @@ type Options struct {
 	// query with; unset, those it is known to need.
 	DocumentPrefix *string `json:"document_prefix,omitempty"`
 	QueryPrefix    *string `json:"query_prefix,omitempty"`
+	// Upstream names, in order, the providers OpenRouter is asked to send a reading or an
+	// answer to, by their tags; UpstreamOnly sends it to no other.  Empty, it chooses.
+	Upstream     []string `json:"upstream,omitempty"`
+	UpstreamOnly bool     `json:"upstream_only,omitempty"`
+	// KeepAlive is how long an Ollama keeps the model loaded once it is unused, as a
+	// duration ("10m"), so that a model on a small machine frees its memory between
+	// readings.  Empty, Ollama's own default, five minutes.
+	KeepAlive string `json:"keep_alive,omitempty"`
 }
 
 // ErrNoKey is answered when a key is to be kept and the server was given no secret key.
@@ -163,11 +171,11 @@ func newReader(p store.ModelProvider, key, model string, o Options) (articles.Ex
 		return articles.NewClaude(model, key, p.URL), nil
 	case KindOllama:
 		// A model on a laptop takes its time over a long article.
-		return &articles.Ollama{URL: p.URL, Model: model, Context: contextOf(o),
+		return &articles.Ollama{URL: p.URL, Model: model, Context: contextOf(o), KeepAlive: keepAliveOf(o),
 			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
 	case KindOpenAI:
 		return &articles.OpenAI{URL: p.URL, Model: model, APIKey: key, Effort: effortOf(o),
-			Context: contextOf(o), HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
+			Context: contextOf(o), Route: routeOf(o), HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
 	}
 	return nil, fmt.Errorf("%q is no kind of provider", p.Kind)
 }
@@ -178,10 +186,10 @@ func newAnswerer(p store.ModelProvider, key, model string, o Options) (llm.Clien
 	case KindAnthropic:
 		return llm.NewClaude(model, key, p.URL), nil
 	case KindOllama:
-		return &llm.Ollama{URL: p.URL, Model: model, Context: contextOf(o),
+		return &llm.Ollama{URL: p.URL, Model: model, Context: contextOf(o), KeepAlive: keepAliveOf(o),
 			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
 	case KindOpenAI:
-		return &llm.OpenAI{URL: p.URL, Model: model, APIKey: key, Effort: effortOf(o),
+		return &llm.OpenAI{URL: p.URL, Model: model, APIKey: key, Effort: effortOf(o), Route: routeOf(o),
 			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
 	}
 	return nil, fmt.Errorf("%q is no kind of provider", p.Kind)
@@ -214,6 +222,17 @@ func contextOf(o Options) int {
 		return o.Context
 	}
 	return config.DefaultContext
+}
+
+// keepAliveOf is the options' keep-alive, zero where none is set; SetTask refused any that
+// does not parse.
+func keepAliveOf(o Options) time.Duration {
+	d, _ := time.ParseDuration(o.KeepAlive)
+	return d
+}
+
+func routeOf(o Options) llm.Route {
+	return llm.Route{Order: o.Upstream, Only: o.UpstreamOnly}
 }
 
 func effortOf(o Options) string {

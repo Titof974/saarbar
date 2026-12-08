@@ -244,6 +244,7 @@ func TestRenderedPagesHoldNoInlineCode(t *testing.T) {
 		"/threats/CVE-2026-1":          `data-width="87.3"`,
 		"/advisories":                  "",
 		"/articles":                    "",
+		"/reports/weekly":              "",
 		"/inventory":                   "",
 		"/research":                    "",
 		"/ask":                         "",

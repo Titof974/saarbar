@@ -35,7 +35,7 @@
       </aside>
     </div>
     <form id="ask-form" class="ask ask-composer wrap">
-      <textarea id="ask-question" rows="2" aria-label="your question" placeholder="Are we affected by the openssl handshake overflow, and what fixes it?"></textarea>
+      <textarea id="ask-question" rows="2" aria-label="your question" placeholder="Are we affected by the openssl handshake overflow, and what fixes it?">{{.Question}}</textarea>
       <div class="ask-composer-bar">
         <label class="muted">about <input id="ask-threat" class="mono" value="{{.Threat}}" placeholder="a threat, optional" size="20"></label>
         <span id="ask-state" class="muted" role="status"></span>

@@ -10,6 +10,12 @@
   // An element built as ui.js builds them, put at the end of its parent.
   const add = (parent, tag, content, cls) => parent.appendChild(textEl(tag, content, cls));
   let conversation = Number(new URLSearchParams(location.search).get("c")) || 0;
+  // A question another page wrote, ?q=, waits in the box with the cursor at its end, for
+  // the reader to change or send.
+  if (question.value) {
+    question.focus();
+    question.setSelectionRange(question.value.length, question.value.length);
+  }
   let kept = true;
 
   const call = apiCall;

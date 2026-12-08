@@ -43,12 +43,16 @@ then restart the server.</p>{{end}}
   <td><b>{{.Title}}</b><div class="muted">{{.What}}</div>
     {{with .Problem}}<div class="failed">{{.}}</div>{{end}}
     {{if not .Model}}<div class="muted">off: no model is set</div>{{end}}</td>
-  <td><select name="provider" aria-label="the provider for {{.Title}}"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></td>
+  <td><select name="provider" aria-label="the provider for {{.Title}}"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}{{if .Routes}} data-routes{{end}}{{if .Unloads}} data-unloads{{end}}>{{.Name}}</option>{{end}}</select></td>
   <td><input name="model" class="mono" list="models-{{.Task.Task}}" value="{{.Model}}" autocomplete="off" spellcheck="false" aria-label="the model for {{.Title}}"><datalist id="models-{{.Task.Task}}"></datalist></td>
   <td class="model-options">
     {{if .Reads}}<select name="effort" aria-label="how long a thinking model thinks first">{{$e := .Options.Effort}}{{range $v := $.Efforts}}<option value="{{$v}}"{{if eq $v $e}} selected{{end}}>{{if $v}}effort {{$v}}{{else}}effort: default{{end}}</option>{{end}}</select>{{end}}
     {{if .Contexts}}<input name="context" type="number" min="8192" step="1024" placeholder="32768" value="{{if .Options.Context}}{{.Options.Context}}{{end}}" aria-label="the context, in tokens" title="the context, in tokens">{{end}}
     {{if .Embeds}}<input name="revision" value="{{.Options.Revision}}" placeholder="revision" autocomplete="off" aria-label="the model's revision" title="a change of it indexes everything anew">{{end}}
+    {{if .Routes}}<label class="keep-alive" hidden>unload after <input name="keep_alive" value="{{.Options.KeepAlive}}" placeholder="5m" autocomplete="off" spellcheck="false" title="unload the model once unused for this long: 10m, 1h"> unused</label>{{end}}
+    {{if .Routes}}<fieldset class="upstreams" data-chosen="{{.Upstream}}" hidden><legend>upstream providers, in order</legend>
+      <div class="upstream-list"></div>
+      <label class="check"><input type="checkbox" name="upstream_only"{{if .Options.UpstreamOnly}} checked{{end}}> only these</label></fieldset>{{end}}
   </td>
   <td class="action"><button type="button" class="save-task btn">save</button></td>
 </tr>
@@ -92,9 +96,11 @@ provider serves.</p>
   <label class="check"><input name="prefilter" type="checkbox"{{if .Settings.Prefilter}} checked{{end}}> only the articles that name an installed package go to the model</label>
   <label>at most <input name="budget_articles" type="number" min="0" step="1" value="{{if .Settings.BudgetArticles}}{{.Settings.BudgetArticles}}{{end}}" placeholder="any" aria-label="articles per reading"> articles</label>
   <label>and <input name="budget_tokens" type="number" min="0" step="1000" value="{{if .Settings.BudgetTokens}}{{.Settings.BudgetTokens}}{{end}}" placeholder="any" aria-label="tokens per reading"> tokens per reading</label>
+  <label>and <input name="rate_per_minute" type="number" min="0" max="600" step="1" value="{{if .Settings.RatePerMinute}}{{.Settings.RatePerMinute}}{{end}}" placeholder="any" aria-label="requests to the model a minute"> requests to the model a minute</label>
   <button type="submit" class="btn">save</button>
 </form>
-<p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The model that
+<p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The requests
+a minute space the articles out, for a provider that refuses past a few a minute, as a free model's does.  The model that
 reads them is the one reading articles uses, above.</p>
 <h3 class="sub-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
 <div class="wrap inset scrolls wide"><table class="grid article-sources">

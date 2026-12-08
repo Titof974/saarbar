@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
@@ -73,8 +74,11 @@ func (c *Claude) Complete(ctx context.Context, r Request) (Answer, error) {
 	if err != nil {
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
-			return Answer{}, fmt.Errorf("anthropic API answered %d (request %s): %w",
-				apiErr.StatusCode, apiErr.RequestID, err)
+			err = fmt.Errorf("anthropic API answered %d (request %s): %w", apiErr.StatusCode, apiErr.RequestID, err)
+			if apiErr.StatusCode == http.StatusTooManyRequests {
+				err = limited(err)
+			}
+			return Answer{}, err
 		}
 		return Answer{}, err
 	}

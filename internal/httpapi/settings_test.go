@@ -183,6 +183,7 @@ func TestOnlyAnAdminSeesTheSettings(t *testing.T) {
 		{"PATCH", "/v1/settings/providers/1", `{"name": "Local"}`},
 		{"DELETE", "/v1/settings/providers/1", ""},
 		{"GET", "/v1/settings/providers/1/models", ""},
+		{"GET", "/v1/settings/providers/1/upstreams?model=m", ""},
 		{"PUT", "/v1/settings/tasks/read_articles", `{"provider": 1, "model": "m"}`},
 		{"DELETE", "/v1/settings/tasks/read_articles", ""},
 		{"GET", "/settings", ""},

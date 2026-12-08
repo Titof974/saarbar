@@ -22,7 +22,27 @@ type OpenAI struct {
 	APIKey string
 	// Effort is the reasoning effort asked for when a request sets none.
 	Effort string
-	HTTP   *http.Client
+	// Route picks which of OpenRouter's upstream providers serve the model; empty, it
+	// chooses.
+	Route Route
+	HTTP  *http.Client
+}
+
+// Route asks OpenRouter to send a request to the upstream providers named, in order, by
+// their tags ("deepinfra", "google-ai-studio"), and to no other when Only is set.  A free
+// model's provider may be refusing what others would serve.  Other OpenAI-compatible
+// servers are sent nothing of it.
+type Route struct {
+	Order []string
+	Only  bool
+}
+
+// body is the request's provider object, nil for no route.
+func (r Route) body() map[string]any {
+	if len(r.Order) == 0 {
+		return nil
+	}
+	return map[string]any{"order": r.Order, "allow_fallbacks": !r.Only}
 }
 
 func (o *OpenAI) Name() string { return "openai:" + o.Model }
@@ -45,6 +65,9 @@ func (o *OpenAI) Complete(ctx context.Context, r Request) (Answer, error) {
 	}
 	if effort := cmp.Or(r.Effort, o.Effort); effort != "" {
 		request["reasoning_effort"] = effort
+	}
+	if route := o.Route.body(); route != nil {
+		request["provider"] = route
 	}
 	body, err := json.Marshal(request)
 	if err != nil {
@@ -75,9 +98,14 @@ func (o *OpenAI) Complete(ctx context.Context, r Request) (Answer, error) {
 			} `json:"error"`
 		}
 		if json.Unmarshal(raw, &failure) == nil && failure.Error.Message != "" {
-			return Answer{}, fmt.Errorf("the model server answered %s: %s", res.Status, failure.Error.Message)
+			err = fmt.Errorf("the model server answered %s: %s", res.Status, failure.Error.Message)
+		} else {
+			err = fmt.Errorf("the model server answered %s: %s", res.Status, bytes.TrimSpace(raw))
 		}
-		return Answer{}, fmt.Errorf("the model server answered %s: %s", res.Status, bytes.TrimSpace(raw))
+		if res.StatusCode == http.StatusTooManyRequests {
+			err = limited(err)
+		}
+		return Answer{}, err
 	}
 	var answer struct {
 		Choices []struct {

@@ -1,0 +1,3 @@
+# Camoufox, the Firefox that sites turning programs away let in, with the Playwright it drives
+# it through.  Pinned: a new release changes the browser a site sees.
+camoufox==0.5.9

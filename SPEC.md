@@ -102,7 +102,11 @@ Ollama; and Anthropic, which serves no embedding model.  A provider has a name, 
 address, empty for Anthropic's own API, and an API key or none.  Its kind never changes.  A
 task names the provider, the model as the provider knows it, and its options: the
 reasoning effort and the context for reading, the context for answering, and the
-revision and the document and query prefixes for embeddings.
+revision and the document and query prefixes for embeddings.  Reading and answering
+through an Ollama may say how long it keeps the model loaded once unused, `keep_alive`, a
+duration from a minute to a day, sent with each request in seconds: the model is unloaded,
+its memory freed, once that long has passed without a request.  Unset, Ollama's own
+default holds, five minutes.
 
 A change applies at once, without a restart: each task asks for its model whenever it uses
 one.  A task left without a model is off.  An article waits, pending, counted against
@@ -146,8 +150,18 @@ and `DELETE /v1/settings/providers/{id}` change it and remove it, a provider som
 being refused 409.  A change leaves a key unsaid as it is, and an empty key removes it.
 `GET /v1/settings/providers/{id}/models` asks the provider which models it serves, which
 tests it; a refusal answers its status and nothing the provider said, which may echo what
-was sent.  `PUT` and `DELETE /v1/settings/tasks/{task}` set a task's model and leave it
-without one.  Every change is recorded in the audit log, kind `models`, without a key.
+was sent.  `GET /v1/settings/providers/{id}/upstreams?model=` asks an OpenAI-compatible
+provider which upstream providers serve a model, as OpenRouter lists them at
+`/models/{model}/endpoints`, each by its tag, its name and the share of requests it served
+in the last half hour; another server, which lists none, answers an empty list.  `PUT` and
+`DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.
+
+Reading articles and answering questions through an OpenAI-compatible provider may name
+upstream providers, `upstream`, by their tags, in order, at most 20: each request then
+asks OpenRouter to send it to them first, in that order, and with `upstream_only` to no
+other.  A free model's provider may refuse what another serves.  None named, OpenRouter
+chooses, and the request carries no `provider` object, which another server might refuse.
+Upstream providers are refused for embeddings and for another kind of provider.  Every change is recorded in the audit log, kind `models`, without a key.
 
 A provider's address makes the server call any host, a private one included, since a
 model on the same machine or network is the usual case: only an admin may add one.
@@ -430,7 +444,8 @@ From then on the settings rule: the section is only compared with them, and wher
 or the period differs, the log and the settings page say so, the settings applying.
 
 `GET /v1/settings/articles` answers the settings and every source with its last reading.
-`PUT /v1/settings/articles` sets the period, as a duration, the prefilter and the budget.
+`PUT /v1/settings/articles` sets the period, as a duration, the prefilter, the budget and
+the rate, `rate_per_minute`.
 `POST /v1/settings/articles/sources` adds a source, answering 201, 400 for a name or an
 address refused and 409 for a name already kept; `PATCH` and `DELETE
 /v1/settings/articles/sources/{name}` change one, by its `url` or `paused`, and remove it.
@@ -440,6 +455,17 @@ call any host, a private one included, which is why only an admin may give one.
 An article is recorded when first seen and is read by the model once.  The first reading of
 a source reads the articles published in the last three days and records the older ones as
 seen.  When the feed carries only a summary, the article's page is read instead, as text.
+
+Some sites turn a program away: a 401, 403, 429, 503 or a CDN's 52x, a connection cut
+short, or a challenge page answered in place of the feed.  With `articles.browser` set, the
+address of the browser service, such a feed or page is read again through it: Camoufox, a
+Firefox that such sites let in, loads the page, waits out its challenge, and answers the
+feed as it came or the page as the browser holds it.  A page that is not there, a 404, is
+not asked of it.  The service reads whatever a page leads to, so it refuses every address
+of its own machine and network, for the page, each redirect and everything the page loads,
+and it loads no image, media or font.  It runs beside the server under the compose file's
+`browser` profile, `POST /fetch {"url"}`, one page at a time; adding a source checks its
+feed the same way.
 
 Unless the prefilter is turned off, the model reads only the articles that name a package
 some inventory holds: its name, or the last part of a scoped, path-like or Maven name of at
@@ -451,7 +477,12 @@ identifiers it gives; and each package it reports affected, with its ecosystem a
 versions the article states: the first affected, the fix, the last affected, or a list.
 What the article does not state is left empty, never guessed.  Its answer is constrained to
 a JSON schema.  A reading that fails is retried at the next reading of the source, three
-times in all.
+times in all.  A model server refusing for now, `429 Too Many Requests`, is no failure: the
+article stays pending with why, no attempt counted, the other articles are read, and the
+next request waits 15 seconds, each refusal after it twice as long, up to five minutes,
+until an answer comes.  After five refusals in a reading, the model is asked nothing more
+until the next; the articles left wait, untried.  A source is failing only when its feed
+cannot be read: an article the model did not read is shown as its own.
 
 What the model is asked per period may be bounded: a number of articles, and of tokens read
 and written as the model server reports them.  Once a period's budget is spent, the model
@@ -459,6 +490,12 @@ is asked nothing more until the next; the articles left stay pending, untried, a
 dropped.  A pending article its feed no longer lists, seen in the last seven days, is read
 from its page at a later period, as one whose reading failed is.  The reading under way
 when the token bound is reached is finished, so a period may pass it by one article.
+
+The requests sent to the model may also be bounded to a number a minute, up to 600, for a
+provider that refuses past a few a minute, as OpenRouter's free models do: each request
+then waits until a minute divided by that number has passed since the one before, a
+request of the previous reading or of a research campaign included.  An article left
+pending for want of a model asks nothing and waits for nothing.  None is no bound.
 
 The model is the one the settings give reading articles (see [Models](#models)): Claude,
 through the Anthropic API, or a model an Ollama server or an OpenAI-compatible server (Chat
@@ -802,6 +839,10 @@ A citation the model groups, `[E6, E11]` or `[E6–E10]`, is written alone, `[E6
 it is checked, and a "None" for what the evidence leaves open is no note.  `/ask` asks from a
 page: the reader's conversations beside the one open, its answers in Markdown, a citation
 showing its evidence beside the answer, and each answer's evidence folded under it by kind.
+`?threat=` fills the threat it is about and `?q=` writes a question in, up to the bound of
+a question, for the reader to change or send: a lens beside each finding's advisory on a
+branch's page opens it so, asking what the advisory means for that package and version on
+that branch and what to do about it.
 
 ## Research campaigns
 
@@ -1296,6 +1337,8 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /v1/inventory?package=<name>`                  | Where a package is installed.  See below.          |
 | `GET /v1/advisories`                                | What the advisory watch matched.  See below.       |
 | `GET /v1/articles`                                  | What the article watch read and matched.           |
+| `POST /v1/articles/{id}/read`                       | Has the model read an article at once.  Admin.     |
+| `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
 | `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
 | `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
 | `GET /v1/sources`                                   | The quality of each article source.  See below.    |
@@ -1360,6 +1403,29 @@ article; the articles the model read under `articles`; each source's quality und
 `sources`; and under `watch` whether it runs, its period, sources, model and prefilter.  It
 takes the parameters `GET /v1/advisories`
 takes.  The dashboard shows the same at `/articles`.
+
+`GET /v1/reports/weekly` answers what the article watch saw in one ISO week, Monday to
+Monday in UTC, `?week=2026-W49`, the current one unless given; a week that is no ISO week
+or has not begun is answered 400.  It counts the articles seen, read, reporting a
+vulnerability, waiting and given up on, beside the week before's, and the packages matched
+to a branch.  It joins the matches of the caller's branches by package, with each branch
+and version, the fix and the articles; the vulnerabilities reported, two articles being
+one when they share an identifier or a family, with the independent accounts counted as
+lineages; only an identifier a database gives counts, CVE, GHSA and the like, never what a
+model wrote in its place, and an article naming more than three joins none by them, so that
+a bulletin does not join every flaw it lists; installed ones first, then the exploited, then by severity and accounts, the
+first 100; the 25 packages most reported; and what each source gave.  The articles are
+everyone's, the matches the scope's.  The dashboard shows the same at `/reports/weekly`.
+
+`POST /v1/articles/{id}/read` has the model read one article at once rather than at the
+next reading of the sources: a pending one, or one whose readings all failed, which is
+given one more.  Its page is what is read.  The budget does not bound it, the rate does,
+and it goes on beside a reading under way rather than waiting for it.  Only an admin may, since it spends the model's
+requests; it is recorded in the audit log, kind `articles`.  It answers the article as it
+then stands, 404 for none, 409 when the model has already read it or no model is set, and
+502 when its page gives nothing, the model fails, which counts against its attempts as any
+failure does, or the model server refuses for now, which does not.  The dashboard gives an admin a **read** button beside each pending or
+failed article.
 
 `GET /v1/threats` answers the threats under `threats`, as [Threats](#threats) describes
 them.  `repository` and `branch` restrict them to a branch, `project` to a project, and

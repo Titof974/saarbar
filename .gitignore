@@ -11,6 +11,8 @@
 /docker-compose.override.yml
 
 .DS_Store
+# What Python compiles when the browser service's tests run.
+__pycache__/
 
 # Claude Code's settings and sessions on this machine.  The rules every agent shares are
 # in AGENTS.md.

@@ -2,7 +2,9 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestArticleLifecycle(t *testing.T) {
@@ -76,5 +78,56 @@ func TestAnArticlesSketchIsKept(t *testing.T) {
 	read, _ := s.Articles(ArticleQuery{})
 	if len(read) != 1 || len(read[0].Sketch) != 3 || read[0].Sketch[2] != 42 || read[0].Fingerprint != "00ff" {
 		t.Errorf("article = %+v", read)
+	}
+}
+
+// Articles and their matches are read within a span of time, its end excluded, as a week's
+// report reads them.
+func TestArticlesAreReadWithinASpan(t *testing.T) {
+	s := open(t)
+	id, err := s.AddArticle(Article{Source: "oss", GUID: "g1", Title: "lodash flaw", State: ArticlePending})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed(t, s, "p", "main")
+	b, _ := s.FindBranch("p", "main")
+	if _, _, err := s.RecordArticleMatch(ArticleMatch{ArticleID: id, BranchID: b.ID, Ecosystem: "npm",
+		Package: "lodash", Version: "4.17.20"}); err != nil {
+		t.Fatal(err)
+	}
+	hour := func(h int) string { return Stamp(time.Now().Add(time.Duration(h) * time.Hour)) }
+	for name, c := range map[string]struct {
+		since, until string
+		want         int
+	}{
+		"around it":     {hour(-1), hour(1), 1},
+		"ending before": {hour(-2), hour(-1), 0},
+		"from after":    {hour(1), "", 0},
+		"unbounded":     {"", "", 1},
+	} {
+		articles, err := s.Articles(ArticleQuery{Since: c.since, Until: c.until})
+		if err != nil || len(articles) != c.want {
+			t.Errorf("articles %s = %d, %v; want %d", name, len(articles), err, c.want)
+		}
+		matches, err := s.ArticleMatches(Everywhere, ArticleMatchQuery{Since: c.since, Until: c.until})
+		if err != nil || len(matches) != c.want {
+			t.Errorf("matches %s = %d, %v; want %d", name, len(matches), err, c.want)
+		}
+	}
+}
+
+// A refusal for now keeps why, and leaves the article pending with no attempt counted.
+func TestARefusedArticleStaysPending(t *testing.T) {
+	s := open(t)
+	id, err := s.AddArticle(Article{Source: "oss", GUID: "g1", State: ArticlePending})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArticleRefused(id, errors.New("the model server answered 429 Too Many Requests")); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Article(id)
+	if err != nil || a.State != ArticlePending || a.Attempts != 0 || !strings.Contains(a.Error, "429") {
+		t.Errorf("refused article = %+v, %v", a, err)
 	}
 }

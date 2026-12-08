@@ -18,6 +18,10 @@ type ArticleWatch struct {
 	// settings may change it while the server runs.
 	Extractor interface{ Name() string }
 	Kept      ArticleKeeper
+	// Reader has the model read one article at once; nil where it cannot be asked.
+	Reader interface {
+		ReadArticle(ctx context.Context, id int64) error
+	}
 	// Drift says where config.yaml's articles section differs from the settings, which apply.
 	Drift []string
 }
@@ -126,6 +130,9 @@ type articlesView struct {
 	ArticlesAnswer
 	Repository string
 	Branch     string
+	// CanRead offers to have the model read a pending or failed article at once: an
+	// admin's, where the watch can be asked.
+	CanRead bool
 	pageHead
 }
 
@@ -136,7 +143,8 @@ func (s *Server) handleArticlesDashboard(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	view := articlesView{ArticlesAnswer: answer, Repository: r.URL.Query().Get("repository"),
-		Branch: r.URL.Query().Get("branch"), pageHead: s.pageHead()}
+		Branch: r.URL.Query().Get("branch"), pageHead: s.pageHead(),
+		CanRead: callerOf(r).admin && s.ArticleWatch != nil && s.ArticleWatch.Reader != nil}
 	if !answer.Watch.Enabled {
 		view.Warning = "The article watch is off: no source is read.  An admin adds one on the settings page."
 	}

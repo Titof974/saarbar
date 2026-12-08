@@ -93,6 +93,7 @@ A change to a page is checked in a browser too, at a phone's width and in a ligh
 | `internal/models`    | the model providers and tasks kept in the settings            |
 | `internal/secrets`   | encrypting API keys and repository credentials                |
 | `internal/periodic`  | the loops that run on a period                                |
+| `browser/`          | the browser service: Camoufox behind a small Python server, for the sites that turn a plain request away; `python -m unittest` in it |
 | `claude/skills`      | Claude Code skills that use `saarbar mcp`, which the server serves |
 | `testdata/osv`       | captured scanner output, one file per case the parser handles |
 | `testdata/evaluation`, `testdata/extraction` | what the evaluations measure against  |

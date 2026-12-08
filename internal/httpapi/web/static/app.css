@@ -109,6 +109,7 @@ svg.icon {
 .glyph.sort { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 15l5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E"); }
 .glyph.up { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E"); }
 .glyph.down { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M19 12l-7 7-7-7'/%3E%3C/svg%3E"); }
+.glyph.lens { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E"); }
 .glyph.x { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
 /* A button that is its icon alone: a square without a border, muted until the pointer is on
    it.  The square is 28px, the size of the brand's mark, and 36px for a finger where the
@@ -250,7 +251,9 @@ nav.site a {
   display: flex; align-items: center; gap: .65rem; padding: .4rem .6rem;
   border-radius: var(--field-radius); font-size: var(--text-md); color: var(--fg);
 }
-nav.site > a > span { text-transform: capitalize; }
+/* Only the first letter: "Weekly report", as a heading is written, not "Weekly Report". */
+nav.site > a > span { display: inline-block; }
+nav.site > a > span::first-letter { text-transform: uppercase; }
 nav.site a:hover { color: var(--fg); background: var(--subtle); }
 nav.site a[aria-current="page"] { color: var(--nav-on-fg); background: var(--nav-on-bg); font-weight: 600; }
 /* A project's mark: its initial on its colour; what is in no project, a dashed square. */
@@ -739,6 +742,14 @@ form.new-project strong { margin-right: .5rem; }
 .model-tasks .model-options { display: flex; flex-wrap: wrap; gap: .35rem; }
 .model-tasks input[name="context"] { width: 7rem; }
 .model-tasks input[name="revision"] { width: 9rem; }
+.model-tasks input[name="keep_alive"] { width: 6rem; }
+.model-tasks .keep-alive { display: flex; align-items: center; gap: .3rem; font-size: var(--text-sm); color: var(--muted); }
+.model-tasks .keep-alive[hidden] { display: none; }
+/* OpenRouter's upstream providers: a list to tick under the other options, one a line. */
+.model-tasks fieldset.upstreams { flex-basis: 100%; margin: 0; padding: 0; border: 0; min-width: 0; font-size: var(--text-sm); }
+.model-tasks fieldset.upstreams[hidden] { display: none; }
+.model-tasks fieldset.upstreams legend { padding: 0; color: var(--muted); }
+.model-tasks .upstream-list { display: flex; flex-direction: column; gap: .15rem; margin: .2rem 0; }
 .model-tasks .failed { font-size: var(--text-sm); }
 .provider-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .75rem; }
 .provider { padding: .8rem 1rem; display: flex; flex-direction: column; gap: .5rem; }
@@ -1969,6 +1980,17 @@ details.about p + p { padding-top: calc(1em - .2rem); }
 .overview .tile.alert b { color: var(--red-text); }
 .overview .tile-sevs { display: flex; flex-wrap: wrap; gap: .3rem; }
 .overview .tile-sevs .sev { text-decoration: none; min-width: 0; }
+.overview .tile-delta { font-size: var(--text-xs); }
+/* The weekly report: the weeks either side of the one shown, and two short tables side by side. */
+.week-nav { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-block: .75rem; }
+.week-nav .sub-title { margin: 0; }
+.week-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 1rem; }
+.week-vulnerabilities p { margin: .25rem 0 0; font-size: var(--text-sm); }
+.week-vulnerabilities td:first-child { min-width: 14rem; max-width: 26rem; }
+.week-vulnerabilities .article-ids { flex-wrap: wrap; }
+/* Above .grid td:first-child, which keeps a first column on one line. */
+.grid.week-vulnerabilities td, .grid.week-matches td { overflow-wrap: anywhere; white-space: normal; }
+.week-vulnerabilities tr.installed td:first-child { box-shadow: inset 3px 0 var(--red-text); }
 /* The share of each level of findings, as one bar. */
 .sevbar {
   display: flex; gap: 1px; height: 6px; border-radius: 3px; overflow: hidden;

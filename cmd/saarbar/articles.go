@@ -86,6 +86,7 @@ func (s *subsystems) buildArticleWatch() error {
 	for _, d := range drift {
 		s.log.Warn(d)
 	}
-	s.api.ArticleWatch = &httpapi.ArticleWatch{Extractor: s.articleWatch.Extractor, Kept: kept, Drift: drift}
+	s.api.ArticleWatch = &httpapi.ArticleWatch{Extractor: s.articleWatch.Extractor, Kept: kept,
+		Reader: s.articleWatch, Drift: drift}
 	return nil
 }

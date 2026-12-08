@@ -132,7 +132,15 @@ A vulnerability is written about before a database records it.  The server reads
 feeds (RSS or Atom), has a model read each new article that names a package some branch
 installs, and notifies the branches installing an affected version.  These matches are **unconfirmed**: the message says so, and names the
 article and the model that read it.  `/articles` on the dashboard lists them with the
-articles read; `GET /v1/articles` answers the same.
+articles read; `GET /v1/articles` answers the same.  An admin's **read** button beside a
+pending or failed article has the model read it at once, rather than at the next reading,
+`POST /v1/articles/{id}/read` by the API.
+
+**weekly report**, `/reports/weekly`, sums up a week of articles, Monday to Monday in UTC:
+how many were seen and read against the week before, the packages they reported that your
+branches install, the vulnerabilities the most independent sources reported, the packages
+most named, and what each source gave.  The arrows move from week to week;
+`GET /v1/reports/weekly?week=2026-W49` answers the same.
 
 The model is the one the **settings** page gives *reading articles*: an Ollama on this
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See
@@ -175,13 +183,21 @@ auth="Authorization: Bearer $SAARBAR_TOKEN"             # a personal token, or t
 curl -H "$auth" $SAARBAR_URL/v1/settings/articles
 curl -H "$auth" -X POST -d '{"name": "oss-security", "url": "https://seclists.org/rss/oss-sec.rss"}' $SAARBAR_URL/v1/settings/articles/sources
 curl -H "$auth" -X PATCH -d '{"paused": true}' $SAARBAR_URL/v1/settings/articles/sources/oss-security
-curl -H "$auth" -X PUT -d '{"period": "1h", "prefilter": true, "budget_articles": 20}' $SAARBAR_URL/v1/settings/articles
+curl -H "$auth" -X PUT -d '{"period": "1h", "prefilter": true, "budget_articles": 20, "rate_per_minute": 15}' $SAARBAR_URL/v1/settings/articles
 ```
 
 Past a bound, the remaining articles wait, pending, for the next reading, read from their
 page if the feed has moved on; nothing is dropped.  `saarbar_llm_tokens_total` and
 `saarbar_llm_budget_exhaustions_total` show what the budget does, and each reading records
 its tokens and the model that answered.
+
+A provider that answers `429 Too Many Requests`, as OpenRouter's free models do past a few
+requests a minute, costs an article none of its three attempts: it stays pending, the
+others are read, and the watch waits longer before each next request, giving up for that
+reading after five refusals.  The settings
+page's "requests to the model a minute", `rate_per_minute` by the API, spaces the requests
+out to stay under it: 15 sends one every four seconds.  It is kept in the settings only,
+not in `config.yaml`.
 
 ### Measuring the intelligence
 

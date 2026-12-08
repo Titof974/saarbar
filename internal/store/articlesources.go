@@ -36,10 +36,12 @@ type ArticleSettings struct {
 	PeriodS   int64 `json:"period_s"`
 	Prefilter bool  `json:"prefilter"`
 	// BudgetArticles and BudgetTokens bound what the model reads per reading; zero is none.
-	BudgetArticles int    `json:"budget_articles"`
-	BudgetTokens   int    `json:"budget_tokens"`
-	UpdatedBy      string `json:"updated_by"`
-	UpdatedAt      string `json:"updated_at"`
+	BudgetArticles int `json:"budget_articles"`
+	BudgetTokens   int `json:"budget_tokens"`
+	// RatePerMinute bounds how many requests a minute the model is sent; zero is none.
+	RatePerMinute int    `json:"rate_per_minute"`
+	UpdatedBy     string `json:"updated_by"`
+	UpdatedAt     string `json:"updated_at"`
 }
 
 const articleSourceColumns = `s.name, s.url, s.origin, s.added_by, s.added_at, s.paused_by, s.paused_at,
@@ -128,9 +130,9 @@ func (s *Store) RecordSourceReading(name string, items int, failure error) error
 // start has not yet taken them from the configuration.
 func (s *Store) ArticleSettingsKept() (ArticleSettings, bool, error) {
 	var a ArticleSettings
-	err := s.db.QueryRow(`SELECT period_s, prefilter, budget_articles, budget_tokens, updated_by, updated_at
-		FROM article_settings WHERE id = 1`).Scan(&a.PeriodS, &a.Prefilter, &a.BudgetArticles, &a.BudgetTokens,
-		&a.UpdatedBy, &a.UpdatedAt)
+	err := s.db.QueryRow(`SELECT period_s, prefilter, budget_articles, budget_tokens, rate_per_minute,
+		updated_by, updated_at FROM article_settings WHERE id = 1`).Scan(&a.PeriodS, &a.Prefilter,
+		&a.BudgetArticles, &a.BudgetTokens, &a.RatePerMinute, &a.UpdatedBy, &a.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, false, nil
 	}
@@ -145,11 +147,13 @@ func (s *Store) SetArticleSettings(a ArticleSettings) error {
 func setArticleSettings(db interface {
 	Exec(string, ...any) (sql.Result, error)
 }, a ArticleSettings) error {
-	_, err := db.Exec(`INSERT INTO article_settings (id, period_s, prefilter, budget_articles, budget_tokens, updated_by, updated_at)
-		VALUES (1, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET period_s = excluded.period_s,
+	_, err := db.Exec(`INSERT INTO article_settings (id, period_s, prefilter, budget_articles, budget_tokens,
+		rate_per_minute, updated_by, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET period_s = excluded.period_s,
 		prefilter = excluded.prefilter, budget_articles = excluded.budget_articles,
-		budget_tokens = excluded.budget_tokens, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		a.PeriodS, a.Prefilter, a.BudgetArticles, a.BudgetTokens, a.UpdatedBy, Now())
+		budget_tokens = excluded.budget_tokens, rate_per_minute = excluded.rate_per_minute,
+		updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+		a.PeriodS, a.Prefilter, a.BudgetArticles, a.BudgetTokens, a.RatePerMinute, a.UpdatedBy, Now())
 	return err
 }
 

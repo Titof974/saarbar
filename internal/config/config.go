@@ -283,6 +283,9 @@ type Articles struct {
 	Extractor Extractor `yaml:"extractor"`
 	// Budget bounds what the model is asked to read per period; unset, nothing does.
 	Budget Budget `yaml:"budget"`
+	// Browser is the address of the browser service, which reads a feed or an article's
+	// page through a real browser when the site refuses a plain request; empty, none is.
+	Browser string `yaml:"browser"`
 }
 
 // Budget bounds what one reading of the sources asks of the model.  Past it, the articles

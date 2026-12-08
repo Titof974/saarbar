@@ -36,9 +36,35 @@ func Read(ctx context.Context, c *http.Client, address string, limit int64) ([]b
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: %s", address, res.Status)
+		return nil, &StatusError{Address: address, Status: res.Status, Code: res.StatusCode}
 	}
 	return io.ReadAll(io.LimitReader(res.Body, limit))
+}
+
+// StatusError is a GET answered with a status other than 200.
+type StatusError struct {
+	Address, Status string
+	Code            int
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("GET %s: %s", e.Address, e.Status) }
+
+// Refused reports whether a failed GET is a site turning away a program rather than a page
+// that is not there: refused or rate-limited (401, 403, 429), unavailable behind a
+// protection (503, and the 52x a CDN answers), or a connection cut short.  A browser may
+// be let in where the plain request was not.  An address refused as being inside, or a
+// context that ended, is not.
+func Refused(err error) bool {
+	var status *StatusError
+	switch {
+	case err == nil, errors.Is(err, ErrInside), errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return false
+	case errors.As(err, &status):
+		c := status.Code
+		return c == http.StatusUnauthorized || c == http.StatusForbidden || c == http.StatusTooManyRequests ||
+			c == http.StatusServiceUnavailable || (c >= 520 && c <= 530)
+	}
+	return true
 }
 
 // WithoutAddress takes the address out of an error of Get, for one that may hold a key.

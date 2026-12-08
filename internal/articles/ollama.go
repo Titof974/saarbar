@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/canarytech-io/saarbar/internal/llm"
@@ -17,7 +18,10 @@ type Ollama struct {
 	Model string
 	// Context is how many tokens the model reads at once.  Zero leaves Ollama's default.
 	Context int
-	HTTP    *http.Client
+	// KeepAlive is how long Ollama keeps the model loaded after a reading; zero leaves
+	// Ollama's default.
+	KeepAlive time.Duration
+	HTTP      *http.Client
 }
 
 // reserved is what the context keeps for the instructions and the answer, in tokens.
@@ -54,7 +58,7 @@ func (o *Ollama) Name() string { return "ollama:" + o.Model }
 
 // Client is the model, for what else asks it.
 func (o *Ollama) Client() llm.Client {
-	return &llm.Ollama{URL: o.URL, Model: o.Model, Context: o.Context, HTTP: o.HTTP}
+	return &llm.Ollama{URL: o.URL, Model: o.Model, Context: o.Context, KeepAlive: o.KeepAlive, HTTP: o.HTTP}
 }
 
 func (o *Ollama) Extract(ctx context.Context, article string) (store.Extraction, error) {

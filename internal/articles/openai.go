@@ -21,14 +21,16 @@ type OpenAI struct {
 	// Context is how many tokens the server's model reads at once.  The server fixes it
 	// when it starts; here it only decides where a long article is cut.
 	Context int
-	HTTP    *http.Client
+	// Route picks OpenRouter's upstream providers; empty, it chooses.
+	Route llm.Route
+	HTTP  *http.Client
 }
 
 func (o *OpenAI) Name() string { return "openai:" + o.Model }
 
 // Client is the model, for what else asks it.
 func (o *OpenAI) Client() llm.Client {
-	return &llm.OpenAI{URL: o.URL, Model: o.Model, APIKey: o.APIKey, Effort: o.Effort, HTTP: o.HTTP}
+	return &llm.OpenAI{URL: o.URL, Model: o.Model, APIKey: o.APIKey, Effort: o.Effort, Route: o.Route, HTTP: o.HTTP}
 }
 
 func (o *OpenAI) Extract(ctx context.Context, article string) (store.Extraction, error) {

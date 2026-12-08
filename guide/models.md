@@ -28,9 +28,13 @@ A provider is a server that runs models.  **add a provider** opens a dialog with
   container the address has to reach the host's server: `http://host.docker.internal:11434`
   with Docker Desktop.  On Linux that name exists once a compose override gives the service
   `extra_hosts: ["host.docker.internal:host-gateway"]`, and Ollama has to listen beyond its
-  loopback (`OLLAMA_HOST=0.0.0.0`) for the container to reach it.  A GPU machine's Ollama can be kept private behind a tunnel, whose
+  loopback (`OLLAMA_HOST=0.0.0.0`) for the container to reach it.  Or run Ollama beside the
+  server, from the compose file's `ollama` profile (see [Running](running.md#a-model-server-beside-it)):
+  its address is then `http://ollama:11434`.  A GPU machine's Ollama can be kept private behind a tunnel, whose
   local end is then the address.  The same Ollama serves embeddings, such as
-  `nomic-embed-text`, at its `/v1`.
+  `nomic-embed-text`, at its `/v1`.  A task through an Ollama shows **unload after**: the
+  model is unloaded, its memory freed, once that long has passed without a request, such
+  as `10m`.  Empty, Ollama's default holds, five minutes.
 - **Anthropic**, Claude through the Anthropic API.  Without a key, the server reads
   `ANTHROPIC_API_KEY` from its environment, for Anthropic's own address only: a gateway
   given as the address needs its key given too.  It serves no embedding model.
@@ -38,6 +42,13 @@ A provider is a server that runs models.  **add a provider** opens a dialog with
   llama-server or LM Studio: the address is the API up to `/v1`, and the model the name the
   server knows it by.  Such a server fixes its context when it starts; the task's context
   should match it, since it is where a long article is cut.
+
+  On OpenRouter, a model is served by one upstream provider or several, and a free one's
+  may refuse with `429 Too Many Requests` while another answers.  Once a task has its model,
+  its options list the upstream providers OpenRouter has for it, each with how many requests
+  it served in the last half hour: tick those to send the requests to, first ticked first,
+  and **only these** to send them to no other.  None ticked, OpenRouter chooses.  A model
+  only one provider serves, as many free ones are, has nothing to choose between.
 
 **test** asks the provider which models it serves, which shows that it answers and that its
 key is taken.  A provider some task uses cannot be removed until the task is given another.

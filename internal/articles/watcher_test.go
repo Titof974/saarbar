@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/llm"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -60,7 +62,9 @@ func (f *feed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type extractor struct {
 	answers map[string]store.Extraction
 	fail    map[string]bool
-	read    []string
+	// refuse answers as a model server refusing for now, 429.
+	refuse map[string]bool
+	read   []string
 }
 
 func (e *extractor) Name() string { return "test:model" }
@@ -71,6 +75,9 @@ func (e *extractor) Extract(_ context.Context, article string) (store.Extraction
 			e.read = append(e.read, title)
 			if e.fail[title] {
 				return store.Extraction{}, errors.New("model unreachable")
+			}
+			if e.refuse[title] {
+				return store.Extraction{}, fmt.Errorf("the model server answered 429 Too Many Requests: %w", llm.ErrRateLimited)
 			}
 			return answer, nil
 		}
@@ -404,5 +411,146 @@ func TestAnArticleWaitsForAModel(t *testing.T) {
 	}
 	if _, state, attempts, _, _ := s.ArticleState("oss", "1"); state != store.ArticleExtracted || attempts != 1 || len(rec.calls) != 1 {
 		t.Errorf("once a model is set: %s after %d attempts, notified %d times", state, attempts, len(rec.calls))
+	}
+}
+
+// A rate a minute spaces the requests to the model: each after the first waits out what
+// remains of the gap since the one before, a later cycle included, and an article left
+// pending for want of a model asks nothing and so waits for nothing.
+func TestARateSpacesTheRequestsToTheModel(t *testing.T) {
+	w, _, f, x, _ := setup(t)
+	ctx := context.Background()
+	w.Poll(ctx) // the first reading of an empty feed
+	var waits []time.Duration
+	w.wait = func(_ context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		return nil
+	}
+	w.RatePerMinute = 2 // a request every 30 seconds
+	for i, title := range []string{"lodash one", "lodash two", "lodash three"} {
+		f.add(fmt.Sprint(i+1), title, "lodash before 4.17.21 is affected", time.Now())
+		x.answers[title] = store.Extraction{}
+	}
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(x.read) != 3 {
+		t.Fatalf("read %v, want all three", x.read)
+	}
+	if len(waits) != 2 {
+		t.Fatalf("waited %v, want before the second and the third request alone", waits)
+	}
+	for _, d := range waits {
+		if d <= 25*time.Second || d > 30*time.Second {
+			t.Errorf("waited %v, want close to the 30 seconds between two requests", d)
+		}
+	}
+
+	// The next cycle waits for its first request too, the last one being so recent.
+	f.add("4", "lodash four", "lodash before 4.17.21 is affected", time.Now())
+	x.answers["lodash four"] = store.Extraction{}
+	waits = nil
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(waits) != 1 {
+		t.Errorf("the next cycle waited %v, want once before its request", waits)
+	}
+
+	// Without a model, nothing is asked, and nothing waits after the first.
+	f.add("5", "lodash five", "lodash before 4.17.21 is affected", time.Now())
+	f.add("6", "lodash six", "lodash before 4.17.21 is affected", time.Now())
+	w.Extractor = unset{}
+	waits = nil
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(waits) > 2 {
+		t.Errorf("without a model it waited %v", waits)
+	}
+	w.asked = time.Time{}
+	waits = nil
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(waits) != 0 {
+		t.Errorf("without a model, and no request made, it waited %v", waits)
+	}
+
+	// A context that ends while it waits stops the reading.
+	w.Extractor = x
+	w.wait = nil
+	w.asked = time.Now()
+	w.RatePerMinute = 1
+	stop, cancel := context.WithTimeout(ctx, 10*time.Millisecond)
+	defer cancel()
+	if err := w.Poll(stop); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a context ending in the wait gave %v", err)
+	}
+}
+
+func TestGap(t *testing.T) {
+	for _, c := range []struct {
+		rate int
+		want time.Duration
+	}{{0, 0}, {-1, 0}, {1, time.Minute}, {20, 3 * time.Second}, {600, 100 * time.Millisecond}} {
+		if got := gap(c.rate); got != c.want {
+			t.Errorf("gap(%d) = %v, want %v", c.rate, got, c.want)
+		}
+	}
+}
+
+// An article the budget left pending is read at once when asked, from its page, outside
+// the budget; one already read, one unknown, one with no model and one whose page gives
+// nothing are refused, each by its own error.
+func TestAnArticleIsReadAtOnceWhenAsked(t *testing.T) {
+	w, s, f, x, _ := setup(t)
+	ctx := context.Background()
+	w.Poll(ctx) // the first reading of an empty feed
+	f.base = strings.TrimSuffix(w.Sources[0].URL, "/feed")
+	f.pages = map[string]string{}
+	for i, title := range []string{"lodash one", "lodash two", "lodash three"} {
+		guid := fmt.Sprint(i + 1)
+		f.add(guid, title, "lodash is affected", time.Now())
+		f.pages[guid] = "<p>" + strings.Repeat("lodash before 4.17.21 is affected. ", 60) + "</p>"
+		x.answers[title] = store.Extraction{}
+	}
+	w.Budget = Budget{Articles: 1}
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	second, state, _, _, _ := s.ArticleState("oss", "2")
+	if state != store.ArticlePending {
+		t.Fatalf("second article = %q, want pending past the budget", state)
+	}
+
+	if err := w.ReadArticle(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	if _, state, attempts, _, _ := s.ArticleState("oss", "2"); state != store.ArticleExtracted || attempts != 1 {
+		t.Errorf("article asked for = %q after %d attempts, want read once", state, attempts)
+	}
+	if !slices.Contains(x.read, "lodash two") {
+		t.Errorf("read %v, want the article asked for", x.read)
+	}
+	if err := w.ReadArticle(ctx, second); !errors.Is(err, ErrAlreadyRead) {
+		t.Errorf("reading it again = %v", err)
+	}
+	if err := w.ReadArticle(ctx, 9999); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("an unknown article = %v", err)
+	}
+
+	third, _, _, _, _ := s.ArticleState("oss", "3")
+	w.Extractor = unset{}
+	if err := w.ReadArticle(ctx, third); !errors.Is(err, ErrNoModel) {
+		t.Errorf("with no model = %v", err)
+	}
+	w.Extractor = x
+	f.pages["3"] = "<p></p>"
+	if err := w.ReadArticle(ctx, third); !errors.Is(err, ErrNothingToRead) {
+		t.Errorf("an empty page = %v", err)
+	}
+	if _, state, attempts, _, _ := s.ArticleState("oss", "3"); state != store.ArticlePending || attempts != 0 {
+		t.Errorf("third article = %q after %d attempts, want pending and untried", state, attempts)
 	}
 }

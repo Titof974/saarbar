@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -19,7 +20,10 @@ type Ollama struct {
 	// Context is how many tokens the model is asked to read at once; Ollama's own default
 	// otherwise, a few thousand.
 	Context int
-	HTTP    *http.Client
+	// KeepAlive is how long Ollama keeps the model loaded after a request, so that one
+	// unused for that long frees its memory; Ollama's own default, five minutes, otherwise.
+	KeepAlive time.Duration
+	HTTP      *http.Client
 }
 
 func (o *Ollama) Name() string { return "ollama:" + o.Model }
@@ -29,7 +33,7 @@ func (o *Ollama) Complete(ctx context.Context, r Request) (Answer, error) {
 	if o.Context > 0 {
 		options["num_ctx"] = o.Context
 	}
-	body, err := json.Marshal(map[string]any{
+	request := map[string]any{
 		"model": o.Model,
 		"messages": []map[string]string{
 			{"role": "system", "content": r.System},
@@ -38,7 +42,13 @@ func (o *Ollama) Complete(ctx context.Context, r Request) (Answer, error) {
 		"stream":  false,
 		"format":  r.Schema,
 		"options": options,
-	})
+	}
+	if o.KeepAlive > 0 {
+		// In seconds: Ollama reads a number as seconds, where a string would need its own
+		// spelling of a duration.
+		request["keep_alive"] = int64(o.KeepAlive / time.Second)
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -58,7 +68,11 @@ func (o *Ollama) Complete(ctx context.Context, r Request) (Answer, error) {
 		return Answer{}, err
 	}
 	if res.StatusCode != http.StatusOK {
-		return Answer{}, fmt.Errorf("ollama answered %s: %s", res.Status, bytes.TrimSpace(raw))
+		err := fmt.Errorf("ollama answered %s: %s", res.Status, bytes.TrimSpace(raw))
+		if res.StatusCode == http.StatusTooManyRequests {
+			err = limited(err)
+		}
+		return Answer{}, err
 	}
 	var answer struct {
 		Message struct {

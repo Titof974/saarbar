@@ -202,6 +202,10 @@ exploitation:
 #     - {name: aikido, url: "https://www.aikido.dev/blog/rss.xml"}
 #   # Unset, only the articles naming an installed package are read by the model.
 #   # prefilter: false
+#   # The browser service, which reads a feed or an article's page through a real browser
+#   # when the site turns a plain request away: the compose file's browser profile, read
+#   # even when the sources are the settings page's.  Unset, none is asked.
+#   # browser: http://browser:8099
 #   # What the model reads per period, at most; past it, the rest waits, pending, for the
 #   # next period.  Unset, no bound.
 #   # budget:

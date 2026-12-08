@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/families"
-	"github.com/canarytech-io/saarbar/internal/fetch"
+	"github.com/canarytech-io/saarbar/internal/llm"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -49,8 +49,12 @@ type Budget struct {
 // cycle is what one reading of the sources has spent, and what it has handled, within the
 // budget and the prefilter it reads with.
 type cycle struct {
-	budget                     Budget
-	prefilter                  bool
+	budget    Budget
+	prefilter bool
+	// gap is the least time between two requests to the model, from the rate.
+	gap time.Duration
+	// refused counts the readings the server refused for now.
+	refused                    int
 	articles, tokens, deferred int
 	// unread counts the articles left pending for want of a model.
 	unread  int
@@ -60,7 +64,8 @@ type cycle struct {
 // spent reports whether the cycle has used its budget.
 func (c *cycle) spent() bool {
 	b := c.budget
-	return (b.Articles > 0 && c.articles >= b.Articles) || (b.Tokens > 0 && c.tokens >= b.Tokens)
+	return (b.Articles > 0 && c.articles >= b.Articles) || (b.Tokens > 0 && c.tokens >= b.Tokens) ||
+		c.refused >= maxRefusals
 }
 
 // Source is a feed of articles.
@@ -89,12 +94,27 @@ type Watcher struct {
 	Period    time.Duration
 	// Budget bounds what each cycle asks of the model.
 	Budget Budget
+	// Browser reads a page through a real browser when a site refuses a plain request; nil
+	// where there is none.
+	Browser interface {
+		Read(ctx context.Context, address string, limit int64) ([]byte, error)
+	}
+	// RatePerMinute bounds how many requests a minute the model is sent; zero is none.
+	RatePerMinute int
 	// Similar tells how alike two articles' accounts are, by their embeddings; nil when
 	// none are made, and families are grouped without it.
 	Similar func(a, b int64) (float64, bool)
 
 	// mu keeps a cycle and an ingestion from running at once, the budget being theirs.
 	mu sync.Mutex
+	// paceMu keeps asked and backoff, which a reading asked for at once shares with a cycle.
+	paceMu sync.Mutex
+	// asked is when the model was last sent a request, which the rate is kept from, and
+	// backoff how long the next waits after the server refused for now.
+	asked   time.Time
+	backoff time.Duration
+	// wait holds a request back for the time given; nil waits on a timer.  A test replaces it.
+	wait func(context.Context, time.Duration) error
 	// wake cuts a wait for the next reading short, made at the first Wake or Run.
 	wake     chan struct{}
 	wakeOnce sync.Once
@@ -113,17 +133,20 @@ func (w *Watcher) Poll(ctx context.Context) error {
 	settings := w.settings()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := &cycle{budget: settings.Budget, prefilter: settings.Prefilter, handled: map[int64]bool{}}
+	c := &cycle{budget: settings.Budget, prefilter: settings.Prefilter, gap: gap(settings.RatePerMinute),
+		handled: map[int64]bool{}}
 	var failures []error
 	for _, src := range settings.Sources {
-		items, err := w.read(ctx, src, m, c)
+		items, unread, err := w.read(ctx, src, m, c)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		// The source failed only when its feed could not be read.  An article the model
+		// failed to read is its own, kept on it with why, and its source is not failing.
 		if rerr := w.Store.RecordSourceReading(src.Name, items, err); rerr != nil {
 			failures = append(failures, fmt.Errorf("%s: recording its reading: %w", src.Name, rerr))
 		}
-		if err != nil {
+		if err := errors.Join(err, unread); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", src.Name, err))
 		}
 	}
@@ -200,40 +223,27 @@ func (w *Watcher) afford(c *cycle, id int64) bool {
 	return false
 }
 
-// read reads one source, and answers how many items its feed held.  Its articles are taken
-// oldest first, each once: an article is recorded when first seen, and read by the model
-// again only while it is pending.
-func (w *Watcher) read(ctx context.Context, src Source, m mentions, c *cycle) (int, error) {
+// read reads one source, and answers how many items its feed held, what failed among its
+// articles, and why the source itself could not be read.  Its articles are taken oldest
+// first, each once: an article is recorded when first seen, and read by the model again
+// only while it is pending.
+func (w *Watcher) read(ctx context.Context, src Source, m mentions, c *cycle) (items int, unread, err error) {
 	first, err := w.Store.SourceSeen(src.Name)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	items, err := w.Feed(ctx, src.URL)
+	feed, err := w.Feed(ctx, src.URL)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	slices.Reverse(items)
+	slices.Reverse(feed)
 	// The first reading of a source records what is older than a few days as seen.
 	var baseline time.Time
 	if !first {
 		baseline = time.Now().Add(-firstWindow)
 	}
-	_, err = w.ingest(ctx, src, items, m, c, baseline)
-	return len(items), err
-}
-
-// Feed reads a feed's items, as they come: what a source's address is checked with before
-// it is kept.  A document that is no RSS, RDF or Atom feed, such as the page a moved feed
-// sends to, is an error rather than a feed of nothing.
-func (w *Watcher) Feed(ctx context.Context, url string) ([]Item, error) {
-	body, err := fetch.Read(ctx, w.HTTP, url, 16<<20)
-	if err != nil {
-		return nil, err
-	}
-	if !IsFeed(body) {
-		return nil, ErrNoFeed
-	}
-	return ParseFeed(body)
+	_, unread = w.ingest(ctx, src, feed, m, c, baseline)
+	return len(feed), unread, nil
 }
 
 // ingest takes a source's items, oldest first: each is recorded when first seen, those
@@ -319,7 +329,9 @@ func (w *Watcher) Ingest(ctx context.Context, src Source, items []Item, budget B
 		}
 	}
 	slices.SortStableFunc(kept, func(a, b Item) int { return a.Published.Compare(b.Published) })
-	c := &cycle{budget: budget, prefilter: w.settings().Prefilter, handled: map[int64]bool{}}
+	settings := w.settings()
+	c := &cycle{budget: budget, prefilter: settings.Prefilter, gap: gap(settings.RatePerMinute),
+		handled: map[int64]bool{}}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	ids, err := w.ingest(ctx, src, kept, newMentions(names), c, time.Time{})
@@ -334,7 +346,7 @@ func (w *Watcher) Ingest(ctx context.Context, src Source, items []Item, budget B
 func (w *Watcher) text(ctx context.Context, item Item) (string, []string) {
 	text, links := item.Text, item.Links
 	if !item.Full && len(text) < shortText && strings.HasPrefix(item.URL, "http") {
-		page, err := fetch.Read(ctx, w.HTTP, item.URL, 8<<20)
+		page, err := w.get(ctx, item.URL, 8<<20)
 		if err != nil {
 			w.Log.Warn("reading an article's page", "url", item.URL, "err", err)
 		} else if t := Text(string(page)); len(t) > len(text) {
@@ -421,13 +433,26 @@ func (w *Watcher) group() error {
 // extract has the model read an article, then matches what it read.  What the reading
 // cost counts against the cycle's budget whatever came of it.
 func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, text string, c *cycle) error {
+	if err := w.pace(ctx, c.gap); err != nil {
+		return err
+	}
 	started := time.Now()
 	e, err := w.Extractor.Extract(ctx, input(src.Name, item, text))
 	if errors.Is(err, ErrNoModel) {
-		// Nothing was asked of a model, so nothing is counted against the budget or the
-		// article's attempts: it stays pending until the task is given a model.
+		// Nothing was asked of a model, so nothing is counted against the budget, the
+		// article's attempts or the rate: it stays pending until the task is given a model.
 		c.unread++
 		return nil
+	}
+	refused := errors.Is(err, llm.ErrRateLimited)
+	w.sent(started, refused)
+	if refused && ctx.Err() == nil {
+		// Nothing is wrong with the article: it stays pending, no attempt counted, and the
+		// next request waits longer.  The others go on.
+		c.refused++
+		w.Log.Warn("the model server refused to read an article for now: it waits", "source", src.Name,
+			"url", item.URL, "extractor", w.Extractor.Name(), "err", err)
+		return w.Store.ArticleRefused(id, err)
 	}
 	c.articles++
 	c.tokens += e.Usage.Tokens()
