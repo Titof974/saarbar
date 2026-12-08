@@ -220,3 +220,64 @@ func TestAServerWithoutSettings(t *testing.T) {
 		t.Errorf("the page = %d", res.StatusCode)
 	}
 }
+
+func TestAnAdminGivesATaskModelsToFallBackOn(t *testing.T) {
+	w := settingsServer(t, true, true)
+	res, raw := w.send(t, owner, "POST", "/v1/settings/providers", `{"name": "Local", "kind": "ollama", "url": "`+w.models.URL+`"}`)
+	if res.StatusCode != 201 {
+		t.Fatalf("adding Ollama = %d: %s", res.StatusCode, raw)
+	}
+	var local store.ModelProvider
+	json.Unmarshal(raw, &local)
+	res, raw = w.send(t, owner, "POST", "/v1/settings/providers", `{"name": "Anthropic", "kind": "anthropic"}`)
+	if res.StatusCode != 201 {
+		t.Fatalf("adding Anthropic = %d: %s", res.StatusCode, raw)
+	}
+	var cloud store.ModelProvider
+	json.Unmarshal(raw, &cloud)
+
+	res, raw = w.send(t, owner, "PUT", "/v1/settings/tasks/answer_questions", `{"provider": `+itoa(local.ID)+
+		`, "model": "qwen3:30b-a3b", "fallbacks": [{"provider": `+itoa(cloud.ID)+`, "model": "claude-sonnet-5-5"}]}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("giving the answers a fallback = %d: %s", res.StatusCode, raw)
+	}
+	var settings models.Settings
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	if f := settings.Tasks[1].Fallbacks; len(f) != 1 || f[0].Model != "claude-sonnet-5-5" || f[0].ProviderName != "Anthropic" {
+		t.Errorf("fallbacks = %+v", f)
+	}
+	res, raw = w.send(t, owner, "PUT", "/v1/settings/tasks/embeddings", `{"provider": `+itoa(local.ID)+
+		`, "model": "nomic-embed-text", "fallbacks": [{"provider": `+itoa(local.ID)+`, "model": "other"}]}`)
+	if res.StatusCode != 400 {
+		t.Errorf("embeddings with a fallback = %d: %s, want 400", res.StatusCode, raw)
+	}
+	res, raw = w.send(t, owner, "DELETE", "/v1/settings/providers/"+itoa(cloud.ID), "")
+	if res.StatusCode != 409 {
+		t.Errorf("removing a provider a task falls back on = %d: %s, want 409", res.StatusCode, raw)
+	}
+
+	res, raw = w.send(t, owner, "GET", "/settings", "")
+	for _, text := range []string{`class="model-fallback" data-task="answer_questions"`, `value="claude-sonnet-5-5"`,
+		`<template class="fallback-row" data-task="read_articles">`, `class="add-fallback btn"`} {
+		if !strings.Contains(string(raw), text) {
+			t.Errorf("the page lacks %q", text)
+		}
+	}
+	if strings.Contains(string(raw), `<template class="fallback-row" data-task="embeddings">`) {
+		t.Error("the page offers embeddings a fallback")
+	}
+
+	events, err := w.store.AuditEvents(20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range events {
+		found = found || strings.Contains(e.Detail, "falling back on claude-sonnet-5-5 of provider "+itoa(cloud.ID))
+	}
+	if !found {
+		t.Error("the audit log does not say what the task falls back on")
+	}
+}

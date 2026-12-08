@@ -134,3 +134,58 @@ func TestASeedNamingNoProviderIsUndone(t *testing.T) {
 		t.Error("two providers of one name were seeded")
 	}
 }
+
+func TestATaskKeepsItsFallbacksInOrder(t *testing.T) {
+	s := open(t)
+	local, err := s.AddModelProvider(ModelProvider{Name: "Local", Kind: "ollama", CreatedBy: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloud, err := s.AddModelProvider(ModelProvider{Name: "Cloud", Kind: "openai", CreatedBy: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := ModelTask{Task: "read_articles", Provider: local.ID, Model: "gpt-oss:20b", UpdatedBy: "ana",
+		Fallbacks: []ModelFallback{{Provider: cloud.ID, Model: "big"}, {Provider: local.ID, Model: "small"}}}
+	if err := s.SetModelTask(task); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := s.ModelTasks()
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("tasks = %+v, %v", tasks, err)
+	}
+	if f := tasks[0].Fallbacks; len(f) != 2 || f[0].ProviderName != "Cloud" || f[0].Model != "big" ||
+		f[1].ProviderName != "Local" || f[1].Model != "small" {
+		t.Errorf("fallbacks = %+v, want Cloud's big then Local's small", f)
+	}
+
+	// A provider a task only falls back on is in use all the same.
+	if err := s.DeleteModelProvider(cloud.ID); !errors.Is(err, ErrInUse) {
+		t.Errorf("removing a provider a task falls back on = %v, want ErrInUse", err)
+	}
+	// A fallback on a provider that is not keeps nothing of the change.
+	task.Fallbacks = []ModelFallback{{Provider: 99, Model: "gone"}}
+	if err := s.SetModelTask(task); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a fallback on a provider that is not = %v, want ErrNotFound", err)
+	}
+	if tasks, _ := s.ModelTasks(); len(tasks[0].Fallbacks) != 2 {
+		t.Errorf("a refused change left the fallbacks %+v", tasks[0].Fallbacks)
+	}
+	// Setting the task again replaces its fallbacks.
+	task.Fallbacks = []ModelFallback{{Provider: local.ID, Model: "small"}}
+	if err := s.SetModelTask(task); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := s.ModelTasks(); len(tasks[0].Fallbacks) != 1 || tasks[0].Fallbacks[0].Model != "small" {
+		t.Errorf("fallbacks after a change = %+v", tasks[0].Fallbacks)
+	}
+	if err := s.DeleteModelProvider(cloud.ID); err != nil {
+		t.Errorf("removing a provider no task uses any more: %v", err)
+	}
+	if err := s.ClearModelTask("read_articles"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteModelProvider(local.ID); err != nil {
+		t.Errorf("removing the provider of a cleared task and its fallback: %v", err)
+	}
+}

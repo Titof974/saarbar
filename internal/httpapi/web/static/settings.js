@@ -18,18 +18,21 @@
     return served.get(id);
   }
 
+  // A model's menu fills from what its provider serves.
+  const filler = (provider, list) => () => {
+    list.replaceChildren();
+    if (!provider.value) return;
+    catalog(provider.value).then((names) => {
+      list.replaceChildren(...names.map((n) => Object.assign(document.createElement("option"), {value: n})));
+    }).catch(() => {});
+  };
+  let lists = 0;
+
   for (const row of document.querySelectorAll("tr.model-task")) {
     const task = row.dataset.task;
     const provider = row.querySelector("select[name=provider]");
     const model = row.querySelector("input[name=model]");
-    const list = row.querySelector("datalist");
-    const fill = () => {
-      list.replaceChildren();
-      if (!provider.value) return;
-      catalog(provider.value).then((names) => {
-        list.replaceChildren(...names.map((n) => Object.assign(document.createElement("option"), {value: n})));
-      }).catch(() => {});
-    };
+    const fill = filler(provider, row.querySelector("datalist"));
     // An Ollama is told how long to keep the model loaded once unused.
     const keepAlive = row.querySelector("input[name=keep_alive]");
     const unloads = () => {
@@ -66,6 +69,32 @@
     };
     model.addEventListener("change", () => { route && (route.dataset.chosen = ""); upstreams(false); });
     upstreams(false);
+    // The models the task falls back on, in order, a row each under it.  A row added or
+    // removed here is kept only on saving.
+    const fallbacks = () => [...document.querySelectorAll(`tr.model-fallback[data-task="${task}"]`)];
+    const add = row.querySelector(".add-fallback");
+    const limit = () => { if (add) add.disabled = fallbacks().length >= Number(add.dataset.max); };
+    const fallback = (tr) => {
+      const from = tr.querySelector("select[name=provider]");
+      const named = tr.querySelector("input[name=model]");
+      const menu = tr.querySelector("datalist");
+      menu.id = `models-${task}-fallback-${++lists}`;
+      named.setAttribute("list", menu.id);
+      const refill = filler(from, menu);
+      from.addEventListener("change", () => { named.value = ""; refill(); });
+      named.addEventListener("focus", refill, {once: true});
+      tr.querySelector(".remove-fallback").addEventListener("click", () => { tr.remove(); limit(); add?.focus(); });
+    };
+    fallbacks().forEach(fallback);
+    add?.addEventListener("click", () => {
+      const blank = document.querySelector(`template.fallback-row[data-task="${task}"]`).content.firstElementChild.cloneNode(true);
+      (fallbacks().at(-1) || row).after(blank);
+      fallback(blank);
+      limit();
+      blank.querySelector("select").focus();
+    });
+    limit();
+
     const save = row.querySelector(".save-task");
     save.addEventListener("click", () => {
       if (!provider.value) {
@@ -88,7 +117,10 @@
           options.upstream_only = route.querySelector("input[name=upstream_only]").checked;
         }
       }
-      send(save, "PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options});
+      // A row left without a provider falls back on nothing.
+      const chain = fallbacks().map((tr) => ({provider: Number(tr.querySelector("select[name=provider]").value),
+        model: tr.querySelector("input[name=model]").value.trim()})).filter((f) => f.provider);
+      send(save, "PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options, fallbacks: chain});
     });
   }
 

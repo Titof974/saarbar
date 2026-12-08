@@ -108,6 +108,20 @@ duration from a minute to a day, sent with each request in seconds: the model is
 its memory freed, once that long has passed without a request.  Unset, Ollama's own
 default holds, five minutes.
 
+Reading articles and answering questions may fall back on other models, five at most, in
+order, each a provider and a model: a request their own model refuses for now (429), fails
+(a 5xx), or that does not reach it, in time or at all, goes to the next, and the first that
+answers is taken.  A model that answers wrongly, or a request refused for its own sake, a
+4xx, goes to no other, and neither does one its caller gave up.  A fallback takes the task's
+reasoning effort, context and keep-alive; the upstream providers stay with the task's own
+model.  What every model asked cost is counted, and an article read, or an answer given, by
+a fallback names it, as `kind:model`, rather than the task's own.  When none answers, the
+error names each model and is the last one's: a refusal for now keeps an article pending,
+as it does without fallbacks.  A fallback whose key will not open is left out, and the
+settings page says so; a task whose own model cannot be used goes on with those it falls
+back on.  Embeddings fall back on none, since another model's vectors do not compare with
+those the index holds.
+
 A change applies at once, without a restart: each task asks for its model whenever it uses
 one.  A task left without a model is off.  An article waits, pending, counted against
 neither the period's budget nor its attempts, until reading articles has a model; a
@@ -147,14 +161,18 @@ configuration naming no model takes none, so a model named later is taken at tha
 `GET /v1/settings/models` answers the providers, without their keys, each task's model,
 and where the configuration differs.  `POST /v1/settings/providers` adds a provider, `PATCH`
 and `DELETE /v1/settings/providers/{id}` change it and remove it, a provider some task uses
-being refused 409.  A change leaves a key unsaid as it is, and an empty key removes it.
+or falls back on, being refused 409.  A change leaves a key unsaid as it is, and an empty key removes it.
 `GET /v1/settings/providers/{id}/models` asks the provider which models it serves, which
 tests it; a refusal answers its status and nothing the provider said, which may echo what
 was sent.  `GET /v1/settings/providers/{id}/upstreams?model=` asks an OpenAI-compatible
 provider which upstream providers serve a model, as OpenRouter lists them at
 `/models/{model}/endpoints`, each by its tag, its name and the share of requests it served
 in the last half hour; another server, which lists none, answers an empty list.  `PUT` and
-`DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.
+`DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.  `PUT` takes
+`fallbacks`, a list of `{provider, model}` in the order they are asked, which replaces those
+the task had: a request without it leaves the task falling back on none.  `GET` answers them
+under each task, with each provider's name.  The models a task falls back on are kept in the
+table `model_fallback`.
 
 Reading articles and answering questions through an OpenAI-compatible provider may name
 upstream providers, `upstream`, by their tags, in order, at most 20: each request then

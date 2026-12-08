@@ -1,6 +1,7 @@
 package articles
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -456,8 +457,11 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 	}
 	c.articles++
 	c.tokens += e.Usage.Tokens()
+	// The model that read it, which is another than the task's own where that one could
+	// not answer and the task fell back.
+	by := cmp.Or(e.Usage.By, w.Extractor.Name())
 	if w.Metrics != nil && ctx.Err() == nil {
-		family, _, _ := strings.Cut(w.Extractor.Name(), ":")
+		family, _, _ := strings.Cut(by, ":")
 		w.Metrics.LLMRequests.Inc(task, family, metrics.Result(err))
 		w.Metrics.LLMSeconds.Observe(time.Since(started).Seconds(), task, family)
 		w.Metrics.LLMTokens.Add(float64(e.Usage.InputTokens), task, "input")
@@ -468,17 +472,17 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 			return err
 		}
 		w.Log.Error("reading an article", "source", src.Name, "url", item.URL,
-			"extractor", w.Extractor.Name(), "err", err)
+			"extractor", by, "err", err)
 		if err := w.Store.ArticleFailed(id, err, maxAttempts); err != nil {
 			return err
 		}
 		return fmt.Errorf("%s: %w", item.URL, err)
 	}
-	if err := w.Store.ArticleExtracted(id, w.Extractor.Name(), PromptVersion, e); err != nil {
+	if err := w.Store.ArticleExtracted(id, by, PromptVersion, e); err != nil {
 		return err
 	}
 	w.Log.Info("article read", "source", src.Name, "url", item.URL, "vulnerability", e.Vulnerability,
-		"packages", len(e.Packages), "extractor", w.Extractor.Name(), "prompt", PromptVersion,
+		"packages", len(e.Packages), "extractor", by, "prompt", PromptVersion,
 		"model", e.Usage.Model, "tokens_in", e.Usage.InputTokens, "tokens_out", e.Usage.OutputTokens)
 	if !e.Vulnerability {
 		return nil

@@ -22,6 +22,32 @@ type limitedError struct{ error }
 
 func (e limitedError) Unwrap() []error { return []error{e.error, ErrRateLimited} }
 
+// ErrUnavailable is in the error of a model server that could not answer: it failed, with
+// a 5xx, or it was not reached, in time or at all.  Nothing is wrong with the request.
+var ErrUnavailable = errors.New("the model server could not answer")
+
+// unavailable marks a server's failure to answer, its message kept as it came.
+func unavailable(err error) error { return unavailableError{err} }
+
+type unavailableError struct{ error }
+
+func (e unavailableError) Unwrap() []error { return []error{e.error, ErrUnavailable} }
+
+// unreached marks a request that reached no answer, unless the caller gave it up: a
+// cancelled request is no fault of the server's.
+func unreached(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	return unavailable(err)
+}
+
+// Transient reports whether a request failed for the server's sake rather than its own: a
+// refusal for now, or a failure to answer.  Another model may well answer it.
+func Transient(err error) bool {
+	return errors.Is(err, ErrRateLimited) || errors.Is(err, ErrUnavailable)
+}
+
 // ErrNoModel is answered by a client that stands in for a model and has none: no model
 // is set for the task.
 var ErrNoModel = errors.New("no model is set for this task")

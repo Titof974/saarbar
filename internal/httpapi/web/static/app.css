@@ -751,6 +751,10 @@ form.new-project strong { margin-right: .5rem; }
 .model-tasks fieldset.upstreams legend { padding: 0; color: var(--muted); }
 .model-tasks .upstream-list { display: flex; flex-direction: column; gap: .15rem; margin: .2rem 0; }
 .model-tasks .failed { font-size: var(--text-sm); }
+/* A model the task falls back on sits under it, indented, joined to it by a dashed rule. */
+.model-tasks tr:has(+ tr.model-fallback) td { border-bottom-style: dashed; }
+.model-tasks .fallback-when { padding-left: 1.5rem; font-size: var(--text-sm); }
+.model-tasks .add-fallback { display: block; margin-top: .4rem; }
 .provider-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .75rem; }
 .provider { padding: .8rem 1rem; display: flex; flex-direction: column; gap: .5rem; }
 .provider h3 { margin: 0; font-size: var(--text-base); display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
@@ -835,6 +839,7 @@ form.new-project strong { margin-right: .5rem; }
   .grid.model-tasks td, .grid.model-tasks td.action { border: 0; padding: .3rem .75rem; text-align: left; overflow-wrap: anywhere; }
   .model-tasks tr { padding: .5rem 0; border-top: 1px solid var(--line); }
   .model-tasks tr:first-child { border-top: 0; }
+  .model-tasks tr.model-fallback { border-top-style: dashed; }
   .model-tasks select, .model-tasks input[name="model"] { width: 100%; min-width: 0; box-sizing: border-box; }
 }
 /* A group is a box of its own, its members as chips each with the button that takes them out. */
