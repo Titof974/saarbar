@@ -4,6 +4,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
+- The image carries the OCI labels naming it, its source, its licence and its version, so a registry or an image scanner can lead back to the repository.
 - A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
 
 ## 2026-12-04: first public release
