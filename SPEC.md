@@ -1509,6 +1509,19 @@ reaches git through its environment, as a header configured for `https://github.
 alone: no other remote receives it, and it is written neither into a checkout nor onto a
 command line.
 
+### Tables
+
+Every table of data sorts and filters the same way.  A button beside each heading sorts the
+rows by its column, and again in the other order: by time, by number, by severity from the
+gravest, or by text, an empty cell last.  The row under the headings filters it, from two
+rows up: a menu for a column of at most eight values, each short, which matches one whole,
+and a field for the others, which matches any part of a cell.  While a filter is set, the
+table says how many rows it shows of how many, with a way to clear them.  A table a script
+fills, or fills again, keeps its filters, whose menus take the values it holds; its own
+order stands until a heading is pressed.  A row that unfolds under another sorts and hides
+with it.  The findings of a check sort and filter by rules of their own, and a table of
+controls, such as the models', has none of this.
+
 ### Typography
 
 Every page sets these in a fixed-width font:
@@ -1651,10 +1664,14 @@ stands on those panels too.
 
 That result shows:
 - The overall number of vulnerabilities for each level, regardless of the ecosystem.
-- One tab per ecosystem (npm, crates.io, etc), with each tab containing a table listing
-  the vulnerabilities reported by the check for this ecosystem.  The ecosystem chosen
-  holds as the reader moves along the timeline, a check that does not report it falling
-  back to its first.
+- One table of every vulnerability the check reported, whatever its ecosystem: its
+  severity, package, ecosystem, version installed, fixed version, advisory, source and
+  summary.  Nothing is filtered when the page opens.  A heading sorts the table by its
+  column, the gravest first on a tie, and the row under the headings filters it, column by
+  column: a menu for the severity and the ecosystem, a field matching any part of the
+  package, the versions, the advisory and its aliases, the source or the summary.  The
+  filters and the sort hold as the reader moves along the timeline, and the table says how
+  many findings of the check they show.
 
 In that table a vulnerability the previous succeeded check of the branch did not report is
 marked `NEW`, and one it did report is marked with nothing.  One the previous check

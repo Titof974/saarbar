@@ -50,8 +50,9 @@ theme, as the pages do.
 
 ### A branch, check by check
 
-Each branch has its findings by package, with the version installed, the one that fixes it
-and how likely it is to be exploited, under a timeline of its checks.  A check can be read
+Each branch has its findings in one table to sort and filter by severity, package,
+ecosystem, version, advisory, source or summary, with the version that fixes each and how
+likely it is to be exploited, under a timeline of its checks.  A check can be read
 again as it was, compared with the one before, or downloaded as a CycloneDX or SPDX SBOM.
 
 <picture>

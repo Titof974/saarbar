@@ -1,5 +1,5 @@
 // Dashboard for one branch: a timeline of checks that pages backwards as it is scrolled,
-// and the result of the selected check, split by ecosystem.
+// and the result of the selected check, its findings in a table to sort and filter.
 const {repository, branch, commitBase, fixedVersion} = JSON.parse(document.getElementById('page-data').textContent);
 const base = `/v1/vulns/${encodeURIComponent(repository)}/${encodeURIComponent(branch)}`;
 const points = document.getElementById('points');
@@ -16,7 +16,11 @@ let poll = null;        // the timer following it, null when nothing is in progr
 let nextBefore = null;   // the queued_at the next page starts at, null once exhausted
 let loading = false;
 let selected = null;
-let ecosystem = null;
+// What the findings table is filtered and sorted by.  Both outlive the check, so that moving
+// along the timeline reads the same findings through the branch's history; nothing is
+// filtered when the page opens, so that no finding hides behind a choice not made.
+const filters = {severity: '', package: '', ecosystem: '', version: '', fixed: '', advisory: '', source: '', summary: ''};
+let sorting = {key: 'severity', down: false};
 // Selecting twice in quick succession leaves two requests in flight; only the newest may
 // render, whichever returns first.
 let selection = 0;
@@ -307,7 +311,7 @@ async function loadPage() {
 }
 
 // One button for the branch, moved into whichever panel is drawn rather than built with
-// it: an ecosystem tab and the suppressed-findings box redraw the panel too, and a button
+// it: the suppressed-findings box redraws the panel too, and a button
 // built afresh would come back enabled under a check that is still running.
 const trigger = el('button', {class: 'trigger', type: 'button', text: 'check now'});
 trigger.addEventListener('click', async () => {
@@ -510,34 +514,8 @@ function render(data) {
   parts.push(meta);
   if (c.status === 'succeeded') parts.push(changesOf(c));
 
-  const ecosystems = data.ecosystems ?? [];
-  if (ecosystems.length > 0) {
-    // The ecosystem chosen outlives the check: moving along the timeline is reading one
-    // ecosystem through the branch's history.  A check that does not report it falls back
-    // to its first, and the choice stands for whichever check reports it next.
-    const shown = ecosystems.includes(ecosystem) ? ecosystem : ecosystems[0];
-    const tabs = el('div', {class: 'tabs'});
-    for (const e of ecosystems) {
-      const b = el('button', {class: e === shown ? 'on' : '', text: e});
-      b.addEventListener('click', () => { ecosystem = e; render(data); });
-      tabs.append(b);
-    }
-    // The findings are read a package at a time, or an advisory at a time; the browser
-    // keeps the choice.
-    const by = el('div', {class: 'segmented grouping', role: 'group', 'aria-label': 'list the findings'});
-    for (const [value, text] of [['package', 'by package'], ['advisory', 'by advisory']]) {
-      const b = el('button', {type: 'button', 'aria-pressed': String(grouping === value), text});
-      b.addEventListener('click', () => {
-        grouping = value;
-        try { localStorage.setItem('findings-grouping', value); } catch {}
-        render(data);
-      });
-      by.append(b);
-    }
-    tabs.append(by);
-    parts.push(tabs);
-    parts.push(table(data.findings, shown));
-  }
+  // Every finding the check reported, whatever its ecosystem, in one table to sort and filter.
+  if ((data.findings ?? []).length > 0) parts.push(findingsTable(data.findings));
   result.replaceChildren(...parts);
 }
 
@@ -703,13 +681,7 @@ function heading(h, i) {
   return th;
 }
 
-// grouping is how the findings are listed: a row a package, its advisories under it, or a
-// row an advisory.
-let grouping = 'package';
-try { grouping = localStorage.getItem('findings-grouping') === 'advisory' ? 'advisory' : 'package'; } catch {}
-
-// compareVersions orders two versions by their numbers, then their text: enough to say which
-// of a package's fixes is the highest, the one that clears every advisory listed.
+// compareVersions orders two versions by their numbers, then their text.
 function compareVersions(a, b) {
   const pa = a.split(/[^0-9]+/).filter(Boolean).map(Number), pb = b.split(/[^0-9]+/).filter(Boolean).map(Number);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -719,12 +691,29 @@ function compareVersions(a, b) {
   return a.localeCompare(b);
 }
 
+// The columns of the findings table: what each shows, what its filter matches, and how it
+// sorts.  A filter is a menu where the values are few, a field where they are not.
+const COLUMNS = [
+  {key: 'mark', title: ''},
+  {key: 'severity', title: 'Severity', menu: true, text: (f) => f.severity,
+    order: (a, b) => (a.ignored - b.ignored) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity)},
+  {key: 'package', title: 'Package', text: (f) => f.package},
+  {key: 'ecosystem', title: 'Ecosystem', menu: true, text: (f) => f.ecosystem},
+  {key: 'version', title: 'Installed', text: (f) => f.version, order: (a, b) => compareVersions(a.version, b.version)},
+  {key: 'fixed', title: 'Fixed in', text: (f) => f.fixed_version ?? '',
+    order: (a, b) => compareVersions(a.fixed_version ?? '', b.fixed_version ?? '')},
+  {key: 'advisory', title: 'Advisory', text: (f) => [f.osv_id, ...(f.aliases ?? [])].join(' '),
+    order: (a, b) => a.osv_id.localeCompare(b.osv_id)},
+  {key: 'source', title: 'Source', text: (f) => f.source_path ?? ''},
+  {key: 'summary', title: 'Summary', text: (f) => f.summary ?? ''},
+];
+
 function findingRow(f) {
-  const hidden = f.ignored && !showIgnored;
-  return el('tr', {class: f.ignored ? `suppressed${hidden ? ' hidden' : ''}` : ''},
+  return el('tr', {class: f.ignored ? 'suppressed' : ''},
     el('td', {}, mark(f)),
     el('td', {}, severityCell(f)),
     el('td', {class: 'mono', text: f.package}),
+    el('td', {class: 'ecosystem', text: f.ecosystem}),
     el('td', {class: 'version', text: f.version}),
     el('td', {class: 'version', text: f.fixed_version ?? '—'}),
     el('td', {}, el('a', {href: `/threats/${encodeURIComponent(f.osv_id)}`}, f.osv_id),
@@ -734,73 +723,99 @@ function findingRow(f) {
     el('td', {text: f.summary ?? ''}));
 }
 
-// packageTable lists a row a package: the worst of its advisories, its versions installed,
-// how many advisories, the version that clears them all, the likeliest exploited, and its
-// lockfiles; a click unfolds its advisories under it.
-function packageTable(listed) {
-  const groups = new Map();
-  for (const f of listed) groups.set(f.package, [...(groups.get(f.package) ?? []), f]);
-  const rank = (f) => (f.ignored ? 9 : LEVELS.indexOf(f.severity));
-  const t = el('table', {class: 'grid by-package'});
-  t.append(el('thead', {}, el('tr', {},
-    ...['', 'Severity', 'Package', 'Installed', 'Advisories', 'Fixed in', 'EPSS', 'Source'].map(heading))));
-  const body = el('tbody');
-  const ordered = [...groups.values()].sort((a, b) =>
-    Math.min(...a.map(rank)) - Math.min(...b.map(rank)) || a[0].package.localeCompare(b[0].package));
-  for (const fs of ordered) {
-    const active = fs.filter((f) => !f.ignored);
-    if (!active.length && !showIgnored) continue;
-    const worstOne = [...fs].sort((a, b) => rank(a) - rank(b))[0];
-    const versions = [...new Set(fs.map((f) => f.version))].sort(compareVersions);
-    const fixes = fs.map((f) => f.fixed_version).filter(Boolean).sort(compareVersions);
-    const epss = Math.max(0, ...fs.map((f) => f.exploitation?.epss?.score ?? 0));
-    const unfold = el('button', {type: 'button', class: 'unfold', 'aria-expanded': 'false',
-      'aria-label': `show the advisories of ${fs[0].package}`});
-    unfold.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-    const marks = el('span', {class: 'mark'});
-    if (fs.some((f) => f.new && !f.ignored)) marks.append(el('span', {class: 'new', title: 'not reported by the previous check', text: 'NEW'}));
-    if (fs.some((f) => f.exploitation?.kev)) marks.append(el('span', {class: 'kev', text: 'EXPL'}));
-    const row = el('tr', {class: `package-row${active.length ? '' : ' suppressed'}`},
-      el('td', {}, unfold, marks),
-      el('td', {}, severityCell(worstOne)),
-      el('td', {class: 'mono package'}, el('strong', {text: fs[0].package})),
-      el('td', {class: 'version', text: versions.join(', ')}),
-      el('td', {class: 'num', text: String(active.length || fs.length)}),
-      el('td', {class: 'version', text: fixes.at(-1) ?? '—'}),
-      el('td', {class: 'num', text: epss ? percent(epss) : '—'}),
-      el('td', {class: 'num', text: [...new Set(fs.map((f) => f.source_path).filter(Boolean))].join(', ')}));
-    const inner = el('tr', {class: 'package-advisories', hidden: ''},
-      el('td', {colspan: '8'}, el('table', {class: 'grid compact'}, el('tbody', {}, ...fs.map(findingRow)))));
-    row.addEventListener('click', (e) => {
-      if (e.target.closest('a')) return;
-      const open = inner.hidden;
-      inner.hidden = !open;
-      row.classList.toggle('open', open);
-      unfold.setAttribute('aria-expanded', String(open));
-    });
-    body.append(row, inner);
+// findingsTable lists every finding of the check.  Its headings sort it, and the row under
+// them filters it, column by column; neither draws the rows again, so a field keeps its
+// focus as it is typed in.
+function findingsTable(findings) {
+  const rows = findings.map((f) => ({f, tr: findingRow(f)}));
+  // Its filters are its own, the severity sorting by level and the advisory matching its
+  // aliases, so the tools every other table takes leave it alone.
+  const t = el('table', {class: 'grid findings-table', 'data-plain': ''});
+  const titles = el('tr');
+  const fields = el('tr', {class: 'column-filters'});
+  const sorters = [];
+  for (const [i, col] of COLUMNS.entries()) {
+    const th = heading(col.title, i);
+    fields.append(el('td', {}, ...(col.key === 'mark' ? [] : [filterOf(col)])));
+    if (col.key !== 'mark') {
+      // The heading's text becomes the button that sorts by it, its icon kept before it.
+      for (const n of [...th.childNodes]) if (n.nodeType === Node.TEXT_NODE || n.tagName === 'A') n.remove();
+      const b = el('button', {type: 'button', class: 'sort', text: col.title});
+      b.addEventListener('click', () => {
+        sorting = {key: col.key, down: sorting.key === col.key ? !sorting.down : false};
+        apply();
+      });
+      th.append(b);
+      if (col.key === 'fixed') th.append(' ', el('a', {class: 'term', href: '/glossary#fixed-version', title: fixedVersion}, '?'));
+      sorters.push([th, col.key]);
+    }
+    titles.append(th);
   }
+  t.append(el('thead', {}, titles, fields));
+  const body = el('tbody');
+  const none = el('tr', {class: 'none'}, el('td', {colspan: String(COLUMNS.length), class: 'muted'}));
   t.append(body);
-  return el('div', {class: 'wrap findings'}, t);
-}
+  const shown = el('span', {class: 'muted'});
+  const clear = el('button', {type: 'button', class: 'trigger', text: 'clear the filters'});
+  clear.addEventListener('click', () => {
+    for (const k of Object.keys(filters)) filters[k] = '';
+    for (const input of fields.querySelectorAll('input, select')) input.value = '';
+    apply();
+  });
 
-function table(findings, only) {
-  const listed = findings.filter((f) => f.ecosystem === only);
-  // A header over nothing is sized by the header alone, so its columns land nowhere near
-  // where a populated table puts them.  Say what the ecosystem holds instead.
-  if (!listed.some((f) => showIgnored || !f.ignored)) {
-    return el('p', {class: 'muted empty',
-      text: 'Every vulnerability of this ecosystem is suppressed by the configuration.'});
+  function filterOf(col) {
+    const label = `filter by ${col.title.toLowerCase()}`;
+    if (col.menu) {
+      const values = [...new Set(findings.map(col.text))].sort((a, b) =>
+        col.key === 'severity' ? LEVELS.indexOf(a) - LEVELS.indexOf(b) : a.localeCompare(b));
+      const select = el('select', {'aria-label': label}, el('option', {value: ''}, 'any'),
+        ...values.map((v) => el('option', {value: v}, v)));
+      // A value the check does not report stays chosen, matching nothing, rather than be
+      // dropped behind the reader's back.
+      if (filters[col.key] && !values.includes(filters[col.key])) {
+        select.append(el('option', {value: filters[col.key]}, filters[col.key]));
+      }
+      select.value = filters[col.key];
+      select.addEventListener('change', () => { filters[col.key] = select.value; apply(); });
+      return select;
+    }
+    const input = el('input', {type: 'search', 'aria-label': label, placeholder: 'any', autocomplete: 'off', spellcheck: 'false'});
+    input.value = filters[col.key];
+    input.addEventListener('input', () => { filters[col.key] = input.value; apply(); });
+    return input;
   }
-  if (grouping === 'package') return packageTable(listed);
-  const t = el('table', {class: 'grid'});
-  t.append(el('thead', {}, el('tr', {},
-    ...['', 'Severity', 'Package', 'Installed', 'Fixed in', 'Advisory', 'Source', 'Summary']
-      .map(heading))));
-  const body = el('tbody');
-  for (const f of listed) body.append(findingRow(f));
-  t.append(body);
-  return el('div', {class: 'wrap findings'}, t);
+
+  function apply() {
+    const col = COLUMNS.find((c) => c.key === sorting.key) ?? COLUMNS[1];
+    const order = col.order ?? ((a, b) => col.text(a).localeCompare(col.text(b)));
+    // A tie keeps the gravest first, then the package's name, whatever the column sorted.
+    const then = (a, b) => COLUMNS[1].order(a, b) || a.package.localeCompare(b.package);
+    const sorted = [...rows].sort((x, y) => (sorting.down ? -1 : 1) * order(x.f, y.f) || then(x.f, y.f));
+    let count = 0;
+    for (const {f, tr} of sorted) {
+      const match = (showIgnored || !f.ignored) && COLUMNS.every((c) => {
+        const want = filters[c.key];
+        if (!want || !c.text) return true;
+        return c.menu ? c.text(f) === want : c.text(f).toLowerCase().includes(want.trim().toLowerCase());
+      });
+      tr.hidden = !match;
+      if (match) count++;
+      body.append(tr);
+    }
+    const filtered = Object.values(filters).some(Boolean);
+    none.firstChild.textContent = filtered ? 'No finding matches these filters.'
+      : 'Every vulnerability of this check is suppressed by the configuration.';
+    if (count) none.remove(); else body.append(none);
+    shown.textContent = filtered ? `${count} of ${rows.length} findings` : `${count} finding${count === 1 ? '' : 's'}`;
+    clear.hidden = !filtered;
+    for (const [th, key] of sorters) {
+      th.setAttribute('aria-sort', key === sorting.key ? (sorting.down ? 'descending' : 'ascending') : 'none');
+    }
+  }
+  apply();
+  return el('div', {class: 'findings-block'},
+    el('div', {class: 'findings-count'}, shown, clear),
+    el('div', {class: 'wrap findings'}, t));
 }
 
 // Older checks lie to the left, so reaching that edge asks for the next page.

@@ -945,30 +945,43 @@ nav.branches > .swatch { width: 24px; height: 24px; border-radius: 6px; font-siz
   border-color: var(--on-border); background: var(--tab-on-bg);
   color: var(--fg);
 }
-/* Beside the ecosystems, whether the findings are listed by package or by advisory. */
-.tabs .grouping { margin-left: 1rem; }
-.tabs .grouping button { padding: .2rem .7rem; border: 0; border-radius: var(--field-radius); background: none;
-  color: var(--muted); font-size: .82rem; }
-.tabs .grouping button[aria-pressed="true"] { color: var(--fg); background: var(--button-bg); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
-/* By package, a row a package, its advisories unfolding under it. */
-.by-package .package-row { cursor: pointer; }
-.by-package .package-row:hover, .by-package .package-row.open { background: var(--subtle); }
-.by-package th, .by-package .package-row td:first-child, .by-package td.package { white-space: nowrap; }
-.by-package button.unfold { width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--field-radius); display: inline-flex;
-  align-items: center; justify-content: center; vertical-align: middle; background: none; color: var(--muted); cursor: pointer; }
-.by-package button.unfold svg { width: 13px; height: 13px; transition: transform .15s; }
-.by-package .package-row.open button.unfold svg { transform: rotate(90deg); }
-.by-package .package-advisories > td { padding: 0 0 .4rem 2rem; background: var(--subtle); }
-.by-package .package-advisories table { width: 100%; }
-/* Under its package, an advisory leaves out the package, the version installed and the
-   lockfile, which its row already shows, so that the summary has the room. */
-.package-advisories td:nth-child(3), .package-advisories td:nth-child(4), .package-advisories td:nth-child(7) { display: none; }
-.package-advisories td:nth-child(5) { text-align: left; white-space: nowrap; }
-.package-advisories td:nth-child(8) { white-space: normal; min-width: 14rem; }
-@media (prefers-reduced-motion: reduce) { .by-package button.unfold svg { transition: none; } }
+/* The findings of a check: how many are shown, then the table, whose second heading row
+   filters it, a field or a menu a column, and whose headings sort it. */
+.findings-count, .table-count { display: flex; justify-content: center; align-items: center; gap: .75rem; margin: 1.25rem 0 .6rem; font-size: .85rem; }
+.findings-count .trigger[hidden], .table-count[hidden] { display: none; }
+.findings-table .sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit;
+  letter-spacing: inherit; cursor: pointer; white-space: nowrap; }
+.findings-table th[aria-sort="ascending"] .sort::after { content: " ↑"; }
+.findings-table th[aria-sort="descending"] .sort::after { content: " ↓"; }
+/* Every data table, the findings' too: a row under the headings filters it, a field or a
+   menu a column, in the dialogs' field. */
+tr.column-filters td { padding-top: .35rem; padding-bottom: .5rem; background: var(--subtle); }
+tr.column-filters[hidden] { display: none; }
+tr.column-filters input, tr.column-filters select {
+  width: 100%; min-width: 4.5rem; box-sizing: border-box; padding: .15rem .35rem; font: inherit; font-size: .8rem;
+  color: var(--fg); background: var(--float-field-bg); border: 1px solid var(--line); border-radius: var(--field-radius);
+}
+/* Beside each heading of a table the tools take, the button that sorts by it: two arrows
+   while it sorts nothing, the one of its order once it does. */
+.column-sort { border: 0; background: none; padding: 0 .2rem; margin-left: .15rem; font: inherit; font-size: .75rem;
+  color: var(--muted); cursor: pointer; vertical-align: baseline; }
+.column-sort::after { content: "⇅"; }
+th[aria-sort="ascending"] .column-sort::after { content: "↑"; color: var(--fg); }
+th[aria-sort="descending"] .column-sort::after { content: "↓"; color: var(--fg); }
+.column-sort:focus-visible { outline: 2px solid var(--accent); border-radius: 3px; }
+/* A table whose columns are fixed keeps them: its fields take the width of their column. */
+#list tr.column-filters input, #list tr.column-filters select,
+.threat-list tr.column-filters input, .threat-list tr.column-filters select { min-width: 0; }
+/* A row the filters leave out, whatever its page shows or hides of it otherwise. */
+tr.filtered-out { display: none; }
+.table-count + .wrap.inset { margin-top: 0; }
+.findings-table td.ecosystem { white-space: nowrap; }
+/* A summary is the longest text of a row, and takes the room it needs to read as a line. */
+.findings-table tbody td:last-child { min-width: 16rem; }
+.findings-table tr.none td { text-align: center; padding: 1rem; }
 /* The control that asks for a check, on both dashboards: the pill of the ecosystem tabs,
    dimmed the way a spent scroll arrow is while a check of its branch runs. */
-.trigger {
+.trigger, .table-clear {
   padding: .25rem .7rem; border: var(--button-border-width) solid var(--button-border);
   background: var(--button-bg);
   color: var(--fg); border-radius: var(--button-radius); cursor: pointer; font: inherit;
@@ -1214,21 +1227,21 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 }
 /* The shadow and the blur of the buttons; the pill buttons take a fill of their own under
    the pointer, except the selected tab, whose fill is the accent tint. */
-.trigger, #add, #sbom-open, .more, .tabs button, #timeline button.scroll, #confirm .actions button,
+.trigger, .table-clear, #add, #sbom-open, .more, .tabs button, #timeline button.scroll, #confirm .actions button,
 #adder .actions button, #notifier .actions button, #sbom-uploader .actions button, #icon-setter .actions button, #provider-setter .actions button, #notice button,
 .filters button, .graph-bar button, .research-form button, .inventory-search button,
 .ask button, .note-form button, .alert-form button, .triage-form button, button.follow,
 a.button, .callout button {
   box-shadow: var(--button-shadow); backdrop-filter: var(--button-blur);
 }
-.trigger:not([disabled]):hover, #add:hover, #sbom-open:hover, .more:hover, .tabs button:not(.on):hover,
+.trigger:not([disabled]):hover, .table-clear:hover, #add:hover, #sbom-open:hover, .more:hover, .tabs button:not(.on):hover,
 #timeline button.scroll:not([disabled]):hover, a.button:not(.primary):hover, .callout button:hover,
 .filters button:hover, .graph-bar button:hover, .research-form button:hover, .inventory-search button:hover, .ask button:hover, .note-form button:hover, .alert-form button:hover, .triage-form button:hover, button.follow:hover {
   background: var(--button-hover-bg);
 }
 /* A button held down takes the pressed fill and scale.  The buttons that delete keep their
    red. */
-.trigger:not([disabled]):active, #add:active, #sbom-open:active, .more:active, .tabs button:active,
+.trigger:not([disabled]):active, .table-clear:active, #add:active, #sbom-open:active, .more:active, .tabs button:active,
 #timeline button.scroll:not([disabled]):active,
 #confirm .actions button:not(.danger):not([disabled]):active,
 #adder .actions button:not([disabled]):active, #notifier .actions button:not([disabled]):active, #sbom-uploader .actions button:not([disabled]):active, #icon-setter .actions button:not([disabled]):active, #provider-setter .actions button:not([disabled]):active,
@@ -1335,7 +1348,6 @@ td.exploit { white-space: nowrap; }
 .wrap tbody tr:last-child td { background: none; }
 /* The findings table keeps its columns where they are whatever it shows.  A hidden
    suppressed finding is a collapsed row, which keeps its part in the column widths. */
-.findings tr.hidden { visibility: collapse; }
 /* An identifier or a path breaks where a line may break, and only a word that fits nowhere
    is split, which keeps a source path on two lines rather than filling each one to the
    character. */
@@ -2084,9 +2096,7 @@ a.unread { font-weight: 650; }
 .alert-form { display: inline-flex; gap: .4rem; }
 .alert-events { flex-basis: 100%; }
 .findings td { overflow-wrap: break-word; }
-/* The versions, installed and fixed, stand against the right edge of their column, under
-   their heading. */
-.findings th:nth-child(4), .findings td:nth-child(4),
-.findings th:nth-child(5), .findings td:nth-child(5) {
+/* The versions, installed and fixed, stand against the right edge of their column. */
+.findings tbody td:nth-child(5), .findings tbody td:nth-child(6) {
   text-align: right;
 }

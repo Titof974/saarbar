@@ -4,7 +4,8 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
-Nothing yet.
+- A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
+- Every table of data sorts by any column from a button beside its heading, and filters by any column from a row under the headings.
 
 ## 2026-12-04: first public release
 
