@@ -40,7 +40,7 @@ applyFolds();
 (() => {
   const table = document.getElementById("list");
   const body = () => document.getElementById("groups");
-  const busy = () => table.querySelector(".dot.running, tr[data-pending]") !== null;
+  const checking = () => table.querySelector(".dot.running, tr[data-pending]") !== null;
   const buttons = () => table.querySelectorAll("button.trigger");
   const key = (b) => `${b.dataset.repository}\n${b.dataset.branch}`;
   // When each branch was last asked for a check here.  A refresh already in flight when a
@@ -87,7 +87,7 @@ applyFolds();
     // A branch the filter or the pruning took leaves a row behind; dropping it here is what
     // lets the timer stop.
     for (const k of asked.keys()) if (!present.has(k)) asked.delete(k);
-    if (!busy() && asked.size === 0) stop();
+    if (!checking() && asked.size === 0) stop();
   }
 
   table.addEventListener("click", async (e) => {
@@ -129,30 +129,21 @@ applyFolds();
     }
   });
 
-  if (busy()) follow();
+  if (checking()) follow();
 })();
 
 // Stopping a branch's checks, and removing it.  Both change what the table holds, so the
 // answer is followed by reading it again from the server rather than editing rows here.
 (() => {
   const table = document.getElementById("list");
-  const dialog = document.getElementById("confirm");
-  const what = document.getElementById("confirm-what");
-  const confirmDelete = document.getElementById("confirm-delete");
-  let pending = null; // the branch the dialog is asking about
 
   const address = (b) =>
     `/v1/vulns/${encodeURIComponent(b.dataset.repository)}/${encodeURIComponent(b.dataset.branch)}`;
 
-  // Answers carrying nothing to say are still read, so a failure names itself.
-  const send = async (url, method) => {
-    const answer = await fetch(url, {method, credentials: "same-origin"});
-    const said = await answer.json().catch(() => ({}));
-    if (!answer.ok) throw new Error(said.error ?? `${answer.status}`);
-  };
-
-  // One menu is open at a time, and anything else closes it: a click elsewhere, Escape, or
-  // opening another.
+  // A branch's menu is a WAI-ARIA menu button.  One menu is open at a time, and anything else
+  // closes it: a click elsewhere, Escape, or opening another.  Opened, the focus is on its
+  // first item, the arrows, Home and End move it, and Escape gives it back to the button.
+  const itemsOf = (menu) => [...menu.querySelectorAll('[role="menuitem"]')];
   const closeMenus = (except) => {
     for (const items of table.querySelectorAll(".menu-items")) {
       if (items === except) continue;
@@ -160,8 +151,37 @@ applyFolds();
       items.previousElementSibling.setAttribute("aria-expanded", "false");
     }
   };
+  const openMenu = (more, focus) => {
+    const items = more.nextElementSibling;
+    closeMenus(items);
+    items.hidden = false;
+    more.setAttribute("aria-expanded", "true");
+    const all = itemsOf(items);
+    if (focus !== undefined) all.at(focus)?.focus();
+  };
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".menu")) closeMenus(null);
+  });
+  table.addEventListener("keydown", (e) => {
+    const more = e.target.closest("button.more");
+    if (more && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      openMenu(more, e.key === "ArrowDown" ? 0 : -1);
+      return;
+    }
+    const menu = e.target.closest('[role="menu"]');
+    if (!menu) return;
+    const all = itemsOf(menu);
+    const at = all.indexOf(document.activeElement);
+    const to = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1}[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      all[(to + all.length) % all.length].focus();
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      const button = menu.previousElementSibling;
+      closeMenus(null);
+      if (e.key === "Escape") button.focus();
+    }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeMenus(null);
@@ -170,20 +190,17 @@ applyFolds();
   table.addEventListener("click", async (e) => {
     const more = e.target.closest("button.more");
     if (more) {
-      const items = more.nextElementSibling;
-      const opening = items.hidden;
-      closeMenus(items);
-      items.hidden = !opening;
-      more.setAttribute("aria-expanded", String(opening));
+      if (more.nextElementSibling.hidden) openMenu(more, e.detail === 0 ? 0 : undefined);
+      else closeMenus(null);
       return;
     }
     const toggle = e.target.closest("button.toggle");
     if (toggle) {
-      toggle.disabled = true;
+      const done = busy(toggle);
       try {
-        await send(`${address(toggle)}/${toggle.dataset.action}`, "POST");
+        await apiCall("POST", `${address(toggle)}/${toggle.dataset.action}`);
       } catch (err) {
-        toggle.disabled = false;
+        done();
         notice(`Cannot ${toggle.dataset.action} ${toggle.dataset.branch}: ${err.message}`);
         return;
       }
@@ -198,15 +215,23 @@ applyFolds();
     }
     const remove = e.target.closest("button.delete");
     if (!remove) return;
-    pending = remove;
-    // The branch is the one thing to read before answering, so it carries the weight.  It
-    // is set as text rather than as markup: the name is the organization's, not this
-    // page's.
-    const named = document.createElement("strong");
-    named.textContent = `${remove.dataset.repository}/${remove.dataset.branch}`;
-    what.replaceChildren(document.createTextNode("Delete "), named,
-      document.createTextNode("?"));
-    dialog.showModal();
+    closeMenus(null);
+    // The branch is the one thing to read before answering, so it carries the weight.
+    const yes = await confirmAction({
+      title: ["Delete ", {name: `${remove.dataset.repository}/${remove.dataset.branch}`}, "?"],
+      detail: "The whole check history of this branch goes with it.  This cannot be undone.",
+    });
+    if (!yes) {
+      remove.closest(".menu").querySelector("button.more").focus();
+      return;
+    }
+    try {
+      await apiCall("DELETE", address(remove));
+    } catch (err) {
+      notice(`Cannot delete ${remove.dataset.branch}: ${err.message}`);
+      return;
+    }
+    location.reload();
   });
 
   // The targets a branch notifies.  Each change is sent at once, and the lists shown are
@@ -241,18 +266,12 @@ applyFolds();
     notifyError.hidden = text === "";
   };
 
-  // A row of a list: the text, a button that sends the target a test, and one that removes
-  // it.  The test button says whether the test went.
+  // A row of a list: the text, a link that sends the target a test, and one that removes it,
+  // in red.  The test says whether it went.
   const row = (text, remove, test) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "remove";
-    button.textContent = "Remove";
+    const button = make("button", {type: "button", class: "link destructive", text: "Remove"});
     button.addEventListener("click", remove);
-    const tryIt = document.createElement("button");
-    tryIt.type = "button";
-    tryIt.className = "remove";
-    tryIt.textContent = "Send a test";
+    const tryIt = make("button", {type: "button", class: "link", text: "Send a test"});
     tryIt.addEventListener("click", async () => {
       tryIt.disabled = true;
       sayNotify("");
@@ -264,9 +283,7 @@ applyFolds();
         tryIt.disabled = false;
       }
     });
-    const li = document.createElement("li");
-    li.append(document.createTextNode(text), tryIt, button);
-    return li;
+    return make("li", {}, make("span", {text}), tryIt, button);
   };
 
   const paintTargets = () => {
@@ -285,7 +302,7 @@ applyFolds();
       const section = document.createElement("section");
       section.className = "notify-means";
       const list = document.createElement("ul");
-      list.className = "picker";
+      list.className = "picker targets";
       list.replaceChildren(...c.targets.map((w) => row(w.label, () => change("DELETE", `/${c.medium}/${w.id}`), {medium: c.medium, id: w.id})));
       const none = document.createElement("p");
       none.className = "muted";
@@ -301,9 +318,7 @@ applyFolds();
         label.append(document.createTextNode(c.medium === "telegram" ? "Add a chat" : "Add a webhook URL"), input);
         const actions = document.createElement("div");
         actions.className = "actions";
-        const add = document.createElement("button");
-        add.type = "button";
-        add.textContent = "Add";
+        const add = make("button", {type: "button", class: "btn quiet", text: "Add"});
         add.addEventListener("click", async () => {
           if (await change("POST", `/${c.medium}`, {address: input.value})) input.value = "";
         });
@@ -315,8 +330,9 @@ applyFolds();
     paintTabs();
   };
 
-  // A tab per means of notification, holding the number of its targets; the selected one
-  // shows its section and hides the others.  Webhooks have a tab where hosts are configured.
+  // A switch of one button per means of notification, holding the number of its targets; the
+  // one pressed shows its section and hides the others.  Webhooks have one where hosts are
+  // configured.
   const paintTabs = () => {
     const means = [
       {key: "email", name: "E-Mail", count: current.length, section: document.getElementById("email-section")},
@@ -329,13 +345,8 @@ applyFolds();
     hookSection.hidden = true;
     tabs.replaceChildren(...means.map((m) => {
       m.section.hidden = m.key !== shown;
-      const tab = document.createElement("button");
-      tab.type = "button";
-      tab.className = m.key === shown ? "on" : "";
-      const count = document.createElement("span");
-      count.className = "count";
-      count.textContent = ` · ${m.count}`;
-      tab.append(m.name, count);
+      const tab = make("button", {type: "button", "aria-pressed": String(m.key === shown)},
+        m.name, make("span", {class: "count", text: ` · ${m.count}`}));
       tab.addEventListener("click", () => { shown = m.key; paintTabs(); });
       return tab;
     }));
@@ -349,16 +360,7 @@ applyFolds();
     channels = said.channels ?? [];
   };
 
-  const answerTargets = async (method, suffix = "", body) => {
-    const answer = await fetch(`${address(target)}/notify${suffix}`, {
-      method, credentials: "same-origin",
-      headers: body ? {"Content-Type": "application/json"} : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const said = await answer.json().catch(() => ({}));
-    if (!answer.ok) throw new Error(said.error ?? `${answer.status}`);
-    return said;
-  };
+  const answerTargets = (method, suffix = "", body) => apiCall(method, `${address(target)}/notify${suffix}`, body);
 
   async function change(method, suffix, body) {
     for (const b of [...notifyButtons, ...channelSections.querySelectorAll("button")]) b.disabled = true;
@@ -415,25 +417,6 @@ applyFolds();
   });
   document.getElementById("notifier-close").addEventListener("click", () => notifier.close());
 
-  document.getElementById("confirm-cancel").addEventListener("click", () => {
-    pending = null;
-    dialog.close();
-  });
-
-  confirmDelete.addEventListener("click", async () => {
-    if (!pending) return;
-    confirmDelete.disabled = true;
-    try {
-      await send(address(pending), "DELETE");
-    } catch (err) {
-      confirmDelete.disabled = false;
-      dialog.close();
-      notice(`Cannot delete ${pending.dataset.branch}: ${err.message}`);
-      pending = null;
-      return;
-    }
-    location.reload();
-  });
 })();
 
 // What the two dialogs that add do alike when a project's row opens them.  Such a dialog
@@ -628,12 +611,7 @@ function addingDialog(dialog, prefix, to, landedTo) {
     }));
   };
 
-  const read = async (url) => {
-    const answer = await fetch(url, {credentials: "same-origin"});
-    const body = await answer.json();
-    if (!answer.ok) throw new Error(body.error ?? `${answer.status}`);
-    return body;
-  };
+  const read = (url) => apiCall("GET", url);
 
   async function chooseRepository(name) {
     chosen = name;
@@ -709,26 +687,16 @@ function addingDialog(dialog, prefix, to, landedTo) {
     say("");
     await row.settled();
     const project = document.getElementById("adder-project").value;
-    let answer, said;
+    let said;
     try {
-      answer = await fetch("/v1/branches", {
-        method: "POST", credentials: "same-origin",
-        headers: {"Content-Type": "application/json"},
-        // The server normalises and validates the addresses and the webhooks.
-        body: JSON.stringify({
-          project,
-          repository: chosen, branches: [...wanted], notify: notify.value.split(/[,\n]/),
-          google_chat: notifyChat.value.split("\n"),
-        }),
+      // The server normalises and validates the addresses and the webhooks.
+      said = await apiCall("POST", "/v1/branches", {
+        project,
+        repository: chosen, branches: [...wanted], notify: notify.value.split(/[,\n]/),
+        google_chat: notifyChat.value.split("\n"),
       });
-      said = await answer.json();
-    } catch {
-      say("Cannot reach the server.");
-      paint();
-      return;
-    }
-    if (answer.status !== 201) {
-      say(said.error ?? `The server answered ${answer.status}.`);
+    } catch (err) {
+      say(err.message);
       paint();
       return;
     }
@@ -768,7 +736,7 @@ function addingDialog(dialog, prefix, to, landedTo) {
       return;
     }
     send.disabled = true;
-    send.textContent = "Checking…";
+    send.textContent = "checking…";
     say("");
     try {
       const path = `/v1/vulns/${encodeURIComponent(r)}/${encodeURIComponent(b)}`;

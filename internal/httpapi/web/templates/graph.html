@@ -10,15 +10,15 @@
   <label>branch <select id="graph-asset" data-asset="{{.Asset}}"></select></label>
   <label>or centred on <input id="graph-node" name="node" value="{{.Node}}" placeholder="CVE-2024-5535, threat:…, asset:repo/branch" size="36"></label>
   <label>depth <select id="graph-depth"><option>1</option><option selected>2</option><option>3</option></select></label>
-  <button type="submit">show</button>
+  <button type="submit" class="btn">show</button>
   <label><input type="checkbox" id="graph-history"> superseded too</label>
   <span id="graph-state" class="muted"></span>
 </form>
 <div class="graph-wrap">
   <div id="graph-paths" class="wrap" hidden></div>
   <aside class="graph-filters">
-    <h3>Nodes</h3><div id="graph-node-types"></div>
-    <h3>{{term "relationship-status" "Relationships"}}</h3>
+    <h3 class="eyebrow">Nodes</h3><div id="graph-node-types"></div>
+    <h3 class="eyebrow">{{term "relationship-status" "Relationships"}}</h3>
     <label><input type="checkbox" data-status="verified" checked> <span class="edge-key verified"></span> verified</label>
     <label><input type="checkbox" data-status="proposed" checked> <span class="edge-key proposed"></span> proposed</label>
     <label><input type="checkbox" data-status="disputed" checked> <span class="edge-key disputed"></span> disputed</label>
@@ -31,7 +31,7 @@
   <p id="flow-state" class="muted"></p>
   <svg id="flow" class="wrap" role="img" aria-label="the vulnerabilities by ecosystem, package and repository"></svg>
 </div>
-<script src="/static/paths.js"></script>
-<script src="/static/graph.js"></script>
-<script src="/static/flow.js"></script>
+<script defer src="/static/paths.js"></script>
+<script defer src="/static/graph.js"></script>
+<script defer src="/static/flow.js"></script>
 {{template "foot"}}

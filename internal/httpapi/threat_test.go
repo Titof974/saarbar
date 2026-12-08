@@ -162,7 +162,7 @@ func TestFullerTriage(t *testing.T) {
 		t.Error("the threats page does not mark the threat unread and followed")
 	}
 	_, raw = send(t, "GET", ts.URL+"/threats/CVE-2026-2", token, "")
-	for _, want := range []string{"vendor says 6.0.4 fixes it", "★ following", "on every branch of multi", "overridden to LOW"} {
+	for _, want := range []string{"vendor says 6.0.4 fixes it", `<span class="glyph star filled" aria-hidden="true"></span>following`, "on every branch of multi", "overridden to LOW"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("the threat's page lacks %q", want)
 		}

@@ -7,23 +7,12 @@
   const form = $("ask-form"), question = $("ask-question"), threat = $("ask-threat");
   const thread = $("ask-thread"), state = $("ask-state"), list = $("ask-list");
   const card = $("ask-card");
-  const add = (parent, tag, content, cls) => {
-    const n = document.createElement(tag);
-    if (content !== undefined) n.textContent = content;
-    if (cls) n.className = cls;
-    parent.append(n);
-    return n;
-  };
+  // An element built as ui.js builds them, put at the end of its parent.
+  const add = (parent, tag, content, cls) => parent.appendChild(textEl(tag, content, cls));
   let conversation = Number(new URLSearchParams(location.search).get("c")) || 0;
   let kept = true;
 
-  async function call(method, path, body) {
-    const r = await fetch(path, {method, credentials: "same-origin",
-      headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
-    const answer = r.status === 204 ? {} : await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(answer.error || `${method} failed: ${r.status}`);
-    return answer;
-  }
+  const call = apiCall;
 
   // The answer's text, a line at a time: a list item, a table row, a heading or a paragraph.
   // Inline, a citation is a chip, **bold** strong and `code` code.
@@ -168,11 +157,10 @@
         open.href = `/ask?c=${c.id}`;
         add(open, "span", c.title);
         add(open, "span", `${c.turns} question${c.turns === 1 ? "" : "s"}`, "muted");
-        const del = add(li, "button", "✕", "ask-list-delete");
-        del.type = "button";
-        del.setAttribute("aria-label", `delete ${c.title}`);
+        const del = li.appendChild(make("button", {type: "button", class: "ask-list-delete icon-btn small",
+          "aria-label": `delete ${c.title}`, title: "delete"}, make("span", {class: "glyph x", "aria-hidden": "true"})));
         del.addEventListener("click", async () => {
-          if (!confirm(`Delete the conversation "${c.title}"?`)) return;
+          if (!await confirmAction({title: ["Delete the conversation ", {name: c.title}, "?"]})) return;
           try {
             await call("DELETE", `/v1/conversations/${c.id}`);
             if (c.id === conversation) location.assign("/ask");

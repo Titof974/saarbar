@@ -19,7 +19,6 @@
   --accent-tint: color-mix(in srgb, var(--accent) 15%, transparent);
   /* The text of the links. */
   --link: #2f72b5;
-  --link-hover: #2b7fdc;
   /* The fill of the selected pill, the same as the others': the border alone says which. */
   --tab-on-bg: var(--button-bg);
   /* The border of the selected pill, slightly darker than the others'. */
@@ -31,6 +30,21 @@
      white, and a line of text in it thins out against the ground; this is that red taken
      down until it reads at the size text is set in. */
   --red-text: #d92534;
+  /* A level's colour where it is the colour of text, read on the page and in the boxes: the
+     fills of the badges are mixed for white text, and the medium and high ones thin out as
+     text, as the high level's red does, which --red-text takes down.  The light themes take
+     them darker, the dark ones lighter. */
+  --medium-text: #ab5e11;
+  --high-text:   #db2534;
+  /* The text on a level's fill, and on the red of a button that deletes: white or near-black,
+     whichever reads better on that fill in this theme. */
+  --on-critical: #1c1c1a;
+  --on-high:     #1c1c1a;
+  --on-medium:   #1c1c1a;
+  --on-low:      #1c1c1a;
+  --on-unknown:  #1c1c1a;
+  --on-danger:   #fff;
+  --on-failure:  #fff;
   /* A failed check is not a level, and neither is a finding the last check did not
      report; both keep a colour of their own whatever the levels take. */
   --failure: #a3002c;
@@ -63,7 +77,7 @@
   --button-border-width: 1px;
   --button-shadow: none;
   --button-blur: none;
-  --button-hover-bg: var(--card);
+  --button-hover-bg: #f1f1ee;
   --button-radius: 999px;
 
   /* An image over the ground of the page, an image over the area under the timeline,
@@ -97,8 +111,11 @@
   --checkbox-check: none;
 }
 
-/* The border of a score card under the pointer is the page, darkened.  It is set apart from
-   the rule above, which every theme inherits. */
+/* The values below belong to the light theme alone.  The rule above also matches a bare
+   :root, so every other theme would take what it declares and leaves unset: a link under
+   the pointer would turn this blue on a dark ground.  Here, the link under the pointer is a
+   saturated blue, and the border of a score card under the pointer is the page, darkened. */
 :root:not([data-theme]), :root[data-theme="light"] {
+  --link-hover: #2b7fdc;
   --tile-hover-border: color-mix(in srgb, var(--bg) 75%, black);
 }

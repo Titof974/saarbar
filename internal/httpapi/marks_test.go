@@ -9,8 +9,8 @@ import (
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
-// A project's mark is its colour and its initial on every page that shows one, and what is in
-// no project a dashed square.  Databridge's slug and name start with the same letter, so this
+// A project's mark is its colour and its initial on every page that shows one, the lanes of a
+// branch's dashboard and of its SBOM among them, and what is in no project a dashed square.  Databridge's slug and name start with the same letter, so this
 // says nothing of which of the two the letter comes from.
 func TestAProjectsMarkIsDrawnOnEveryPage(t *testing.T) {
 	w := isolation(t)
@@ -33,6 +33,8 @@ func TestAProjectsMarkIsDrawnOnEveryPage(t *testing.T) {
 		"/projects":                    {big, bigNone},
 		"/dashboard/shop/main":         {small + `<h1 class="repo-name">shop</h1>`, `<a href="/dashboard?project=databridge">Databridge</a>`},
 		"/dashboard/loose/main":        {smallNone + `<h1 class="repo-name">loose</h1>`, `<a href="/dashboard?project=unassigned">Unassigned</a>`},
+		"/dashboard/shop/main/sbom":    {small + `<h1 class="repo-name"><a href="/dashboard/shop/main">shop</a></h1>`},
+		"/dashboard/loose/main/sbom":   {smallNone + `<h1 class="repo-name"><a href="/dashboard/loose/main">loose</a></h1>`},
 		"/threats/CVE-2026-200/detail": {small + `<a href="/dashboard/shop/main`},
 		"/threats/CVE-2026-400/detail": {smallNone + `<a href="/dashboard/loose/main`},
 		"/threats/CVE-2026-200":        {small + `<a href="/dashboard/shop/main`},

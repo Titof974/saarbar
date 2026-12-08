@@ -2,15 +2,14 @@
 // what it shows is what the server holds.  A key typed here is sent once, over the page's
 // own origin, and never comes back.
 (() => {
-  async function call(method, path, body) {
-    const r = await fetch(path, {method, credentials: "same-origin",
-      headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
-    const answer = r.status === 204 ? {} : await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(answer.error || `${method} failed: ${r.status}`);
-    return answer;
-  }
+  const call = apiCall;
   const done = () => location.reload();
   const fail = (err) => notice(err.message);
+  // A change made from a button greys it while it is under way, and gives it back on a refusal.
+  const send = (button, method, path, body) => {
+    const back = busy(button);
+    return call(method, path, body).then(done, (err) => { back(); fail(err); });
+  };
 
   // What a provider serves, read once per page: it fills the model menus and answers Test.
   const served = new Map();
@@ -33,9 +32,10 @@
     };
     provider.addEventListener("change", () => { model.value = ""; fill(); });
     model.addEventListener("focus", fill, {once: true});
-    row.querySelector(".save-task").addEventListener("click", () => {
+    const save = row.querySelector(".save-task");
+    save.addEventListener("click", () => {
       if (!provider.value) {
-        call("DELETE", `/v1/settings/tasks/${task}`).then(done, fail);
+        send(save, "DELETE", `/v1/settings/tasks/${task}`);
         return;
       }
       const options = {};
@@ -45,8 +45,7 @@
       if (context) options.context = context;
       const revision = row.querySelector("input[name=revision]")?.value.trim();
       if (revision) options.revision = revision;
-      call("PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options})
-        .then(done, fail);
+      send(save, "PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options});
     });
   }
 
@@ -66,8 +65,11 @@
       });
     });
     card.querySelector(".edit-provider").addEventListener("click", () => open(card));
-    card.querySelector(".remove-provider").addEventListener("click", () => {
-      if (confirm(`Remove the provider ${card.dataset.name}?`)) call("DELETE", `/v1/settings/providers/${id}`).then(done, fail);
+    const remove = card.querySelector(".remove-provider");
+    remove.addEventListener("click", async () => {
+      if (await confirmAction({title: ["Remove the provider ", {name: card.dataset.name}, "?"], action: "Remove"})) {
+        send(remove, "DELETE", `/v1/settings/providers/${id}`);
+      }
     });
   }
 
@@ -111,13 +113,16 @@
   kind.addEventListener("change", note);
   field("add-provider").addEventListener("click", () => open(null));
   field("provider-cancel").addEventListener("click", () => dialog.close());
-  field("provider-save").addEventListener("click", () => {
+  const saveProvider = field("provider-save");
+  saveProvider.addEventListener("click", () => {
     const body = {name: name.value.trim(), kind: kind.value, url: address.value.trim()};
     // A key is sent only when one was typed; a single space asks for the kept one to go.
     if (key.value !== "") body.api_key = key.value.trim();
     const request = editing ? call("PATCH", `/v1/settings/providers/${editing}`, body)
       : call("POST", "/v1/settings/providers", body);
+    const back = busy(saveProvider, "saving…");
     request.then(done, (err) => {
+      back();
       error.textContent = err.message;
       error.hidden = false;
     });
@@ -129,8 +134,8 @@
   watch?.addEventListener("submit", (e) => {
     e.preventDefault();
     const n = (input) => Number(watch.elements[input].value || 0);
-    call("PUT", "/v1/settings/articles", {period: watch.elements.period.value, prefilter: watch.elements.prefilter.checked,
-      budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens")}).then(done, fail);
+    send(watch.querySelector("button[type=submit]"), "PUT", "/v1/settings/articles", {period: watch.elements.period.value,
+      prefilter: watch.elements.prefilter.checked, budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens")});
   });
   const adding = field("add-source");
   adding?.addEventListener("submit", (e) => {
@@ -147,12 +152,13 @@
   });
   for (const row of document.querySelectorAll("tr.article-source")) {
     const path = `/v1/settings/articles/sources/${encodeURIComponent(row.dataset.name)}`;
-    row.querySelector(".pause-source").addEventListener("click", () => {
-      call("PATCH", path, {paused: row.dataset.paused !== "true"}).then(done, fail);
-    });
-    row.querySelector(".remove-source").addEventListener("click", () => {
-      if (confirm(`Remove the source ${row.dataset.name}?  The articles read from it, and its record, stay.`)) {
-        call("DELETE", path).then(done, fail);
+    const pause = row.querySelector(".pause-source");
+    pause.addEventListener("click", () => send(pause, "PATCH", path, {paused: row.dataset.paused !== "true"}));
+    const remove = row.querySelector(".remove-source");
+    remove.addEventListener("click", async () => {
+      if (await confirmAction({title: ["Remove the source ", {name: row.dataset.name}, "?"],
+        detail: "The articles read from it, and its record, stay.", action: "Remove"})) {
+        send(remove, "DELETE", path);
       }
     });
     // Editing puts the address in a field, and save and cancel in place of the buttons.
@@ -165,8 +171,8 @@
         spellcheck: false, autocomplete: "off"});
       input.setAttribute("aria-label", `the address of ${row.dataset.name}`);
       cell.replaceChildren(input);
-      const cancel = Object.assign(document.createElement("button"), {type: "button", className: "trigger", textContent: "cancel"});
-      const save = Object.assign(document.createElement("button"), {type: "button", className: "trigger", textContent: "save"});
+      const cancel = make("button", {type: "button", class: "btn", text: "cancel"});
+      const save = make("button", {type: "button", class: "btn", text: "save"});
       actions.replaceChildren(cancel, " ", save);
       input.focus();
       cancel.addEventListener("click", () => {
@@ -222,7 +228,7 @@
     let nameTyped = false;
 
     const say = (err) => { error.textContent = err.message; error.hidden = false; };
-    const busy = (text) => { next.disabled = true; next.textContent = text; };
+    const working = (text) => { next.disabled = true; next.textContent = text; };
     function show(step) {
       state.step = step;
       accessStep.hidden = step !== "access";
@@ -305,7 +311,7 @@
       show("branches");
     }
     function connect() {
-      busy("checking access…");
+      working("checking access…");
       call("POST", `/v1/settings/repositories/${encodeURIComponent(state.name)}/connect`).then(branches, (err) => {
         show(state.method === "ssh" ? "key" : "access");
         say(err);
@@ -326,13 +332,15 @@
     copy.addEventListener("click", () => {
       navigator.clipboard?.writeText(publicKey.value).then(() => { copy.textContent = "copied"; }, () => publicKey.select());
     });
-    newKey.addEventListener("click", () => {
-      if (!confirm(`Make a new key for ${state.name}?  The host has to be given the new one, and the old one taken away.`)) return;
+    newKey.addEventListener("click", async () => {
+      if (!await confirmAction({title: ["Make a new key for ", {name: state.name}, "?"],
+        detail: "The host has to be given the new one, and the old one taken away.", action: "Make a new key"})) return;
       call("PATCH", `/v1/settings/repositories/${encodeURIComponent(state.name)}`, {new_key: true})
         .then((a) => key(a.public_key, a.key_fingerprint), say);
     });
-    forget.addEventListener("click", () => {
-      if (!confirm(`Forget the keys of ${state.name}'s host?  Whatever key it answers with next is trusted.`)) return;
+    forget.addEventListener("click", async () => {
+      if (!await confirmAction({title: ["Forget the keys of ", {name: state.name}, "'s host?"],
+        detail: "Whatever key it answers with next is trusted.", action: "Forget them"})) return;
       call("PATCH", `/v1/settings/repositories/${encodeURIComponent(state.name)}`, {forget_host_keys: true}).then(done, say);
     });
     cancel.addEventListener("click", () => {
@@ -342,7 +350,7 @@
     });
     next.addEventListener("click", () => {
       if (state.step === "access" && state.mode === "add") {
-        busy(state.method === "ssh" ? "making a key…" : "checking access…");
+        working(state.method === "ssh" ? "making a key…" : "checking access…");
         call("POST", "/v1/settings/repositories", {address: address.value.trim(), method: state.method, host: host.value,
           username: username.value.trim(), secret: secret.value, name: repoName.value.trim(), project: project.value})
           .then((a) => {
@@ -355,7 +363,7 @@
         const body = {host: host.value};
         if (!usernameField.hidden) body.username = username.value.trim();
         if (secret.value !== "") body.secret = secret.value;
-        busy("checking access…");
+        working("checking access…");
         call("PATCH", `/v1/settings/repositories/${encodeURIComponent(state.name)}`, body)
           .then(done, (err) => { show("access"); say(err); });
       } else if (state.step === "key") {
@@ -372,7 +380,7 @@
           if (state.mode === "add") done(); else setter.close();
           return;
         }
-        busy("adding…");
+        working("adding…");
         call("POST", "/v1/branches", {repository: state.name, branches: chosen,
           notify: notify.value.split(",").map((a) => a.trim()).filter(Boolean)}).then(done, (err) => { show("branches"); say(err); });
       }
@@ -381,9 +389,11 @@
     for (const row of document.querySelectorAll("tr.manual-repository")) {
       row.querySelector(".watch-repository").addEventListener("click", () => open("watch", row));
       row.querySelector(".change-repository").addEventListener("click", () => open("change", row));
-      row.querySelector(".remove-repository").addEventListener("click", () => {
-        if (confirm(`Remove ${row.dataset.name}?  Its branches go with their history, and the server forgets its key or credentials.`)) {
-          call("DELETE", `/v1/settings/repositories/${encodeURIComponent(row.dataset.name)}`).then(done, fail);
+      const remove = row.querySelector(".remove-repository");
+      remove.addEventListener("click", async () => {
+        if (await confirmAction({title: ["Remove ", {name: row.dataset.name}, "?"],
+          detail: "Its branches go with their history, and the server forgets its key or credentials.", action: "Remove"})) {
+          send(remove, "DELETE", `/v1/settings/repositories/${encodeURIComponent(row.dataset.name)}`);
         }
       });
     }

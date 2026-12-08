@@ -35,21 +35,10 @@ const post = async (url) => {
   return {status: r.status, body: await r.json()};
 };
 
-const get = async (url) => {
-  const r = await fetch(url, {credentials: 'same-origin'});
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  return r.json();
-};
+const get = (url) => apiCall('GET', url);
 
-const el = (tag, attrs = {}, ...children) => {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
-    else if (v !== null && v !== undefined) n.setAttribute(k, v);
-  }
-  for (const c of children) n.append(c);
-  return n;
-};
+// The pages' one way of building an element, from ui.js.
+const el = make;
 
 // The date a point carries, in the zone chosen in the header rather than the UTC it is
 // served in.  showDate comes with the page, before this runs.
@@ -313,7 +302,7 @@ async function loadPage() {
 // One button for the branch, moved into whichever panel is drawn rather than built with
 // it: the suppressed-findings box redraws the panel too, and a button
 // built afresh would come back enabled under a check that is still running.
-const trigger = el('button', {class: 'trigger', type: 'button', text: 'check now'});
+const trigger = el('button', {class: 'btn trigger', type: 'button', text: 'check now'});
 trigger.addEventListener('click', async () => {
   if (trigger.disabled) return;
   trigger.disabled = true;
@@ -476,7 +465,8 @@ function render(data) {
       ? el('a', {class: 'num', href: commitBase + c.revision, target: '_blank',
           rel: 'noreferrer noopener', title: 'this commit on its host'}, short)
       : el('span', {class: 'num', text: short});
-    const copy = el('button', {type: 'button', class: 'copy', title: 'copy the revision'});
+    const copy = el('button', {type: 'button', class: 'icon-btn small copy', title: 'copy the revision',
+      'aria-label': 'copy the revision'});
     copy.innerHTML = COPY_ICON;
     copy.addEventListener('click', () => navigator.clipboard?.writeText(c.revision));
     const revision = el('span', {class: 'revision', title: `revision ${c.revision}`});
@@ -669,7 +659,9 @@ const HEADING_ICONS = {
 };
 
 function heading(h, i) {
-  const th = el('th', {class: ['mark', 'severity'][i] ?? ''});
+  // The versions, installed and fixed, stand against the right edge of their column, the
+  // headings with them.
+  const th = el('th', {class: ['mark', 'severity'][i] ?? (h === 'Installed' || h === 'Fixed in' ? 'version' : undefined)});
   if (HEADING_ICONS[h]) {
     th.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${HEADING_ICONS[h]}</svg>`;
   }
@@ -727,11 +719,13 @@ function findingRow(f) {
 
 // findingsTable lists every finding of the check.  Its headings sort it, and the row under
 // them filters it, column by column; neither draws the rows again, so a field keeps its
-// focus as it is typed in.
+// focus as it is typed in.  It looks as every other table does, with the same sort buttons,
+// count and clear button, from ui.js.
 function findingsTable(findings) {
   const rows = findings.map((f) => ({f, tr: findingRow(f)}));
-  // Its filters are its own, the severity sorting by level and the advisory matching its
-  // aliases, so the tools every other table takes leave it alone.
+  // Its sorting and filtering are its own, so the tools every other table takes leave it
+  // alone: the severity sorts by level, the advisory matches its aliases, and the filters
+  // outlive the check, so that moving along the timeline keeps them.
   const t = el('table', {class: 'grid findings-table', 'data-plain': ''});
   const titles = el('tr');
   const fields = el('tr', {class: 'column-filters'});
@@ -740,15 +734,10 @@ function findingsTable(findings) {
     const th = heading(col.title, i);
     fields.append(el('td', {}, ...(col.key === 'mark' ? [] : [filterOf(col)])));
     if (col.key !== 'mark') {
-      // The heading's text becomes the button that sorts by it, its icon kept before it.
-      for (const n of [...th.childNodes]) if (n.nodeType === Node.TEXT_NODE || n.tagName === 'A') n.remove();
-      const b = el('button', {type: 'button', class: 'sort', text: col.title});
-      b.addEventListener('click', () => {
+      th.append(sortButton(col.title, () => {
         sorting = {key: col.key, down: sorting.key === col.key ? !sorting.down : false};
         apply();
-      });
-      th.append(b);
-      if (col.key === 'fixed') th.append(' ', el('a', {class: 'term', href: '/glossary#fixed-version', title: fixedVersion}, '?'));
+      }));
       sorters.push([th, col.key]);
     }
     titles.append(th);
@@ -757,9 +746,7 @@ function findingsTable(findings) {
   const body = el('tbody');
   const none = el('tr', {class: 'none'}, el('td', {colspan: String(COLUMNS.length), class: 'muted'}));
   t.append(body);
-  const shown = el('span', {class: 'muted'});
-  const clear = el('button', {type: 'button', class: 'trigger', text: 'clear the filters'});
-  clear.addEventListener('click', () => {
+  const {line: count, shown, clear} = tableCount(() => {
     for (const k of Object.keys(filters)) filters[k] = '';
     for (const input of fields.querySelectorAll('input, select')) input.value = '';
     apply();
@@ -811,13 +798,11 @@ function findingsTable(findings) {
     shown.textContent = filtered ? `${count} of ${rows.length} findings` : `${count} finding${count === 1 ? '' : 's'}`;
     clear.hidden = !filtered;
     for (const [th, key] of sorters) {
-      th.setAttribute('aria-sort', key === sorting.key ? (sorting.down ? 'descending' : 'ascending') : 'none');
+      sortShown(th, key === sorting.key ? (sorting.down ? 'descending' : 'ascending') : null);
     }
   }
   apply();
-  return el('div', {class: 'findings-block'},
-    el('div', {class: 'findings-count'}, shown, clear),
-    el('div', {class: 'wrap findings'}, t));
+  return el('div', {class: 'findings-block'}, count, el('div', {class: 'wrap findings'}, t));
 }
 
 // Older checks lie to the left, so reaching that edge asks for the next page.

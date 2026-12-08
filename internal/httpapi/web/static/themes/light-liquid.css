@@ -25,6 +25,15 @@
   --clean:  #9fdcae;
   --clean-text: #248a3d;
   --red-text: #d70015;
+  --medium-text: #a86200;
+  --high-text:   #d93229;
+  --on-critical: #fff;
+  --on-high:     #1c1c1a;
+  --on-medium:   #1c1c1a;
+  --on-low:      #1c1c1a;
+  --on-unknown:  #1c1c1a;
+  --on-danger:   #fff;
+  --on-failure:  #fff;
   --failure: #b0001e;
   --warning-bg: #ffecc7;
   --warning-fg: #1d1d1d;
@@ -50,7 +59,7 @@
   --button-border-width: 1px;
   --button-shadow: none;
   --button-blur: none;
-  --button-hover-bg: var(--card);
+  --button-hover-bg: #f2f2f2;
   --button-radius: 999px;
 
   --page-image: none;

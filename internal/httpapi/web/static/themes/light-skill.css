@@ -25,6 +25,15 @@
   --clean:  #10b981;
   --clean-text: #047857;
   --red-text: #dc2626;
+  --medium-text: #9f6707;
+  --high-text:   #dc2626;
+  --on-critical: #fff;
+  --on-high:     #fff;
+  --on-medium:   #1c1c1a;
+  --on-low:      #fff;
+  --on-unknown:  #1c1c1a;
+  --on-danger:   #fff;
+  --on-failure:  #fff;
   --failure: #b91c1c;
   --warning-bg: #fbf1e4;
   --warning-fg: #0a0a0a;

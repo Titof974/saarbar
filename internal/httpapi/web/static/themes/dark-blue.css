@@ -12,8 +12,6 @@
 
   --critical: #be5cc2;
   --high:     #e5484d;
-  /* The HIGH maturity stamp, on the dark rows: the high level lightened. */
-  --maturity-high: color-mix(in srgb, var(--high) 65%, white);
   --medium:   #eaaf00;
   --low:      #bc892f;
   --unknown:  #8c8c86;
@@ -27,6 +25,15 @@
   --clean:  #85d28e;
   --clean-text: #b4ecba;
   --red-text: #ffb0a0;
+  --medium-text: #f0c545;
+  --high-text:   #f5bbbd;
+  --on-critical: #1c1c1a;
+  --on-high:     #1c1c1a;
+  --on-medium:   #1c1c1a;
+  --on-low:      #1c1c1a;
+  --on-unknown:  #1c1c1a;
+  --on-danger:   #1c1c1a;
+  --on-failure:  #fff;
   --failure: #c0392b;
   --warning-bg: #f2c08e;
   --warning-fg: #1c1c1a;

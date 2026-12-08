@@ -3,17 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} — saarbar</title>
 <link rel="icon" type="image/svg+xml" href="/static/appicon.svg">
-<link rel="stylesheet" href="/static/themes/light.css">
-<link rel="stylesheet" href="/static/themes/dark.css">
-<link rel="stylesheet" href="/static/themes/light-liquid.css">
-<link rel="stylesheet" href="/static/themes/light-skill.css">
-<link rel="stylesheet" href="/static/themes/dark-blue.css">
-<link rel="stylesheet" href="/static/themes/dark-green.css">
-<link rel="stylesheet" href="/static/themes/light-green.css">
-<link rel="stylesheet" href="/static/themes/light-slate.css">
-<link rel="stylesheet" href="/static/themes/dark-slate.css">
-<link rel="stylesheet" href="/static/app.css">
-<script src="/static/theme-init.js"></script>
+{{template "stylesheets"}}
+<script defer src="/static/ui.js"></script>
 <script defer src="/static/layout.js"></script>
 <script defer src="/static/tables.js"></script>
 </head><body>
@@ -27,13 +18,13 @@
 <button type="button" id="finder-open" class="finder-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5"/></svg><span>Search</span><kbd id="finder-key">Ctrl K</kbd></button>
 <nav class="site" aria-label="Pages">{{$title := .Title}}
 {{- range $i, $s := nav}}
-<h2 class="nav-heading">{{$s.Name}}</h2>
+<h2 class="nav-heading eyebrow">{{$s.Name}}</h2>
 {{- range $s.Items}}
 <a href="{{.Path}}"{{if eq .Title $title}} aria-current="page"{{end}}><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{.Icon}}"/></svg><span>{{.Label}}</span></a>
 {{- end}}
 {{- if eq $i 1}}
 {{- with navProjects}}
-<div id="nav-projects" hidden><h2 class="nav-heading"><button type="button" id="projects-toggle" aria-expanded="false" aria-controls="projects-panel"><svg class="icon folder" viewBox="0 0 24 24" aria-hidden="true"><path d="{{.Icon}}"/></svg><span>projects</span> <span class="projects-count"></span><svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></h2>
+<div id="nav-projects" hidden><h2 class="nav-heading eyebrow"><button type="button" id="projects-toggle" aria-expanded="false" aria-controls="projects-panel"><svg class="icon folder" viewBox="0 0 24 24" aria-hidden="true"><path d="{{.Icon}}"/></svg><span>projects</span> <span class="projects-count"></span><svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></h2>
 <div id="projects-list" class="projects-list" hidden></div></div>
 {{- end}}
 {{- end}}
@@ -51,15 +42,9 @@
 <label class="account-field"><span>theme</span>
 <select id="theme" title="the theme of the page">
   <option value="">system</option>
-  <option value="light">light</option>
-  <option value="dark">dark</option>
-  <option value="light-slate">light-slate</option>
-  <option value="dark-slate">dark-slate</option>
-  <option value="light-liquid">light-liquid</option>
-  <option value="light-skill">light-skill</option>
-  <option value="dark-blue">dark-blue</option>
-  <option value="dark-green">dark-green</option>
-  <option value="light-green">light-green</option>
+  {{- range themes}}
+  <option value="{{.}}">{{.}}</option>
+  {{- end}}
 </select></label>
 <a class="account-link" href="/api#connect">connect an agent</a>
 </div>
@@ -69,8 +54,8 @@
 </aside>
 {{- with navProjects}}
 <aside id="projects-panel" class="projects-panel" aria-label="your projects" hidden>
-<div class="projects-panel-head"><h2 class="nav-heading">projects <span class="projects-count"></span></h2>
-<button type="button" id="projects-close" class="projects-close" aria-label="Close the projects" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="projects-panel-head"><h2 class="nav-heading eyebrow">projects <span class="projects-count"></span></h2>
+<button type="button" id="projects-close" class="projects-close icon-btn" aria-label="Close the projects" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="projects-items" class="projects-items"><div id="projects-scroll" class="projects-scroll"></div>
 <a href="{{.Path}}" id="projects-manage"{{if eq .Title $.Title}} aria-current="page"{{end}} hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg><span>{{.Label}}</span></a></div>
 </aside>
@@ -81,6 +66,16 @@
 <button id="reload-notice" type="button" hidden
         title="The server runs another version of this page">Reload the page</button>
 {{end}}
+{{/* The stylesheets of every page: a file per theme, light first, since its rule also holds a
+   root that names no theme, then the page's own.  theme-init.js sets the theme before the page
+   paints. */}}
+{{define "stylesheets"}}
+{{- range themes}}
+<link rel="stylesheet" href="/static/themes/{{.}}.css">
+{{- end}}
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme-init.js"></script>
+{{- end}}
 {{define "branchfilter"}}
 <form class="branch-filter" method="get" action="{{.Action}}">
   <label>filter
@@ -96,7 +91,15 @@
 {{define "foot"}}
 </div>
 </div>
-<dialog id="notice"><p></p><form method="dialog"><button>OK</button></form></dialog>
+<dialog id="notice" class="modal compact"><p></p><form method="dialog"><button class="btn quiet">OK</button></form></dialog>
+<dialog id="confirm" class="modal compact" aria-labelledby="confirm-what" aria-describedby="confirm-detail">
+  <p id="confirm-what"></p>
+  <p id="confirm-detail" class="muted" hidden></p>
+  <div class="actions">
+    <button id="confirm-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="confirm-go" type="button" class="btn danger">Delete</button>
+  </div>
+</dialog>
 <dialog id="finder" aria-label="find">
   <input id="finder-q" type="search" autocomplete="off" spellcheck="false" aria-label="find"
     placeholder="Find a page, a project, a branch, a threat or a package…" aria-controls="finder-results">

@@ -70,11 +70,11 @@ func TestABranchsViewOfTheGraph(t *testing.T) {
 	// branch, the paths and the flow drawn by scripts of their own.
 	res, page := send(t, "GET", ts.URL+"/graph?asset=acme-api/main", token, "")
 	if res.StatusCode != http.StatusOK || !strings.Contains(string(page), `data-view="paths"`) ||
-		!strings.Contains(string(page), `<script src="/static/paths.js"></script>`) {
+		!strings.Contains(string(page), `<script defer src="/static/paths.js"></script>`) {
 		t.Errorf("explorer = %d, without the paths view", res.StatusCode)
 	}
 	if !strings.Contains(string(page), `data-view="flow"`) ||
-		!strings.Contains(string(page), `<script src="/static/flow.js"></script>`) {
+		!strings.Contains(string(page), `<script defer src="/static/flow.js"></script>`) {
 		t.Error("explorer without the flow view")
 	}
 }

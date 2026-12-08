@@ -7,20 +7,10 @@
 (() => {
   const {contents: source} = JSON.parse(document.getElementById("page-data").textContent);
   const $ = (id) => document.getElementById(id);
-  const svgNS = "http://www.w3.org/2000/svg";
   const severities = ["critical", "high", "medium", "low", "unknown"];
   const graver = (a, b) => !b || (a && severities.indexOf(a) < severities.indexOf(b));
-  const el = (tag, text, cls) => {
-    const n = document.createElement(tag);
-    if (text !== undefined && text !== null) n.textContent = text;
-    if (cls) n.className = cls;
-    return n;
-  };
-  const svg = (tag, attrs) => {
-    const n = document.createElementNS(svgNS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    return n;
-  };
+  // The pages' shared builders, from ui.js, under the names this page uses.
+  const el = textEl, svg = makeSvg;
   const osv = (id) => {
     const a = el("a", id);
     a.href = `https://osv.dev/vulnerability/${encodeURIComponent(id)}`;
@@ -31,16 +21,7 @@
   const label = (it) => (it.group ? `${it.group}/` : "") + it.name + (it.version ? ` ${it.version}` : "");
 
   // The tabs, the one shown kept in the address.
-  const tabs = [...document.querySelectorAll(".branch-tabs [data-tab]")];
-  const panels = new Map([...document.querySelectorAll("[data-panel]")].map((p) => [p.dataset.panel, p]));
-  function show(name) {
-    if (!panels.has(name)) name = "chart";
-    for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.tab === name));
-    for (const [key, panel] of panels) panel.hidden = key !== name;
-    history.replaceState(null, "", location.pathname + location.search + (name === "chart" ? "" : `#${name}`));
-  }
-  for (const t of tabs) t.addEventListener("click", () => show(t.dataset.tab));
-  show(location.hash.slice(1));
+  tabs(document.querySelector(".branch-tabs"), {fallback: "chart"});
 
   fetch(source, {credentials: "same-origin"})
     .then((r) => r.json().then((body) => {

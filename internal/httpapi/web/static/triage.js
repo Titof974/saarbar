@@ -25,14 +25,7 @@ function bindTriage(root) {
         body.maturity = data.get("maturity");
         if (data.get("impact")) body.impact = data.get("impact");
       }
-      const r = await fetch("/v1/threats/triage", {method: "POST", credentials: "same-origin",
-        headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-      if (!r.ok) {
-        const answer = await r.json().catch(() => ({}));
-        notice(answer.error || `recording failed: ${r.status}`);
-        return;
-      }
-      location.reload();
+      changeThenReload("POST", "/v1/threats/triage", body, form);
     });
   }
 }

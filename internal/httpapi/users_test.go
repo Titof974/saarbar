@@ -237,9 +237,9 @@ func TestTheAccessPageListsEachLoginOnce(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<span class="kind admin" title="made an admin by ` + owner + `">admin</span>`,
-		`class="unadmin trigger" data-login="dana@example.com"`,
-		`class="remove-user trigger" data-login="dana@example.com"`,
-		`class="admin trigger" data-login="eli@example.com"`,
+		`class="unadmin btn destructive" data-login="dana@example.com"`,
+		`class="remove-user btn destructive" data-login="dana@example.com"`,
+		`class="admin btn" data-login="eli@example.com"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the access page lacks %s", want)

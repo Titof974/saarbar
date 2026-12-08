@@ -1,15 +1,15 @@
 {{template "head" page "ask" .Timezone .Warning}}
 <div class="ask-page">
   <aside id="ask-history" class="ask-history" aria-label="your conversations">
-    <div class="ask-history-bar"><h2 class="ask-history-heading">conversations</h2>
-      <button type="button" id="ask-new" class="ask-new" aria-label="new conversation" title="new conversation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button type="button" id="ask-history-close" class="trigger ask-history-close" aria-controls="ask-history">close</button></div>
+    <div class="ask-history-bar"><h2 class="ask-history-heading eyebrow">conversations</h2>
+      <button type="button" id="ask-new" class="ask-new icon-btn" aria-label="new conversation" title="new conversation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" id="ask-history-close" class="ask-history-close icon-btn" aria-controls="ask-history" aria-label="close the conversations" title="close"><span class="glyph x" aria-hidden="true"></span></button></div>
     <ol id="ask-list" class="ask-list"></ol>
     <p id="ask-kept" class="muted">Your conversations are yours alone, kept on the server.</p>
   </aside>
   <div class="ask-main">
     <header class="ask-head">
-      <button type="button" id="ask-history-open" class="trigger ask-history-toggle" aria-controls="ask-history" aria-expanded="false">conversations</button>
+      <button type="button" id="ask-history-open" class="btn ask-history-toggle" aria-controls="ask-history" aria-expanded="false">conversations</button>
       <h2 id="ask-title">New conversation</h2>
       <span id="ask-model" class="muted"></span>
     </header>
@@ -28,7 +28,7 @@
       </section>
       <aside id="ask-card" class="ask-card" aria-label="the evidence chosen" hidden>
         <div class="ask-card-head"><span id="ask-card-ref" class="cite lit"></span><span id="ask-card-kind" class="muted"></span>
-          <button type="button" id="ask-card-close" class="ask-card-close" aria-label="close">✕</button></div>
+          <button type="button" id="ask-card-close" class="ask-card-close icon-btn small" aria-label="close the evidence" title="close"><span class="glyph x" aria-hidden="true"></span></button></div>
         <a id="ask-card-source" class="evidence-source" rel="noreferrer noopener"></a>
         <span id="ask-card-name" class="evidence-source"></span>
         <p id="ask-card-text" class="evidence-text"></p>
@@ -40,7 +40,7 @@
         <label class="muted">about <input id="ask-threat" class="mono" value="{{.Threat}}" placeholder="a threat, optional" size="20"></label>
         <span id="ask-state" class="muted" role="status"></span>
         <span class="muted ask-keys">⌘↵ to send</span>
-        <button type="submit" id="ask-send">Ask</button>
+        <button type="submit" id="ask-send" class="btn">ask</button>
       </div>
     </form>
   </div>

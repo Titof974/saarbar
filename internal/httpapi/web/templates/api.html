@@ -1,18 +1,18 @@
 {{template "head" page "API" .Timezone .Warning}}
 <div class="docs">
-  <nav class="docs-index" aria-label="the sections of the page">
+  <nav class="docs-index chip-nav" aria-label="the sections of the page">
     <a href="#connect">connect</a><a href="#api">API</a><a href="#routes">routes</a><a href="#mcp">MCP</a><a href="#skills">skills</a>
   </nav>
 
   <section class="docs-section" id="connect">
-    <h2>Connect an agent</h2>
+    <h2 class="list-title">Connect an agent</h2>
     <p>Claude Code, Codex and any other MCP client reach this server's tools at
       <code><span class="origin">{{.Origin}}</span>/mcp</code>, over HTTP.  An agent connected
       with your personal token sees what you see, and what it does is recorded as yours.</p>
     {{if .SignedIn}}
-    <form class="inventory-search token-form" id="token-form">
-      <label>What it is for <input name="name" type="text" placeholder="Claude Code" maxlength="60" autocomplete="off"></label>
-      <button type="submit">make a token</button>
+    <form class="form-inline token-form" id="token-form">
+      <label>what it is for <input name="name" type="text" placeholder="Claude Code" maxlength="60" autocomplete="off"></label>
+      <button type="submit" class="btn">make a token</button>
     </form>
     <div class="token-made" id="token-made" hidden>
       <p class="token-once">The token is shown this once: copy the command for your agent now.
@@ -48,7 +48,7 @@
   </section>
 
   <section class="docs-section" id="api">
-    <h2>API</h2>
+    <h2 class="list-title">API</h2>
     <p>Every page of saarbar reads and changes what it shows through a JSON API, and a script, a
       CI job or another service can call it the same way.  Answers are JSON; a refusal is
       <code>{"error": "…"}</code> with its HTTP status.</p>
@@ -94,7 +94,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $SAARBAR_SBOM_TOKEN" --data-binary @a
   </section>
 
   <section class="docs-section" id="routes">
-    <h2>Routes</h2>
+    <h2 class="list-title">Routes</h2>
     <p>A route answers only what the caller's roles let it see, and changes only what they let
       it change.</p>
     {{range .Groups}}
@@ -112,7 +112,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $SAARBAR_SBOM_TOKEN" --data-binary @a
   </section>
 
   <section class="docs-section" id="mcp">
-    <h2>MCP</h2>
+    <h2 class="list-title">MCP</h2>
     <p>The server serves its findings to MCP clients itself, at <code>/mcp</code>: see
       <a href="#connect">Connect an agent</a>.  <code>saarbar mcp</code> serves the same tools
       over stdin and stdout, for a client that starts its servers itself: it is the same binary
@@ -154,7 +154,7 @@ EOF
   </section>
 
   <section class="docs-section" id="skills">
-    <h2>Skills</h2>
+    <h2 class="list-title">Skills</h2>
     <p>A Claude Code skill is a procedure Claude follows when asked, or when typed as
       <code>/name</code>.  Saarbar's skills are built on the MCP tools above, so they need
       <code>saarbar mcp</code> registered.</p>

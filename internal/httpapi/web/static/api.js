@@ -7,7 +7,7 @@
   for (const block of document.querySelectorAll(".docs .code")) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "copy";
+    button.className = "btn copy";
     button.textContent = "copy";
     button.addEventListener("click", async () => {
       try {
@@ -32,16 +32,7 @@
   const made = document.getElementById("token-made");
   const endpoint = `${location.origin}/mcp`;
 
-  async function call(method, path, body) {
-    const r = await fetch(path, {method, credentials: "same-origin",
-      headers: body ? {"Content-Type": "application/json"} : {},
-      body: body ? JSON.stringify(body) : undefined});
-    if (!r.ok) {
-      const answer = await r.json().catch(() => ({}));
-      throw new Error(answer.error || `${r.status} ${r.statusText}`);
-    }
-    return r.status === 204 ? null : r.json();
-  }
+  const call = apiCall;
 
   function cell(child) {
     const td = document.createElement("td");
@@ -65,12 +56,10 @@
       const tr = document.createElement("tr");
       const hint = document.createElement("code");
       hint.textContent = `${t.hint}…`;
-      const revoke = document.createElement("button");
-      revoke.type = "button";
-      revoke.className = "link";
-      revoke.textContent = "revoke";
+      const revoke = make("button", {type: "button", class: "link destructive", text: "revoke"});
       revoke.addEventListener("click", async () => {
-        if (!confirm(`Revoke “${t.name}”?  An agent using it is shut out at once.`)) return;
+        if (!await confirmAction({title: ["Revoke ", {name: t.name}, "?"],
+          detail: "An agent using it is shut out at once.", action: "Revoke"})) return;
         try {
           await call("DELETE", `/v1/tokens/${t.id}`);
           await list();
@@ -85,8 +74,7 @@
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const button = form.querySelector("button");
-    button.disabled = true;
+    const back = busy(form, "making…");
     try {
       const {token} = await call("POST", "/v1/tokens", {name: form.elements.name.value});
       document.getElementById("connect-claude").textContent =
@@ -101,7 +89,7 @@
     } catch (e) {
       notice(e.message);
     } finally {
-      button.disabled = false;
+      back();
     }
   });
 

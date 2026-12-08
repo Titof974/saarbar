@@ -17,12 +17,6 @@
   const MENU = 8;
   const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
 
-  const make = (tag, attrs = {}, text) => {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
   const textOf = (cell) => (cell ? cell.textContent.replace(/\s+/g, " ").trim() : "");
 
   // keyOf is what a cell sorts by: the time it names, a value its page gave it, a number, a
@@ -59,32 +53,28 @@
 
     // A sort button beside each heading, its order said by aria-sort.
     for (const col of columns.filter((c) => c.usable)) {
-      const b = make("button", {type: "button", class: "column-sort", "aria-label": `sort by ${col.title.toLowerCase()}`});
-      b.addEventListener("click", () => {
+      col.th.append(sortButton(col.title, () => {
         sorting = {i: col.i, down: sorting && sorting.i === col.i ? !sorting.down : false};
         sort();
-      });
-      col.th.append(b);
+      }));
     }
     const row = make("tr", {class: "column-filters"});
     for (const col of columns) {
-      const td = make("td");
+      // A filter takes its heading's classes, so that a column the page narrows or hides by
+      // its class narrows or hides with its filter.
+      const td = make("td", {class: col.th.className || undefined});
       if (col.th.colSpan > 1) td.colSpan = col.th.colSpan;
       col.cell = td;
       row.append(td);
     }
     head.append(row);
     // How many rows the filters show, and the way back to all of them.
-    const count = make("div", {class: "table-count", hidden: ""});
-    const shown = make("span", {class: "muted"});
-    // Not a .trigger, though it looks one: the dashboard asks for a check of any it holds.
-    const clear = make("button", {type: "button", class: "table-clear"}, "clear the filters");
-    clear.addEventListener("click", () => {
+    const {line: count, shown} = tableCount(() => {
       filters.clear();
       for (const control of row.querySelectorAll("input, select")) control.value = "";
       filter();
     });
-    count.append(shown, clear);
+    count.hidden = true;
     (table.closest(".wrap") ?? table).before(count);
 
     // The rows, each with the rows that follow it; a message spanning the table is none.
@@ -156,7 +146,7 @@
       for (const g of rows) body.append(...g);
       quiet = false;
       for (const col of columns) {
-        if (col.usable) col.th.setAttribute("aria-sort", sorting.i === col.i ? (sorting.down ? "descending" : "ascending") : "none");
+        if (col.usable) sortShown(col.th, sorting.i === col.i ? (sorting.down ? "descending" : "ascending") : null);
       }
     }
     function refresh() {

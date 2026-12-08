@@ -17,13 +17,7 @@
   const severityOf = (s) => severities.includes(s) ? s : 'unknown';
   const maxPackages = 25;
   const svg = document.getElementById('flow');
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const el = (tag, attrs = {}, text) => {
-    const n = document.createElementNS(svgNS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const el = makeSvg;
   // The geometry of the drawing, in pixels.
   // The outer columns, the ecosystems and the repositories, are spaced out more than the
   // packages.

@@ -1,31 +1,33 @@
 // Each change is made through the API and the page loaded again, so what it shows is what
-// the server holds.
+// the server holds.  A change that takes something away asks first, in the page's dialog.
 (() => {
-  async function call(method, path, body) {
-    const r = await fetch(path, {method, credentials: 'same-origin',
-      headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
-    if (!r.ok) {
-      const answer = await r.json().catch(() => ({}));
-      notice(answer.error || `${method} failed: ${r.status}`);
-      return;
-    }
-    location.reload();
-  }
   const enc = encodeURIComponent;
-  const on = (selector, event, f) => { for (const el of document.querySelectorAll(selector)) el.addEventListener(event, f); };
-  document.getElementById("add-user").addEventListener("submit", (e) => {
+  const on = (selector, f) => {
+    for (const el of document.querySelectorAll(selector)) el.addEventListener("click", () => f(el));
+  };
+  const submit = (form, f) => form.addEventListener("submit", (e) => {
     e.preventDefault();
-    call("PUT", `/v1/users/${enc(e.target.login.value.trim())}`);
+    f(form);
   });
-  on(".remove-user", "click", (e) => {
-    const login = e.target.dataset.login;
-    if (confirm(`Stop letting ${login} in, taking back their roles and groups?`)) call("DELETE", `/v1/users/${enc(login)}`);
-  });
-  on(".admin", "click", (e) => {
-    const login = e.target.dataset.login;
-    if (confirm(`Make ${login} an admin, who sees and manages everything?`)) call("PUT", `/v1/admins/${enc(login)}`);
-  });
-  on(".unadmin", "click", (e) => call("DELETE", `/v1/admins/${enc(e.target.dataset.login)}`));
+  // Asks, then makes the change, the button grey while it is under way.
+  const askThen = async (button, question, method, path, body) => {
+    if (await confirmAction(question)) changeThenReload(method, path, body, button);
+  };
+
+  submit(document.getElementById("add-user"), (f) =>
+    changeThenReload("PUT", `/v1/users/${enc(f.login.value.trim())}`, undefined, f));
+  on(".remove-user", (b) => askThen(b, {
+    title: ["Stop letting ", {name: b.dataset.login}, " in?"],
+    detail: "Their roles, their groups and their admin are taken back with them.", action: "Remove",
+  }, "DELETE", `/v1/users/${enc(b.dataset.login)}`));
+  on(".admin", (b) => askThen(b, {
+    title: ["Make ", {name: b.dataset.login}, " an admin?"],
+    detail: "An admin sees every project and manages it all.", action: "Make admin", danger: false,
+  }, "PUT", `/v1/admins/${enc(b.dataset.login)}`));
+  on(".unadmin", (b) => askThen(b, {
+    title: [{name: b.dataset.login}, " is no longer an admin?"],
+    detail: "They keep the roles given to them, and see only the projects those reach.", action: "Take back",
+  }, "DELETE", `/v1/admins/${enc(b.dataset.login)}`));
 
   // A role's boxes are ticked from its permissions, which the template lists in a data block.
   const held = JSON.parse(document.getElementById("roles-data").textContent);
@@ -33,42 +35,42 @@
     const role = held.find((r) => r.name === row.dataset.role);
     for (const box of row.querySelectorAll("input[type=checkbox]")) box.checked = role.permissions.includes(box.value);
     const permissions = () => [...row.querySelectorAll("input:checked")].map((b) => b.value);
-    row.querySelector(".save-role").addEventListener("click", () =>
-      call("PUT", `/v1/roles/${enc(row.dataset.role)}`, {description: row.dataset.description, permissions: permissions()}));
-    row.querySelector(".delete-role").addEventListener("click", () => {
-      if (confirm(`Delete the role ${row.dataset.role}?`)) call("DELETE", `/v1/roles/${enc(row.dataset.role)}`);
-    });
+    const save = row.querySelector(".save-role");
+    save.addEventListener("click", () => changeThenReload("PUT", `/v1/roles/${enc(row.dataset.role)}`,
+      {description: row.dataset.description, permissions: permissions()}, save));
+    const remove = row.querySelector(".delete-role");
+    remove.addEventListener("click", () => askThen(remove, {
+      title: ["Delete the role ", {name: row.dataset.role}, "?"],
+      detail: "Wherever it is given, it is taken back.",
+    }, "DELETE", `/v1/roles/${enc(row.dataset.role)}`));
   }
-  document.getElementById("add-role").addEventListener("submit", (e) => {
-    e.preventDefault();
-    call("PUT", `/v1/roles/${enc(e.target.name.value.trim())}`, {description: e.target.description.value.trim(), permissions: ["read"]});
-  });
+  submit(document.getElementById("add-role"), (f) => changeThenReload("PUT", `/v1/roles/${enc(f.name.value.trim())}`,
+    {description: f.description.value.trim(), permissions: ["read"]}, f));
 
   for (const section of document.querySelectorAll("section.group")) {
-    const group = enc(section.dataset.group);
-    section.querySelector(".add-member").addEventListener("submit", (e) => {
-      e.preventDefault();
-      call("PUT", `/v1/groups/${group}/members/${enc(e.target.login.value.trim())}`);
-    });
+    const name = section.dataset.group, group = enc(name);
+    submit(section.querySelector(".add-member"), (f) =>
+      changeThenReload("PUT", `/v1/groups/${group}/members/${enc(f.login.value.trim())}`, undefined, f));
     for (const b of section.querySelectorAll(".remove-member")) {
-      b.addEventListener("click", () => call("DELETE", `/v1/groups/${group}/members/${enc(b.dataset.login)}`));
+      b.addEventListener("click", () => askThen(b, {
+        title: ["Take ", {name: b.dataset.login}, " out of ", {name}, "?"],
+        detail: "They lose the roles the group is given, unless given them otherwise.", action: "Take out",
+      }, "DELETE", `/v1/groups/${group}/members/${enc(b.dataset.login)}`));
     }
-    section.querySelector(".delete-group").addEventListener("click", () => {
-      if (confirm(`Delete the group ${section.dataset.group}, with the roles given to it?`)) call("DELETE", `/v1/groups/${group}`);
-    });
+    const remove = section.querySelector(".delete-group");
+    remove.addEventListener("click", () => askThen(remove, {
+      title: ["Delete the group ", {name}, "?"],
+      detail: "The roles given to it are taken back from its members.",
+    }, "DELETE", `/v1/groups/${group}`));
   }
-  document.getElementById("add-group").addEventListener("submit", (e) => {
-    e.preventDefault();
-    call("POST", "/v1/groups", {name: e.target.name.value.trim(), description: e.target.description.value.trim()});
-  });
+  submit(document.getElementById("add-group"), (f) => changeThenReload("POST", "/v1/groups",
+    {name: f.name.value.trim(), description: f.description.value.trim()}, f));
 
-  on(".revoke", "click", (e) => {
-    if (confirm("Take this role back?")) call("DELETE", `/v1/grants/${e.target.dataset.grant}`);
-  });
-  document.getElementById("add-grant").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const f = e.target, login = f.login.value.trim(), group = f.group ? f.group.value : "";
+  on(".revoke", (b) => askThen(b, {title: "Take this role back?", action: "Take back"},
+    "DELETE", `/v1/grants/${b.dataset.grant}`));
+  submit(document.getElementById("add-grant"), (f) => {
+    const login = f.login.value.trim(), group = f.group ? f.group.value : "";
     if (!login === !group) { notice("Give the role to a login or to a group."); return; }
-    call("POST", "/v1/grants", {role: f.role.value, login, group});
+    changeThenReload("POST", "/v1/grants", {role: f.role.value, login, group}, f);
   });
 })();

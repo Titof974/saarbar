@@ -1,5 +1,5 @@
 {{template "head" page "access" .Timezone .Warning}}
-<p class="advisory-filter">Who may use this server, and what they may do.
+<p class="page-intro">Who may use this server, and what they may do.
 The <b>owners</b>, whom the configuration names, and the <b>admins</b> they choose see every project and manage it all;
 only an owner makes an admin.
 Anyone else sees the projects where a role is given to them or to one of their groups, and does there what the role allows.</p>
@@ -16,13 +16,13 @@ Anyone else sees the projects where a role is given to them or to one of their g
 {{range .People}}<tr><td>{{.Login}}</td>
 {{- if .Owner}}<td><span class="kind owner">owner</span></td><td class="muted" colspan="2">named by the configuration</td><td></td>
 {{- else}}<td>{{if .Admin}}<span class="kind admin" title="made an admin by {{.AdminBy}}">admin</span>{{else}}<span class="kind">user</span>{{end}}</td><td>{{.AddedBy}}</td><td><time datetime="{{.AddedAt}}">{{.AddedAt}}</time></td>
-  <td class="action">{{if $owner}}{{if .Admin}}<button type="button" class="unadmin trigger" data-login="{{.Login}}">no longer admin</button>{{else}}<button type="button" class="admin trigger" data-login="{{.Login}}">make admin</button>{{end}} {{end}}<button type="button" class="remove-user trigger" data-login="{{.Login}}">remove</button></td>
+  <td class="action">{{if $owner}}{{if .Admin}}<button type="button" class="unadmin btn destructive" data-login="{{.Login}}">no longer admin</button>{{else}}<button type="button" class="admin btn" data-login="{{.Login}}">make admin</button>{{end}} {{end}}<button type="button" class="remove-user btn destructive" data-login="{{.Login}}">remove</button></td>
 {{- end}}</tr>
 {{end}}</tbody>
 </table></div>
-<form id="add-user" class="inventory-search">
-  <label>Login <input name="login" type="text" autocomplete="off" required placeholder="name@example.com"></label>
-  <button type="submit">let in</button>
+<form id="add-user" class="form-inline">
+  <label>login <input name="login" type="text" autocomplete="off" required placeholder="name@example.com"></label>
+  <button type="submit" class="btn">let in</button>
 </form>
 <p class="muted inset">A person let in sees nothing until a role is given to them, or to one of their groups; giving them a role, or
 putting them in a group, lets them in too.  Removing someone takes back their roles, groups and admin.</p>
@@ -35,17 +35,17 @@ putting them in a group, lets them in too.  Removing someone takes back their ro
 <tbody>
 {{range $roles}}
 <tr class="role" data-role="{{.Name}}" data-description="{{.Description}}">
-  <td class="role-name"{{with .Description}} title="{{.}}"{{end}}><b>{{.Name}}</b></td>
+  <td class="role-name"><b>{{.Name}}</b>{{with .Description}}<small class="muted">{{.}}</small>{{end}}</td>
   {{range $perms}}<td class="permission"><input type="checkbox" value="{{.Name}}" title="{{.Allow}}"></td>{{end}}
-  <td class="action"><button type="button" class="save-role trigger">save</button> <button type="button" class="delete-role trigger">delete</button></td>
+  <td class="action"><button type="button" class="save-role btn">save</button> <button type="button" class="delete-role btn destructive">delete</button></td>
 </tr>
 {{end}}
 </tbody>
 </table></div>
-<form id="add-role" class="inventory-search">
-  <label>New role <input name="name" type="text" autocomplete="off" required placeholder="auditor"></label>
+<form id="add-role" class="form-inline">
+  <label>new role <input name="name" type="text" autocomplete="off" required placeholder="auditor"></label>
   <label>what it is for <input name="description" type="text" autocomplete="off" size="40"></label>
-  <button type="submit">create</button>
+  <button type="submit" class="btn">create</button>
 </form>
 <p class="muted inset">Any permission includes reading the project.  A change to a role changes it wherever it is given.</p>
 </section>
@@ -54,20 +54,20 @@ putting them in a group, lets them in too.  Removing someone takes back their ro
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-1a2 2 0 00-2-2H9a2 2 0 00-2 2v1"/><path d="M19 10h1a2 2 0 012 2v1"/><path d="M5 10H4a2 2 0 00-2 2v1"/><circle cx="12" cy="11" r="3"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="4" r="2"/></svg>Groups</h2>
 {{range $groups}}
 <section class="group" data-group="{{.Name}}">
-<h3 class="inset">{{.Name}} <small class="muted">{{.Description}}</small> <button type="button" class="delete-group trigger">delete</button></h3>
-<p class="inset">{{range .Members}}<span class="member">{{.}} <button type="button" class="remove-member trigger" data-login="{{.}}" title="take out of the group">×</button></span> {{else}}<span class="muted">No one yet.</span>{{end}}</p>
-<form class="add-member inventory-search">
+<h3 class="inset">{{.Name}} <small class="muted">{{.Description}}</small> <button type="button" class="delete-group btn destructive">delete</button></h3>
+<p class="inset">{{range .Members}}<span class="member">{{.}} <button type="button" class="remove-member icon-btn small" data-login="{{.}}" aria-label="take {{.}} out of the group" title="take out of the group"><span class="glyph x" aria-hidden="true"></span></button></span> {{else}}<span class="muted">No one yet.</span>{{end}}</p>
+<form class="add-member form-inline">
   <label>add <input name="login" type="text" autocomplete="off" required placeholder="name@example.com"></label>
-  <button type="submit">add</button>
+  <button type="submit" class="btn">add</button>
 </form>
 </section>
 {{else}}
 <p class="muted inset">No group yet.</p>
 {{end}}
-<form id="add-group" class="inventory-search">
-  <label>New group <input name="name" type="text" autocomplete="off" required placeholder="security team"></label>
+<form id="add-group" class="form-inline">
+  <label>new group <input name="name" type="text" autocomplete="off" required placeholder="security team"></label>
   <label>what it is for <input name="description" type="text" autocomplete="off" size="40"></label>
-  <button type="submit">create</button>
+  <button type="submit" class="btn">create</button>
 </form>
 </section>
 <section class="access-section" id="every-project">
@@ -78,17 +78,17 @@ putting them in a group, lets them in too.  Removing someone takes back their ro
 {{range .Grants}}
 <tr><td>{{with .Login}}{{.}}{{else}}group <b>{{.Group}}</b>{{end}}</td><td>{{.Role}}</td>
   <td>{{.GrantedBy}}, <time datetime="{{.GrantedAt}}">{{.GrantedAt}}</time></td>
-  <td class="action"><button type="button" class="revoke trigger" data-grant="{{.ID}}">take back</button></td></tr>
+  <td class="action"><button type="button" class="revoke btn destructive" data-grant="{{.ID}}">take back</button></td></tr>
 {{else}}
-<tr><td colspan="4" class="muted">None</td></tr>
+<tr><td colspan="4" class="muted">No role is given on every project.</td></tr>
 {{end}}
 </tbody>
 </table></div>
-<form id="add-grant" class="inventory-search">
-  <label>Role <select name="role">{{range $roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
+<form id="add-grant" class="form-inline">
+  <label>role <select name="role">{{range $roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
   <label>to <input name="login" type="text" autocomplete="off" placeholder="name@example.com"></label>
   {{if $groups}}<label>or group <select name="group"><option value="">—</option>{{range $groups}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>{{end}}
-  <button type="submit">give on every project</button>
+  <button type="submit" class="btn">give on every project</button>
 </form>
 <p class="muted inset">Roles can be given <b>per project</b> on the <a href="/projects">projects</a> page.</p>
 </section>

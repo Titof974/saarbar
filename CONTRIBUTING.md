@@ -45,6 +45,7 @@ A change to a page is checked in a browser too, at a phone's width and in a ligh
 - `gofmt` for Go, and the idioms of the code around you.
 - Comments say why, in full sentences, at the density of the code around them.
 - Vanilla JavaScript in one file per page, one `app.css` built on the theme's tokens, `html/template` on the server.
+- What every page does alike is written once, in `ui.js`: asking the API, a button busy while it waits, the question before taking something away, the tabs.  A button is a `.btn`, a dialog a `.modal`, a colour, a size or a layer a token; `design/design-system.md` names them, and `consistency_test.go` holds the pages to them.
 - Never put a secret, a key or a token in a commit, a log or a test.  A test value looks like one: `example.com`, `192.0.2.1`, or a pattern nobody would take for a real credential.
 
 ## Coding Agents

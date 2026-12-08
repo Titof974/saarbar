@@ -29,6 +29,15 @@
   --clean:  #85d28e;
   --clean-text: #b4ecba;
   --red-text: #ffb0a0;
+  --medium-text: #f0b241;
+  --high-text:   #f4a9ab;
+  --on-critical: #1c1c1a;
+  --on-high:     #1c1c1a;
+  --on-medium:   #1c1c1a;
+  --on-low:      #1c1c1a;
+  --on-unknown:  #1c1c1a;
+  --on-danger:   #1c1c1a;
+  --on-failure:  #fff;
   --failure: #c0392b;
   --warning-bg: #f2c08e;
   --warning-fg: #1c1c1a;
@@ -91,14 +100,16 @@
 }
 
 /* The boxes of the tables are light grey, so the text, the links and the lines in them are
-   dark. */
-:root[data-theme="dark-green"] .wrap {
+   dark.  So is the band over a branch's tabs, which is drawn as a box. */
+:root[data-theme="dark-green"] :is(.wrap, .branch-band) {
   --fg:     #1c1c1a;
   --muted:  #55554f;
   --line:   rgb(0 0 0 / .14);
   --accent: #1d5fb4;
   --link: var(--accent);
   --red-text: #b42318;
+  --medium-text: #936410;
+  --high-text:   #b15053;
   --placeholder: rgb(0 0 0 / .45);
 }
 
