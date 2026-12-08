@@ -1994,6 +1994,9 @@ details.about p + p { padding-top: calc(1em - .2rem); }
 .week-vulnerabilities p { margin: .25rem 0 0; font-size: var(--text-sm); }
 .week-vulnerabilities td:first-child { min-width: 14rem; max-width: 26rem; }
 .week-vulnerabilities .article-ids { flex-wrap: wrap; }
+/* A vulnerability the server first saw today: the star of the medium level, apart from the
+   followed threat's, which takes the text's colour. */
+.week-vulnerabilities .found-today { color: var(--medium-text); margin-right: .15rem; }
 /* Above .grid td:first-child, which keeps a first column on one line. */
 .grid.week-vulnerabilities td, .grid.week-matches td { overflow-wrap: anywhere; white-space: normal; }
 .week-vulnerabilities tr.installed td:first-child { box-shadow: inset 3px 0 var(--red-text); }
