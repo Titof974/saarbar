@@ -4,7 +4,13 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
+### Fixed
+
 - A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
+
+### Changed
+
+- Every MCP tool tells its client all four hints, `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, with false ones written out.  The seven tools that only read are read-only, not destructive, idempotent and closed-world; `check` and `ask` are open-world and neither read-only nor idempotent.  A client could otherwise take a hint left out at the protocol's default, under which a reading tool may destroy and reach the open world, and some directories refuse a tool that leaves one out.
 
 ## 2026-12-04: first public release
 

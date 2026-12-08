@@ -1009,6 +1009,13 @@ in a separate list, the ones it suppresses, with the reason and the date it give
 - `ask` answers a question from the evidence, as `POST /v1/ask` does.
 - `alerts` returns the alerts, as `GET /v1/alerts` does.
 
+Each tool tells the client all four of MCP's hints, a false one too, since a client reads a
+hint left out at the protocol's default.  The seven that only read the server are
+read-only, not destructive, idempotent and closed-world.  `check` and `ask` are neither
+read-only nor idempotent, as each call queues a check or adds to a conversation, are not
+destructive, and are open-world: a check clones from the forge and asks OSV, and a
+question may go to a model elsewhere.
+
 The server lists the tools on its API page as `saarbar mcp` lists them to a client, by
 asking it when the server starts, so the page describes the binary that serves it.
 

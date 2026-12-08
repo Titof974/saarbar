@@ -393,3 +393,50 @@ func TestToolsAreListedWithTheirParameters(t *testing.T) {
 		t.Errorf("check's parameters = %+v", check)
 	}
 }
+
+// Every tool tells a client all four hints, false ones included, as the client receives
+// them: one left out is read at the protocol's default, and some directories refuse a tool
+// that leaves any out.  The tools that read say so; check and ask act, reach beyond the
+// server, and are not repeated without effect.
+func TestEveryToolSaysAllFourHints(t *testing.T) {
+	ctx := context.Background()
+	st, ct := sdk.NewInMemoryTransports()
+	server, err := NewServer(&Client{}).Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	listed, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := map[string]bool{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+	acts := map[string]bool{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": true}
+	want := map[string]map[string]bool{"check": acts, "ask": acts}
+	for _, name := range []string{"findings", "packages", "threats", "threat", "alerts", "advisories", "articles"} {
+		want[name] = reads
+	}
+	if len(listed.Tools) != len(want) {
+		t.Errorf("%d tools listed, want %d", len(listed.Tools), len(want))
+	}
+	for _, tool := range listed.Tools {
+		raw, err := json.Marshal(tool.Annotations)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hints map[string]any
+		if err := json.Unmarshal(raw, &hints); err != nil {
+			t.Fatal(err)
+		}
+		for hint, value := range want[tool.Name] {
+			if got, ok := hints[hint].(bool); !ok || got != value {
+				t.Errorf("%s: %s = %v, want %v", tool.Name, hint, hints[hint], value)
+			}
+		}
+	}
+}

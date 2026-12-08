@@ -119,6 +119,23 @@ func NewServer(c *Client) *sdk.Server {
 	return s
 }
 
+// reads annotates a tool that only reads what the configured server holds: calling it
+// again changes nothing, and it reaches no one else.  Every hint is set, false ones too,
+// since a client takes a hint left out at the protocol's default, which for
+// destructiveHint and openWorldHint is true.
+func reads() *sdk.ToolAnnotations {
+	return &sdk.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(false),
+		IdempotentHint: true, OpenWorldHint: new(false)}
+}
+
+// acts annotates a tool that has the server do something: check queues a check, which
+// clones from the forge and asks OSV, and ask keeps the question in a conversation and
+// may call a model elsewhere.  Each call does it again, and nothing is deleted.
+func acts() *sdk.ToolAnnotations {
+	return &sdk.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false),
+		IdempotentHint: false, OpenWorldHint: new(true)}
+}
+
 // addBranchTools adds the tools that answer of a branch and its packages.
 func addBranchTools(s *sdk.Server, c *Client) {
 	sdk.AddTool(s, &sdk.Tool{
@@ -128,7 +145,7 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"checkout's scanner configuration, and, apart, the suppressed ones with " +
 			"the reason and the date the configuration gives.  A check whose status " +
 			"is not \"succeeded\" reports no findings.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in findingsInput) (*sdk.CallToolResult, Result, error) {
 		r, err := c.Findings(ctx, in.Repository, in.Branch)
 		return nil, r, err
@@ -140,7 +157,7 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"scanner and suppressions, waits for the check to finish, and returns it " +
 			"as the findings tool does.  The commit has to be pushed: the server " +
 			"checks out the repository itself.",
-		Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false)},
+		Annotations: acts(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in checkInput) (*sdk.CallToolResult, Result, error) {
 		r, err := c.Check(ctx, in.Repository, in.Branch, in.Commit, in.PullRequestURL)
 		return nil, r, err
@@ -155,7 +172,7 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"advisory, it keeps the versions in that range; a version it cannot compare " +
 			"is kept and marked undetermined.  Branches it cannot answer for are listed " +
 			"as uninventoried.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in packagesInput) (*sdk.CallToolResult, Inventory, error) {
 		r, err := c.Packages(ctx, in.Package, in.Ecosystem, in.Contains, in.Introduced, in.Fixed)
 		return nil, r, err
@@ -174,7 +191,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"(unconfirmed), its severity, what CISA and EPSS say of its exploitation, the " +
 			"branches and packages it concerns, and the advisories and articles that tell of " +
 			"it.  Known exploited threats come first, then the most severe.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in threatsInput) (*sdk.CallToolResult, Threats, error) {
 		r, err := c.Threats(ctx, in.Repository, in.Branch, in.Past)
 		return nil, r, err
@@ -188,7 +205,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"articles that report it, the analysts' decisions and notes, the history of its " +
 			"maturity, its alerts, what each notification target was told of it, and what " +
 			"connected platforms such as Dependency-Track report.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in threatInput) (*sdk.CallToolResult, httpapi.ThreatDetail, error) {
 		r, err := c.Threat(ctx, in.Name)
 		return nil, r, err
@@ -202,7 +219,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"them.  Sentences citing nothing are listed as ungrounded, and what the evidence " +
 			"does not say as missing.  Without a model on the server, the answer is empty and " +
 			"the evidence is all it returns.",
-		Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false)},
+		Annotations: acts(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in askInput) (*sdk.CallToolResult, rag.Answer, error) {
 		r, err := c.Ask(ctx, in.Question, in.Threat)
 		return nil, r, err
@@ -214,7 +231,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"with high maturity, the most recently opened first: the threat, its severity and " +
 			"maturity, the state (OPEN, ACKNOWLEDGED or RESOLVED), who moved it and when, " +
 			"whether it was escalated, and each of its changes with its note.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in alertsInput) (*sdk.CallToolResult, Alerts, error) {
 		r, err := c.Alerts(ctx, in.Repository, in.Branch, in.State)
 		return nil, r, err
@@ -228,7 +245,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"its version and lockfile, the severity and the fixed version.  Also says " +
 			"whether the watch runs and how far it has read each feed.  A branch's next " +
 			"check reports the same vulnerabilities as findings.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in advisoriesInput) (*sdk.CallToolResult, Advisories, error) {
 		r, err := c.Advisories(ctx, in.Repository, in.Branch, in.Since)
 		return nil, r, err
@@ -241,7 +258,7 @@ func addThreatTools(s *sdk.Server, c *Client) {
 			"vulnerability database records them, so unconfirmed.  Each match carries the " +
 			"article (source, title, address, summary, ids) and the model that read it.  Also " +
 			"lists the articles the model read recently, and says whether the watch runs.",
-		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in advisoriesInput) (*sdk.CallToolResult, Articles, error) {
 		r, err := c.Articles(ctx, in.Repository, in.Branch, in.Since)
 		return nil, r, err
