@@ -4,10 +4,19 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
-- A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
+### Added
+
 - Every table of data sorts by any column from a button beside its heading, and filters by any column from a row under the headings.
 - The image carries the OCI labels naming it, its source, its licence and its version, so a registry or an image scanner can lead back to the repository.
+
+### Fixed
+
 - A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
+
+### Changed
+
+- A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
+- Every MCP tool tells its client all four hints, `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, with false ones written out.  The seven tools that only read are read-only, not destructive, idempotent and closed-world; `check` and `ask` are open-world and neither read-only nor idempotent.  A client could otherwise take a hint left out at the protocol's default, under which a reading tool may destroy and reach the open world, and some directories refuse a tool that leaves one out.
 
 ## 2026-12-04: first public release
 
