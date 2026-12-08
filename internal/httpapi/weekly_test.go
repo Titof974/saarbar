@@ -75,6 +75,11 @@ func TestTheWeeksVulnerabilitiesAreJoinedAndOrdered(t *testing.T) {
 		{ID: 9, Source: "news", Title: "given up", State: store.ArticleFailed},
 		{ID: 10, Source: "news", Title: "unrelated", State: store.ArticleUnrelated},
 	}
+	for i := range articles {
+		articles[i].SeenAt = "2026-12-08T10:00:00Z"
+	}
+	articles[1].Published = "2026-12-01T08:00:00Z" // lodash again, published before it was seen
+	articles[0].Published = "Mon, 1 Dec"           // a date that reads as no time: when seen counts
 	articles[4].Exploitation = &store.Exploitation{CVE: "CVE-2026-10003", KEV: &store.KEV{DateAdded: "2026-12-01"},
 		EPSS: &store.EPSS{Score: .125}}
 
@@ -87,6 +92,10 @@ func TestTheWeeksVulnerabilitiesAreJoinedAndOrdered(t *testing.T) {
 		t.Fatalf("order = %v", names)
 	}
 	lodash := got[3]
+	// The earliest of its articles' dates: one published, the others only seen.
+	if lodash.Reported != "2026-12-01T08:00:00Z" {
+		t.Errorf("lodash first reported %q", lodash.Reported)
+	}
 	if lodash.Lineages != 2 || len(lodash.Articles) != 3 || lodash.Severity != "high" ||
 		strings.Join(lodash.IDs, " ") != "CVE-2026-10001 GHSA-2222-3333-4444" || strings.Join(lodash.Packages, " ") != "npm lodash" {
 		t.Errorf("lodash = %+v", lodash)

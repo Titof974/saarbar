@@ -38,13 +38,14 @@ branches, the vulnerabilities the most sources reported, and what each source ga
 <section class="more-section">
 <h2 class="list-title">Vulnerabilities reported</h2>
 <div class="wrap inset scrolls wide"><table class="grid week-vulnerabilities">
-<thead><tr><th>Vulnerability</th><th>Severity</th><th>{{term "lineage" "Sources"}}</th><th>Packages</th><th>Articles</th></tr></thead>
+<thead><tr><th>Vulnerability</th><th>First reported</th><th>Severity</th><th>{{term "lineage" "Sources"}}</th><th>Packages</th><th>Articles</th></tr></thead>
 <tbody>
 {{range .Vulnerabilities}}
 <tr{{if .Installed}} class="installed"{{end}}>
   <td><b>{{if gt (len .IDs) 0}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
     {{- if gt (len .IDs) 1}}{{with .ShownIDs}}<div class="article-ids">{{range .Items}}<span>{{.}}</span>{{end}}{{if .More}}<span>+{{.More}}</span>{{end}}</div>{{end}}{{end}}
     {{- with .Summary}}<p class="muted">{{.}}</p>{{end}}</td>
+  <td><time datetime="{{.Reported}}">{{.Reported}}</time></td>
   <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{end}}
     {{- if .EPSS}}<div class="epss">EPSS {{.EPSSPercent}}</div>{{end}}</td>
   <td class="num">{{.Lineages}}</td>
@@ -52,7 +53,7 @@ branches, the vulnerabilities the most sources reported, and what each source ga
   <td>{{with .ShownArticles}}{{range .Items}}<div><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a> <span class="muted">{{.Source}}</span></div>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}</td>
 </tr>
 {{else}}
-<tr><td colspan="5" class="muted">No article read this week reported a vulnerability.</td></tr>
+<tr><td colspan="6" class="muted">No article read this week reported a vulnerability.</td></tr>
 {{end}}
 </tbody>
 </table></div>

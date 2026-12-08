@@ -84,15 +84,18 @@ type WeekMatch struct {
 // by any identifier they share or by the story they tell: Lineages counts the independent
 // accounts, as a threat does.
 type WeekVulnerability struct {
-	Name      string        `json:"name"`
-	IDs       []string      `json:"ids,omitempty"`
-	Summary   string        `json:"summary,omitempty"`
-	Severity  string        `json:"severity"`
-	Exploited bool          `json:"exploited,omitempty"`
-	EPSS      float64       `json:"epss,omitempty"`
-	Lineages  int           `json:"lineages"`
-	Packages  []string      `json:"packages,omitempty"`
-	Articles  []WeekArticle `json:"articles"`
+	Name      string   `json:"name"`
+	IDs       []string `json:"ids,omitempty"`
+	Summary   string   `json:"summary,omitempty"`
+	Severity  string   `json:"severity"`
+	Exploited bool     `json:"exploited,omitempty"`
+	EPSS      float64  `json:"epss,omitempty"`
+	Lineages  int      `json:"lineages"`
+	// Reported is when it was first told of: the earliest an article of it was published,
+	// or seen when it gives no date.
+	Reported string        `json:"reported"`
+	Packages []string      `json:"packages,omitempty"`
+	Articles []WeekArticle `json:"articles"`
 	// Installed is set when it was matched to one of the caller's branches.
 	Installed bool `json:"installed,omitempty"`
 }
@@ -315,6 +318,15 @@ func weekMatches(matches []store.ArticleMatch) []WeekMatch {
 	return out
 }
 
+// reportedAt is when an article told of what it reports: its publication, or when it was
+// seen when it gives none that reads as a time.  Both are stamps, which sort as text.
+func reportedAt(a *store.Article) string {
+	if _, err := store.ParseTime(a.Published); err == nil {
+		return a.Published
+	}
+	return a.SeenAt
+}
+
 // articleKey names an article that gives no identifier, for the joining.
 func articleKey(id int64) string { return "article:" + strconv.FormatInt(id, 10) }
 
@@ -371,6 +383,9 @@ func weekVulnerabilities(articles []store.Article, installed map[string]bool) []
 		}
 		v.Installed = v.Installed || installed[articleKey(a.ID)]
 		v.Summary = cmp.Or(v.Summary, a.Summary)
+		if at := reportedAt(a); v.Reported == "" || at < v.Reported {
+			v.Reported = at
+		}
 		v.Severity = worse(v.Severity, a.Severity)
 		if e := a.Exploitation; e != nil {
 			v.Exploited = v.Exploited || e.Known()
