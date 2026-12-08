@@ -113,24 +113,37 @@ func (r *Registry) Load() error {
 	var embedder embed.Provider
 	problems := map[string]string{}
 	for _, t := range tasks {
-		p := byID[t.Provider]
-		key, err := r.key(p)
-		if err == nil {
-			var opts Options
-			if err = json.Unmarshal([]byte(t.Options), &opts); err == nil {
-				switch t.Task {
-				case TaskRead:
-					reader, err = newReader(p, key, t.Model, opts)
-				case TaskAnswer:
-					answerer, err = newAnswerer(p, key, t.Model, opts)
-				case TaskEmbeddings:
-					embedder, err = newEmbedder(p, key, t.Model, opts)
-				}
+		var opts Options
+		if err := json.Unmarshal([]byte(t.Options), &opts); err != nil {
+			problems[t.Task] = err.Error()
+			r.Log.Error("a task's options cannot be read", "task", t.Task, "err", err)
+			continue
+		}
+		var said []string
+		switch t.Task {
+		case TaskRead:
+			var built []articles.Extractor
+			built, said = build(r, t.Task, links(t, opts, byID), newReader)
+			if len(built) > 0 {
+				reader = readChain{built, r.Log}
+			}
+		case TaskAnswer:
+			var built []llm.Client
+			built, said = build(r, t.Task, links(t, opts, byID), newAnswerer)
+			if len(built) > 0 {
+				answerer = answerChain{built, r.Log}
+			}
+		case TaskEmbeddings:
+			// Embeddings fall back on no other model, whose vectors would not compare
+			// with those the index holds.
+			var built []embed.Provider
+			built, said = build(r, t.Task, links(t, opts, byID)[:1], newEmbedder)
+			if len(built) > 0 {
+				embedder = built[0]
 			}
 		}
-		if err != nil {
-			problems[t.Task] = err.Error()
-			r.Log.Error("a task's model cannot be used", "task", t.Task, "provider", p.Name, "err", err)
+		if len(said) > 0 {
+			problems[t.Task] = strings.Join(said, "; ")
 		}
 	}
 	r.mu.Lock()

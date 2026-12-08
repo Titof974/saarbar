@@ -40,9 +40,19 @@ type ModelTask struct {
 	Model        string `json:"model"`
 	// Options are the task's settings for the model, as JSON: its reasoning effort, its
 	// context, an embedding model's revision and prefixes.
-	Options   string `json:"options"`
-	UpdatedBy string `json:"updated_by"`
-	UpdatedAt string `json:"updated_at"`
+	Options string `json:"options"`
+	// Fallbacks are the models the task falls back on, in order, when its own refuses for
+	// now or cannot be reached.
+	Fallbacks []ModelFallback `json:"fallbacks,omitempty"`
+	UpdatedBy string          `json:"updated_by"`
+	UpdatedAt string          `json:"updated_at"`
+}
+
+// ModelFallback is a model a task falls back on.
+type ModelFallback struct {
+	Provider     int64  `json:"provider"`
+	ProviderName string `json:"provider_name"`
+	Model        string `json:"model"`
 }
 
 // OriginConfig marks a provider the first start made from the configuration.
@@ -143,7 +153,7 @@ func (s *Store) UpdateModelProvider(p ModelProvider) error {
 	return nil
 }
 
-// DeleteModelProvider removes a provider no task uses: ErrInUse when one does,
+// DeleteModelProvider removes a provider no task uses, nor falls back on: ErrInUse when one does,
 // ErrNotFound when there is none.
 func (s *Store) DeleteModelProvider(id int64) error {
 	tx, err := s.db.Begin()
@@ -152,7 +162,8 @@ func (s *Store) DeleteModelProvider(id int64) error {
 	}
 	defer tx.Rollback()
 	var used int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM model_task WHERE provider = ?`, id).Scan(&used); err != nil {
+	if err := tx.QueryRow(`SELECT (SELECT COUNT(*) FROM model_task WHERE provider = ?)
+		+ (SELECT COUNT(*) FROM model_fallback WHERE provider = ?)`, id, id).Scan(&used); err != nil {
 		return err
 	}
 	if used > 0 {
@@ -187,39 +198,105 @@ func (s *Store) ModelTasks() ([]ModelTask, error) {
 		}
 		out = append(out, t)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	fallbacks, err := s.modelFallbacks()
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Fallbacks = fallbacks[out[i].Task]
+	}
+	return out, nil
+}
+
+// modelFallbacks reads every task's fallbacks, in their order, by task.
+func (s *Store) modelFallbacks() (map[string][]ModelFallback, error) {
+	rows, err := s.db.Query(`SELECT f.task, f.provider, p.name, f.model
+		FROM model_fallback f JOIN model_provider p ON p.id = f.provider ORDER BY f.task, f.position`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]ModelFallback{}
+	for rows.Next() {
+		var task string
+		var f ModelFallback
+		if err := rows.Scan(&task, &f.Provider, &f.ProviderName, &f.Model); err != nil {
+			return nil, err
+		}
+		out[task] = append(out[task], f)
+	}
 	return out, rows.Err()
 }
 
-// SetModelTask gives a task its model, ErrNotFound when the provider is gone.
+// SetModelTask gives a task its model and its fallbacks, which replace those it had,
+// ErrNotFound when a provider is gone.
 func (s *Store) SetModelTask(t ModelTask) error {
-	return setTask(s.db, t)
-}
-
-func setTask(db interface {
-	Exec(string, ...any) (sql.Result, error)
-	QueryRow(string, ...any) *sql.Row
-}, t ModelTask) error {
-	var exists int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM model_provider WHERE id = ?`, t.Provider).Scan(&exists); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
 		return err
 	}
-	if exists == 0 {
-		return ErrNotFound
+	defer tx.Rollback()
+	if err := setTask(tx, t); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func setTask(tx *sql.Tx, t ModelTask) error {
+	providers := []int64{t.Provider}
+	for _, f := range t.Fallbacks {
+		providers = append(providers, f.Provider)
+	}
+	for _, id := range providers {
+		var exists int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM model_provider WHERE id = ?`, id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists == 0 {
+			return ErrNotFound
+		}
 	}
 	if t.Options == "" {
 		t.Options = "{}"
 	}
-	_, err := db.Exec(`INSERT INTO model_task (task, provider, model, options, updated_by, updated_at)
+	_, err := tx.Exec(`INSERT INTO model_task (task, provider, model, options, updated_by, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(task) DO UPDATE SET provider = excluded.provider,
 		model = excluded.model, options = excluded.options, updated_by = excluded.updated_by,
 		updated_at = excluded.updated_at`, t.Task, t.Provider, t.Model, t.Options, t.UpdatedBy, Now())
-	return err
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM model_fallback WHERE task = ?`, t.Task); err != nil {
+		return err
+	}
+	for i, f := range t.Fallbacks {
+		if _, err := tx.Exec(`INSERT INTO model_fallback (task, position, provider, model) VALUES (?, ?, ?, ?)`,
+			t.Task, i, f.Provider, f.Model); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// ClearModelTask leaves a task without a model, which turns it off.
+// ClearModelTask leaves a task without a model, which turns it off, and without the
+// models it fell back on.
 func (s *Store) ClearModelTask(task string) error {
-	_, err := s.db.Exec(`DELETE FROM model_task WHERE task = ?`, task)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM model_fallback WHERE task = ?`, task); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM model_task WHERE task = ?`, task); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ModelsSeeded reports whether the configuration's models were once turned into providers.

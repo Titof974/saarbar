@@ -82,14 +82,16 @@ func (e *Engine) answer(ctx context.Context, a *Answer, l Limits, history []Exch
 	asked := time.Now()
 	ans, err := e.Model.Complete(ctx, llm.Request{System: system, User: b.String(), Schema: answerSchema, Effort: "low"})
 	e.spend(ans.Usage.Tokens())
+	// The model that answered, another than the task's own where that one could not.
+	by := cmp.Or(ans.Usage.By, e.Model.Name())
 	if e.Metrics != nil {
-		family, _, _ := strings.Cut(e.Model.Name(), ":")
+		family, _, _ := strings.Cut(by, ":")
 		e.Metrics.LLMRequests.Inc("ask", family, metrics.Result(err))
 		e.Metrics.LLMSeconds.Observe(time.Since(asked).Seconds(), "ask", family)
 		e.Metrics.LLMTokens.Add(float64(ans.Usage.InputTokens), "ask", "input")
 		e.Metrics.LLMTokens.Add(float64(ans.Usage.OutputTokens), "ask", "output")
 	}
-	a.Model, a.Usage, a.Prompt = e.Model.Name(), ans.Usage, Prompt
+	a.Model, a.Usage, a.Prompt = by, ans.Usage, Prompt
 	if err != nil {
 		a.Explanation.Missing = append(a.Explanation.Missing, "the model did not answer: "+err.Error())
 		return

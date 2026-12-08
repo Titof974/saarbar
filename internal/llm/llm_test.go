@@ -384,3 +384,45 @@ func TestARefusalForNowIsMarked(t *testing.T) {
 		})
 	}
 }
+
+// A server that fails, or is not reached, is marked unavailable, so that the request may go
+// to another model; one that answers that the request is wrong is not.
+func TestAFailureToAnswerIsMarked(t *testing.T) {
+	for name, c := range map[string]struct {
+		status      int
+		unavailable bool
+	}{"a server error": {http.StatusBadGateway, true}, "a bad request": {http.StatusBadRequest, false}} {
+		t.Run(name, func(t *testing.T) {
+			var m model
+			ts := m.serve(t, c.status, `{"error": {"message": "Provider returned error"}}`)
+			for _, client := range []Client{
+				&OpenAI{URL: ts.URL, Model: "free", HTTP: ts.Client()},
+				&Ollama{URL: ts.URL, Model: "lfm", HTTP: ts.Client()},
+				NewClaude("claude-test", "test-key", ts.URL),
+			} {
+				_, err := client.Complete(context.Background(), request)
+				if err == nil || Transient(err) != c.unavailable || errors.Is(err, ErrRateLimited) {
+					t.Errorf("%s = %v, transient %v", client.Name(), err, Transient(err))
+				}
+			}
+		})
+	}
+	ts := httptest.NewServer(http.NotFoundHandler())
+	gone := ts.URL
+	ts.Close()
+	for _, client := range []Client{
+		&OpenAI{URL: gone, Model: "free", HTTP: http.DefaultClient},
+		&Ollama{URL: gone, Model: "lfm", HTTP: http.DefaultClient},
+		NewClaude("claude-test", "test-key", gone),
+	} {
+		if _, err := client.Complete(context.Background(), request); !errors.Is(err, ErrUnavailable) {
+			t.Errorf("%s, its server gone = %v, want ErrUnavailable", client.Name(), err)
+		}
+		// A request its caller gave up is no fault of the server's.
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := client.Complete(ctx, request); err == nil || Transient(err) {
+			t.Errorf("%s, cancelled = %v, want an error that is not transient", client.Name(), err)
+		}
+	}
+}

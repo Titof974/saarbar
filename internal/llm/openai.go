@@ -84,12 +84,12 @@ func (o *OpenAI) Complete(ctx context.Context, r Request) (Answer, error) {
 	}
 	res, err := o.HTTP.Do(req)
 	if err != nil {
-		return Answer{}, err
+		return Answer{}, unreached(ctx, err)
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {
-		return Answer{}, err
+		return Answer{}, unreached(ctx, err)
 	}
 	if res.StatusCode != http.StatusOK {
 		var failure struct {
@@ -102,8 +102,11 @@ func (o *OpenAI) Complete(ctx context.Context, r Request) (Answer, error) {
 		} else {
 			err = fmt.Errorf("the model server answered %s: %s", res.Status, bytes.TrimSpace(raw))
 		}
-		if res.StatusCode == http.StatusTooManyRequests {
+		switch {
+		case res.StatusCode == http.StatusTooManyRequests:
 			err = limited(err)
+		case res.StatusCode >= http.StatusInternalServerError:
+			err = unavailable(err)
 		}
 		return Answer{}, err
 	}

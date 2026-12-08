@@ -75,12 +75,16 @@ func (c *Claude) Complete(ctx context.Context, r Request) (Answer, error) {
 		var apiErr *anthropic.Error
 		if errors.As(err, &apiErr) {
 			err = fmt.Errorf("anthropic API answered %d (request %s): %w", apiErr.StatusCode, apiErr.RequestID, err)
-			if apiErr.StatusCode == http.StatusTooManyRequests {
+			switch {
+			case apiErr.StatusCode == http.StatusTooManyRequests:
 				err = limited(err)
+			case apiErr.StatusCode >= http.StatusInternalServerError:
+				err = unavailable(err)
 			}
 			return Answer{}, err
 		}
-		return Answer{}, err
+		// What is not the API's answer is a request that reached none.
+		return Answer{}, unreached(ctx, err)
 	}
 	// The prompt read from the cache, or written to it, is read all the same.
 	out := Answer{Usage: store.ModelUsage{Model: string(msg.Model),

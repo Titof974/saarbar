@@ -42,7 +42,8 @@ then restart the server.</p>{{end}}
 <tr class="model-task" data-task="{{.Task.Task}}">
   <td><b>{{.Title}}</b><div class="muted">{{.What}}</div>
     {{with .Problem}}<div class="failed">{{.}}</div>{{end}}
-    {{if not .Model}}<div class="muted">off: no model is set</div>{{end}}</td>
+    {{if not .Model}}<div class="muted">off: no model is set</div>{{end}}
+    {{if .Falls}}<button type="button" class="add-fallback btn" data-max="{{.MaxFallbacks}}">add a fallback</button>{{end}}</td>
   <td><select name="provider" aria-label="the provider for {{.Title}}"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}{{if .Routes}} data-routes{{end}}{{if .Unloads}} data-unloads{{end}}>{{.Name}}</option>{{end}}</select></td>
   <td><input name="model" class="mono" list="models-{{.Task.Task}}" value="{{.Model}}" autocomplete="off" spellcheck="false" aria-label="the model for {{.Title}}"><datalist id="models-{{.Task.Task}}"></datalist></td>
   <td class="model-options">
@@ -56,9 +57,14 @@ then restart the server.</p>{{end}}
   </td>
   <td class="action"><button type="button" class="save-task btn">save</button></td>
 </tr>
+{{range .FallbackRows}}{{template "fallback-row" .}}{{end}}
+{{if .Falls}}<template class="fallback-row" data-task="{{.Task.Task}}">{{template "fallback-row" .Blank}}</template>{{end}}
 {{end}}
 </tbody>
 </table></div>
+<p class="muted inset">A task falls back on the models under it, in order, when its own refuses for now or cannot be
+reached, and takes the first that answers; a fallback reads with the task's effort and context.  Embeddings fall back on
+none: another model's vectors would not compare with those the index holds.</p>
 <p class="muted inset">Anthropic serves no embedding model, so it is not offered for embeddings.  An Ollama or OpenAI-compatible
 provider with one, such as <code>nomic-embed-text</code>, turns search by meaning on.  A model's menu fills from what its
 provider serves.</p>
@@ -203,3 +209,10 @@ with them.  Every change is in the audit log, with who made it.</p>
 {{end}}
 <script defer src="/static/settings.js"></script>
 {{template "foot"}}
+{{define "fallback-row"}}<tr class="model-fallback" data-task="{{.Task}}">
+  <td class="fallback-when muted">then, when the one above cannot answer</td>
+  <td><select name="provider" aria-label="a provider {{.Title}} falls back on"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></td>
+  <td><input name="model" class="mono" value="{{.Model}}" autocomplete="off" spellcheck="false" aria-label="a model {{.Title}} falls back on"><datalist></datalist></td>
+  <td></td>
+  <td class="action"><button type="button" class="remove-fallback btn">remove</button></td>
+</tr>{{end}}

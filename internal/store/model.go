@@ -337,6 +337,9 @@ type ModelUsage struct {
 	Model        string `json:"model,omitempty"`
 	InputTokens  int    `json:"input_tokens,omitempty"`
 	OutputTokens int    `json:"output_tokens,omitempty"`
+	// By names the model that answered, as kind:model, where a task fell back on another
+	// than its own; empty where its own was asked alone.
+	By string `json:"-"`
 }
 
 // Tokens is every token the reading took, read and written.

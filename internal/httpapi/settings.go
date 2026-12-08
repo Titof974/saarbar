@@ -205,8 +205,17 @@ func (s *Server) handleSetTask(w http.ResponseWriter, r *http.Request) {
 		s.failSettings(w, err)
 		return
 	}
-	s.Log.Info("task given a model", "task", task, "provider", in.Provider, "model", in.Model, "by", s.who(r))
-	s.audit(store.AuditModels, s.who(r), r, fmt.Sprintf("%s given %s of provider %d", task, in.Model, in.Provider))
+	detail := fmt.Sprintf("%s given %s of provider %d", task, in.Model, in.Provider)
+	for i, f := range in.Fallbacks {
+		joint := ", then "
+		if i == 0 {
+			joint = ", falling back on "
+		}
+		detail += joint + fmt.Sprintf("%s of provider %d", strings.TrimSpace(f.Model), f.Provider)
+	}
+	s.Log.Info("task given a model", "task", task, "provider", in.Provider, "model", in.Model,
+		"fallbacks", len(in.Fallbacks), "by", s.who(r))
+	s.audit(store.AuditModels, s.who(r), r, detail)
 	s.handleModelSettings(w, r)
 }
 
@@ -275,12 +284,23 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		v := taskView{Task: t, What: taskWhat[t.Task], Reads: t.Task == models.TaskRead,
 			Contexts: t.Task != models.TaskEmbeddings, Embeds: t.Task == models.TaskEmbeddings,
 			Routes: t.Task != models.TaskEmbeddings, Upstream: strings.Join(t.Options.Upstream, ",")}
-		for _, p := range settings.Providers {
-			if t.Task == models.TaskEmbeddings && p.Kind == models.KindAnthropic {
-				continue
+		choices := func(selected int64) []providerChoice {
+			var out []providerChoice
+			for _, p := range settings.Providers {
+				if t.Task == models.TaskEmbeddings && p.Kind == models.KindAnthropic {
+					continue
+				}
+				out = append(out, providerChoice{ID: p.ID, Name: p.Name, Selected: p.ID == selected,
+					Routes: p.Kind == models.KindOpenAI, Unloads: p.Kind == models.KindOllama})
 			}
-			v.Choices = append(v.Choices, providerChoice{ID: p.ID, Name: p.Name, Selected: p.ID == t.Provider,
-				Routes: p.Kind == models.KindOpenAI, Unloads: p.Kind == models.KindOllama})
+			return out
+		}
+		v.Choices = choices(t.Provider)
+		v.Falls, v.MaxFallbacks = t.Task != models.TaskEmbeddings, models.MaxFallbacks
+		v.Blank = fallbackView{Task: t.Task, Title: t.Title, Choices: choices(0)}
+		for _, f := range t.Fallbacks {
+			v.FallbackRows = append(v.FallbackRows, fallbackView{Task: t.Task, Title: t.Title, Model: f.Model,
+				Choices: choices(f.Provider)})
 		}
 		view.Tasks = append(view.Tasks, v)
 	}
@@ -317,6 +337,18 @@ type taskView struct {
 	Routes   bool
 	Upstream string
 	Choices  []providerChoice
+	// Falls offers models to fall back on, FallbackRows those the task has, and Blank is the
+	// row of one added on the page.
+	Falls        bool
+	FallbackRows []fallbackView
+	Blank        fallbackView
+	MaxFallbacks int
+}
+
+// fallbackView is a row of a model the task falls back on.
+type fallbackView struct {
+	Task, Title, Model string
+	Choices            []providerChoice
 }
 
 type providerChoice struct {

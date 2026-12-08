@@ -28,11 +28,20 @@ type ProviderInput struct {
 	APIKey *string `json:"api_key"`
 }
 
-// TaskInput is a task's model as the settings page sends it.
+// TaskInput is a task's model as the settings page sends it, with the models it falls back
+// on, in order, which replace those it had: none sent, it falls back on none.
 type TaskInput struct {
-	Provider int64   `json:"provider"`
-	Model    string  `json:"model"`
-	Options  Options `json:"options"`
+	Provider  int64           `json:"provider"`
+	Model     string          `json:"model"`
+	Options   Options         `json:"options"`
+	Fallbacks []FallbackInput `json:"fallbacks"`
+}
+
+// FallbackInput is a model a task falls back on, as the settings page sends it.  It takes
+// the task's effort, context and keep-alive.
+type FallbackInput struct {
+	Provider int64  `json:"provider"`
+	Model    string `json:"model"`
 }
 
 // Settings is what the settings page shows.
@@ -62,6 +71,9 @@ type Task struct {
 	ProviderName string  `json:"provider_name,omitempty"`
 	Model        string  `json:"model,omitempty"`
 	Options      Options `json:"options"`
+	// Fallbacks are the models the task falls back on, in order, when its own refuses for
+	// now or cannot be reached.
+	Fallbacks []store.ModelFallback `json:"fallbacks,omitempty"`
 	// Problem is why the model set cannot be used, empty when it can.
 	Problem   string `json:"problem,omitempty"`
 	UpdatedBy string `json:"updated_by,omitempty"`
@@ -97,7 +109,7 @@ func (r *Registry) Settings() (Settings, error) {
 			v.Key = "environment"
 		}
 		for _, t := range tasks {
-			if t.Provider == p.ID {
+			if t.Provider == p.ID || slices.ContainsFunc(t.Fallbacks, func(f store.ModelFallback) bool { return f.Provider == p.ID }) {
 				v.UsedBy = append(v.UsedBy, t.Task)
 			}
 		}
@@ -106,7 +118,7 @@ func (r *Registry) Settings() (Settings, error) {
 	for _, name := range Tasks {
 		v := Task{Task: name, Title: TaskTitle(name)}
 		if t, ok := byTask[name]; ok {
-			v.Provider, v.ProviderName, v.Model = t.Provider, t.ProviderName, t.Model
+			v.Provider, v.ProviderName, v.Model, v.Fallbacks = t.Provider, t.ProviderName, t.Model, t.Fallbacks
 			v.UpdatedBy, v.UpdatedAt = t.UpdatedBy, t.UpdatedAt
 			_ = json.Unmarshal([]byte(t.Options), &v.Options)
 			v.Problem = r.Problem(name)
@@ -260,11 +272,39 @@ func (r *Registry) SetTask(task string, in TaskInput, by string) error {
 	if err := checkKeepAlive(task, p, o); err != nil {
 		return err
 	}
+	fallbacks, err := checkFallbacks(task, in.Fallbacks)
+	if err != nil {
+		return err
+	}
 	if err := r.Store.SetModelTask(store.ModelTask{Task: task, Provider: p.ID, Model: in.Model,
-		Options: encode(o), UpdatedBy: by}); err != nil {
+		Options: encode(o), Fallbacks: fallbacks, UpdatedBy: by}); err != nil {
 		return err
 	}
 	return r.Load()
+}
+
+// checkFallbacks validates the models a task falls back on, whose providers the store
+// finds.  Embeddings fall back on none: another model's vectors do not compare with those
+// the index holds.
+func checkFallbacks(task string, in []FallbackInput) ([]store.ModelFallback, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	if task == TaskEmbeddings {
+		return nil, invalid("embeddings fall back on no other model, whose vectors would not compare with the index's")
+	}
+	if len(in) > MaxFallbacks {
+		return nil, invalid("a task falls back on %d models at most", MaxFallbacks)
+	}
+	out := make([]store.ModelFallback, len(in))
+	for i, f := range in {
+		f.Model = strings.TrimSpace(f.Model)
+		if f.Model == "" || len(f.Model) > 200 {
+			return nil, invalid("a fallback model's name is 1 to 200 characters")
+		}
+		out[i] = store.ModelFallback{Provider: f.Provider, Model: f.Model}
+	}
+	return out, nil
 }
 
 // ClearTask leaves a task without a model, which turns it off.

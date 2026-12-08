@@ -19,6 +19,15 @@ effort and the context for reading, the context for answering, the revision for 
 The model's field offers what the provider serves.  **save** applies the change at once,
 without a restart, and **none** turns the task off.
 
+**add a fallback** puts a row under reading or answering, for another provider's model, or
+the same provider's, to ask when the task's own refuses for now, fails or cannot be reached:
+a free model on OpenRouter that turns requests away, say, with a local Ollama after it.  The
+rows are asked in order, up to five, and the first that answers is taken; a fallback reads
+with the task's effort and context.  **remove** takes a row away, and **save** keeps the
+rows as they stand.  A model that answers wrongly is not a reason to ask the next, and
+embeddings fall back on nothing: another model's vectors would not compare with those the
+index holds.  An article read by a fallback names it as the model that read it.
+
 ## Providers
 
 A provider is a server that runs models.  **add a provider** opens a dialog with presets:
@@ -51,7 +60,8 @@ A provider is a server that runs models.  **add a provider** opens a dialog with
   only one provider serves, as many free ones are, has nothing to choose between.
 
 **test** asks the provider which models it serves, which shows that it answers and that its
-key is taken.  A provider some task uses cannot be removed until the task is given another.
+key is taken.  A provider some task uses, or falls back on, cannot be removed until the task
+is given another.
 
 Every change is in the audit log, kind `models`, with who made it.  A provider's address
 makes the server call that host, a private one included, which is why only an admin may add
@@ -113,9 +123,11 @@ auth="Authorization: Bearer $SAARBAR_TOKEN"             # a personal token, or t
 curl -H "$auth" -X POST -d '{"name": "Local", "kind": "ollama", "url": "http://localhost:11434"}' $SAARBAR_URL/v1/settings/providers
 curl -H "$auth" $SAARBAR_URL/v1/settings/providers/1/models
 curl -H "$auth" -X PUT -d '{"provider": 1, "model": "gpt-oss:20b", "options": {"context": 32768}}' $SAARBAR_URL/v1/settings/tasks/read_articles
+curl -H "$auth" -X PUT -d '{"provider": 2, "model": "openai/gpt-oss-20b:free", "fallbacks": [{"provider": 1, "model": "gpt-oss:20b"}]}' $SAARBAR_URL/v1/settings/tasks/answer_questions
 curl -H "$auth" $SAARBAR_URL/v1/settings/models
 ```
 
 The tasks are `read_articles`, `answer_questions` and `embeddings`.  The kinds are `openai`,
 `ollama` and `anthropic`.  `PATCH /v1/settings/providers/{id}` changes a provider: a key left
-out stays, and an empty one is removed.
+out stays, and an empty one is removed.  `PUT /v1/settings/tasks/{task}` replaces the models
+the task falls back on with its `fallbacks`, so a request without them leaves it with none.
