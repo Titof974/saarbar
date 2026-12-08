@@ -115,7 +115,10 @@ function drawGraph() {
   relabel();
   const items = [...points.querySelectorAll('li')];
   const last = items.at(-1);
-  graph.setAttribute('width', last ? last.offsetLeft + last.offsetWidth + LABEL_ROOM : 0);
+  // At least as wide as the timeline, so that the rules across it reach its far edge when
+  // its checks do not.
+  graph.setAttribute('width', last
+    ? Math.max(points.clientWidth, last.offsetLeft + last.offsetWidth + LABEL_ROOM) : 0);
   const at = plotted = items
     .map((li) => ({x: li.offsetLeft + li.offsetWidth / 2,
       check: checks.get(Number(li.firstChild.dataset.id))}))
@@ -156,6 +159,19 @@ function drawGraph() {
     line.setAttribute('d', d);
     return line;
   });
+  // A dot marks each line at every succeeded check, so that a count reads where the check
+  // is: alone, a check has no segment to draw, and without the dots the graph would show
+  // only the labels its lines end on.
+  const dots = [...LEVELS].reverse().flatMap((l) => at
+    .filter((p) => (p.check.counts[l] ?? 0) > 0)
+    .map((p) => {
+      const dot = document.createElementNS(SVG, 'circle');
+      dot.setAttribute('class', l);
+      dot.setAttribute('cx', p.x);
+      dot.setAttribute('cy', y(p.check.counts[l]) + apart(l));
+      dot.setAttribute('r', 3.5);
+      return dot;
+    }));
   // Each line ends on its count and its level, after the last check, the labels kept a line
   // apart where their counts are close.
   const end = at.at(-1);
@@ -178,11 +194,20 @@ function drawGraph() {
       labels.push(text);
     }
   }
-  graph.replaceChildren(...lines, ...labels);
+  const ticks = Array.from({length: steps + 1}, (_, i) => i * step);
+  // A faint rule across the graph at each step of the scale, behind the lines, carries the
+  // scale's numbers to the checks far from either edge.
+  const rules = ticks.map((n) => {
+    const rule = document.createElementNS(SVG, 'line');
+    rule.setAttribute('class', 'rule');
+    rule.setAttribute('x1', 0); rule.setAttribute('x2', graph.getAttribute('width'));
+    rule.setAttribute('y1', y(n)); rule.setAttribute('y2', y(n));
+    return rule;
+  });
+  graph.replaceChildren(...rules, ...lines, ...dots, ...labels);
   // The scales stay at the edges of the timeline while the graph scrolls.  Each is lifted
   // by the height of the scrollbar under the points, where one takes room, so its marks
   // stay level with the graph.
-  const ticks = Array.from({length: steps + 1}, (_, i) => i * step);
   for (const scale of scales) {
     scale.style.marginBottom = `${points.offsetHeight - points.clientHeight}px`;
     const width = scale.getBoundingClientRect().width;
@@ -204,7 +229,20 @@ function drawGraph() {
       text.textContent = n;
       return [mark, text];
     });
-    scale.replaceChildren(axis, ...marks);
+    // The left scale says what it counts, along its outer edge.
+    const caption = [];
+    if (left) {
+      const text = document.createElementNS(SVG, 'text');
+      const [cx, cy] = [5, (y(top) + y(0)) / 2];
+      text.setAttribute('class', 'caption');
+      text.setAttribute('x', cx);
+      text.setAttribute('y', cy);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+      text.textContent = 'findings';
+      caption.push(text);
+    }
+    scale.replaceChildren(axis, ...marks, ...caption);
   }
 }
 
@@ -527,9 +565,13 @@ function hasEarlier(c) {
 }
 
 function changesOf(c) {
-  const box = el('details', {class: 'changes'});
+  // Hidden until it has a summary: without one the browser labels it "Details" in its own
+  // language, and a check with nothing to compare would keep that empty box, since its
+  // removal comes before the caller puts it on the page.
+  const box = el('details', {class: 'changes', hidden: ''});
   const fill = (ch) => {
     if (!ch) { box.remove(); return; }
+    box.hidden = false;
     const short = (rev) => (rev ?? '').slice(0, 12);
     const n = (list, one, many) => `${list.length} ${list.length === 1 ? one : many}`;
     const counts = [];

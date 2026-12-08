@@ -1661,11 +1661,14 @@ Under the points, a graph draws one line per level through the vulnerability cou
 succeeded checks, each count at the horizontal position of its check's point, so a count
 accumulating or being worked down is visible.  A failed check or one in progress has no
 counts, and the lines join the checks either side of it.  A level at none on two neighbouring checks
-has no line between them, so a level that stays at none draws nothing.  The vertical scale runs from none
+has no line between them, so a level that stays at none draws nothing.  A dot marks each line
+at every succeeded check where its count is above none, so that a single check, which has no
+line to draw, still shows its counts.  The vertical scale runs from none
 to the largest count among the checks in view, and follows them as the timeline scrolls.
 A line towards a check out of view with a larger count leaves the graph at its top.  The
 scale is marked at each end of the timeline, where it stays as the graph scrolls: none,
-the largest count, and half of it when that is a whole number.  The graph covers the checks the timeline has loaded, growing
+the largest count, and half of it when that is a whole number.  The left scale is captioned
+"findings", and a faint dashed rule crosses the graph at each mark.  The graph covers the checks the timeline has loaded, growing
 as older pages are read.
 
 Hovering a point shows its check's state and date and, for a succeeded check, the total and
@@ -1931,7 +1934,7 @@ with its versions before and after), and the active vulnerabilities that appeare
 went, one vulnerability being the same under any of its ids in the same package.  A check
 with no revision before it is answered 404, and one that did not succeed 409.  An SBOM
 upload's answer carries the same comparison as `changes`, and the dashboard shows it above
-a check's findings.
+a check's findings, and nothing for a check with no revision before it.
 
 A VEX document, OpenVEX or CSAF, may be uploaded beside the SBOM, `PUT /v1/vulns/<subject>/<version>/vex`,
 for the statements a vendor or the subject's owner publishes apart from it.  It replaces

@@ -102,8 +102,8 @@ Beyond the tokens the tables below list:
 |---|---|
 | `--bg` | `body` background; fill of the failed and running timeline dots, of `.dot.running` and `.progress::before`; hover of `.picker` items |
 | `--fg` | `body` text; brand; `#timezone` and `#theme`; selected timeline label and its triangle; scroll arrows; every `.btn` but `.more`, which takes it on hover or open; menu items; dialogs; `.tag`; every field; `#graph-tip` |
-| `--muted` | `.muted`; header title and version; `.account-field` labels; `.grid th`; timeline labels; scale lines and numbers; `#graph-tip .state`; `.sev.ignored`, `.sev.none`; `.requested`; `.branch-filter label`; `#result .meta`; `.more`; dialog field labels; `.grid tr.suppressed` |
-| `--line` | every `1px solid` border (header, warning lane, table cells, timeline, controls, dialogs, tooltip); dashed borders of `.sev.ignored`, `.requested`; the rule behind the timeline points; idle dot fill and ring; text of `.sev.zero`, `.sev.ignored.zero`, `#result .meta .sep`; spinner ring |
+| `--muted` | `.muted`; header title and version; `.account-field` labels; `.grid th`; timeline labels; scale lines, numbers and caption; `#graph-tip .state`; `.sev.ignored`, `.sev.none`; `.requested`; `.branch-filter label`; `#result .meta`; `.more`; dialog field labels; `.grid tr.suppressed` |
+| `--line` | every `1px solid` border (header, warning lane, table cells, timeline, controls, dialogs, tooltip); dashed borders of `.sev.ignored`, `.requested`; the rule behind the timeline points; the dashed rules across the count graph; idle dot fill and ring; text of `.sev.zero`, `.sev.ignored.zero`, `#result .meta .sep`; spinner ring |
 | `--card` | surfaces raised above the ground: every field of a page, through `--field-bg`; row hover in `.grid`; the buttons, through `--button-bg` where a theme sets it so; the chips of `.chip-nav`; the floating windows, through `--float-bg` where a theme sets it so; the sidebar, through `--sidebar-bg` |
 
 ### Severities
@@ -175,7 +175,7 @@ The floating windows are the dialogs (every `dialog.modal`, and `#finder`), the 
 | `--tile-hover-border` | border of a score card of the global dashboard under the pointer; unset, `--accent`.  Light sets it to `--bg` mixed with 25% black, dark-green to the green of `--box-border` at 70% |
 | `--field-radius` | corner radius of the fields and the selects: half of `--box-radius`, at least 5px; set in `app.css`, not by a theme |
 | `--box-hover-bg` | background of a row of `.wrap` under the pointer |
-| `--timeline-bg` | background of `#timeline` |
+| `--timeline-bg` | background of `#timeline`; ring round the count graph's dots, which parts the dots of two levels at one count |
 | `--timeline-shadow` | `box-shadow` of `#timeline` |
 | `--scrollbar-color` | `scrollbar-color` of `html`, inherited by every scroll bar: thumb then track, or `auto` |
 | `--timeline-scrollbar-color` | `scrollbar-color` of `#points`, the scroll bar of the timeline, under the pointer; without it, the scroll bar is transparent and keeps its room |
@@ -284,7 +284,7 @@ The timeline dot of a succeeded check takes the first level with a count above z
 
 `.sev.muted` marks the level of a suppressed finding in the findings table.
 
-Each level's class, `.critical` to `.unknown`, sets `--level` to its colour and `--on-level` to the text that reads on it, wherever it stands; `.clean` sets `--level` to `--clean`.  Every badge, bar segment, graph line and label, tooltip swatch, timeline dot, SBOM arc and ring, flow band and path card reads them, so that a theme's colours reach all of them from one rule per level.
+Each level's class, `.critical` to `.unknown`, sets `--level` to its colour and `--on-level` to the text that reads on it, wherever it stands; `.clean` sets `--level` to `--clean`.  Every badge, bar segment, graph line, dot and label, tooltip swatch, timeline dot, SBOM arc and ring, flow band and path card reads them, so that a theme's colours reach all of them from one rule per level.
 
 ### Check states
 
