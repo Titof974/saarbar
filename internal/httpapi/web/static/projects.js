@@ -1,29 +1,22 @@
 // Each change is made through the API and the page loaded again, so what it shows is what
-// the server holds.
+// the server holds.  A change that takes something away, or moves who sees a repository,
+// asks first, in the page's dialog.
 (() => {
-  async function call(method, path, body) {
-    const r = await fetch(path, {method, credentials: 'same-origin',
-      headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
-    if (!r.ok) {
-      const answer = await r.json().catch(() => ({}));
-      notice(answer.error || `${method} failed: ${r.status}`);
-      return false;
-    }
-    location.reload();
-    return true;
-  }
   const project = (slug) => `/v1/projects/${encodeURIComponent(slug)}`;
   for (const section of document.querySelectorAll("section.project")) {
     const slug = section.dataset.slug;
-    section.querySelector(".add-grant")?.addEventListener("submit", (e) => {
+    const grant = section.querySelector(".add-grant");
+    grant?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const f = e.target, login = f.login.value.trim(), group = f.group ? f.group.value : "";
+      const login = grant.login.value.trim(), group = grant.group ? grant.group.value : "";
       if (!login === !group) { notice("Give the role to a login or to a group."); return; }
-      call("POST", "/v1/grants", {role: f.role.value, login, group, project: slug});
+      changeThenReload("POST", "/v1/grants", {role: grant.role.value, login, group, project: slug}, grant);
     });
     for (const b of section.querySelectorAll(".revoke")) {
-      b.addEventListener("click", () => {
-        if (confirm("Take this role back?")) call("DELETE", `/v1/grants/${b.dataset.grant}`);
+      b.addEventListener("click", async () => {
+        if (await confirmAction({title: "Take this role back?", action: "Take back"})) {
+          changeThenReload("DELETE", `/v1/grants/${b.dataset.grant}`, undefined, b);
+        }
       });
     }
     const describe = section.querySelector(".describe-form");
@@ -38,29 +31,34 @@
     });
     describe?.addEventListener("submit", (e) => {
       e.preventDefault();
-      call("PATCH", project(slug), {description: describe.description.value.trim()});
+      changeThenReload("PATCH", project(slug), {description: describe.description.value.trim()}, describe);
     });
-    section.querySelector(".delete-project")?.addEventListener("click", () => {
-      if (confirm(`Delete the project ${slug}, with the roles given on it, its notes and its research?`)) {
-        call("DELETE", project(slug));
+    const remove = section.querySelector(".delete-project");
+    remove?.addEventListener("click", async () => {
+      if (await confirmAction({title: ["Delete the project ", {name: slug}, "?"],
+        detail: "The roles given on it, its notes and its research go with it."})) {
+        changeThenReload("DELETE", project(slug), undefined, remove);
       }
     });
   }
   for (const s of document.querySelectorAll(".move-repository")) {
-    s.addEventListener("change", () => {
+    s.addEventListener("change", async () => {
       const from = s.dataset.from, to = s.value, repo = encodeURIComponent(s.dataset.repository);
       const where = to || "unassigned";
-      if (!confirm(`Put ${s.dataset.repository} and everything found of it in ${where}? Only who sees ${where} will see it.`)) {
+      const yes = await confirmAction({title: ["Put ", {name: s.dataset.repository}, " in ", {name: where}, "?"],
+        detail: `Everything found of it goes with it, and only who sees ${where} will see it.`, action: "Move", danger: false});
+      if (!yes) {
         s.value = from;
         return;
       }
-      if (to) call("PUT", `${project(to)}/repositories/${repo}`);
-      else call("DELETE", `${project(from)}/repositories/${repo}`);
+      if (to) changeThenReload("PUT", `${project(to)}/repositories/${repo}`, undefined, s);
+      else changeThenReload("DELETE", `${project(from)}/repositories/${repo}`, undefined, s);
     });
   }
-  document.getElementById("add-project")?.addEventListener("submit", (e) => {
+  const add = document.getElementById("add-project");
+  add?.addEventListener("submit", (e) => {
     e.preventDefault();
-    call("POST", "/v1/projects", {slug: e.target.slug.value.trim(), name: e.target.name.value.trim()});
+    changeThenReload("POST", "/v1/projects", {slug: add.slug.value.trim(), name: add.name.value.trim()}, add);
   });
 
   // A project's icon, set from one dialog for the page, which is there for those who may.  It
@@ -136,7 +134,9 @@
     if (file.files.length > 0) send({method: "PUT", headers: {"Content-Type": "application/octet-stream"}, body: file.files[0]});
     else send({method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({gravatar: address.value.trim()})});
   });
-  remove.addEventListener("click", () => {
-    if (confirm(`Remove the icon of ${name}?`)) send({method: "DELETE"});
+  remove.addEventListener("click", async () => {
+    if (await confirmAction({title: ["Remove the icon of ", {name}, "?"], detail: "The letter shows again.", action: "Remove"})) {
+      send({method: "DELETE"});
+    }
   });
 })();

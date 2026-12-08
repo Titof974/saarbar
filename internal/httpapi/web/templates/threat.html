@@ -9,14 +9,14 @@
         {{- if kev $t.Exploitation}} <span class="kev" title="{{$t.Exploitation.Describe}}">exploited</span>{{else if $t.Exploited}} <span class="kev" title="an analyst recorded evidence of its being exploited">exploited, per an analyst</span>{{end}}
         {{if $t.Confirmed}}<span class="status confirmed" title="{{termShort "confirmed"}}">confirmed</span>{{else}}<span class="status unconfirmed" title="{{termShort "confirmed"}}">unconfirmed</span>{{end}}
       </div>
-      <h1>{{$t.ID}}{{range $t.IDs}}{{if ne . $t.ID}} <span class="muted alias">{{.}}</span>{{end}}{{end}}</h1>
+      <p class="threat-name">{{$t.ID}}{{range $t.IDs}}{{if ne . $t.ID}} <span class="muted alias">{{.}}</span>{{end}}{{end}}</p>
       <p class="threat-summary">{{or $t.Summary "No summary: no database records it, and the article gives none."}}</p>
     </div>
     <div class="threat-actions">
-      <button type="button" id="follow" class="follow{{if $t.Followed}} on{{end}}" data-threat="{{$t.ID}}" data-followed="{{$t.Followed}}"
-        title="{{if $t.Followed}}stop following it{{else}}follow it: the threats page lists it under followed{{end}}">{{if $t.Followed}}★ following{{else}}☆ follow{{end}}</button>
-      <a class="button" href="/graph?node={{$t.ID}}">in the graph</a>
-      <a class="button primary" href="/ask?threat={{$t.ID}}">ask about it</a>
+      <button type="button" id="follow" class="btn follow{{if $t.Followed}} on{{end}}" aria-pressed="{{$t.Followed}}" data-threat="{{$t.ID}}" data-followed="{{$t.Followed}}"
+        title="{{if $t.Followed}}stop following it{{else}}follow it: the threats page lists it under followed{{end}}"><span class="glyph star{{if $t.Followed}} filled{{end}}" aria-hidden="true"></span>{{if $t.Followed}}following{{else}}follow{{end}}</button>
+      <a class="btn" href="/graph?node={{$t.ID}}">in the graph</a>
+      <a class="btn primary" href="/ask?threat={{$t.ID}}">ask about it</a>
     </div>
   </div>
   {{if kev $t.Exploitation}}<div class="callout danger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.5 0-3.3 2.3-5.3 3.5-7 .4 2 1.6 3 2.5 3.5C11 7.5 12.5 5 15 3c0 3 4 5.5 4 10.5 0 4.2-3 7.5-7 7.5z"/></svg>
@@ -30,9 +30,9 @@
     <span>first seen <b><time datetime="{{$t.FirstSeen}}">{{$t.FirstSeen}}</time></b></span>
   </p>
   {{with $t.Advisories}}<p class="threat-links">{{range .}}<a class="external" href="{{osvPage .}}" target="_blank" rel="noopener">{{.}} on OSV<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{end}}</p>{{end}}
-  {{with $t.Contradictions}}<div class="contradictions"><h2>{{term "contradiction" "The evidence disagrees"}}</h2>{{range .}}<div class="contradiction">{{.}}</div>{{end}}</div>{{end}}
+  {{with $t.Contradictions}}<div class="contradictions"><h2 class="list-title">{{term "contradiction" "The evidence disagrees"}}</h2>{{range .}}<div class="contradiction">{{.}}</div>{{end}}</div>{{end}}
 
-  <h2>On the branches</h2>
+  <h2 class="list-title">On the branches</h2>
   {{range $b := $t.Branches}}
   <section class="threat-branch-detail wrap{{if .Dismissed}} dismissed{{end}}">
     <h3>{{template "projectMark" (mark $.ProjectMarks .Project)}}<a href="{{dashboardPath .Repository .Branch}}{{if .CheckID}}#check={{.CheckID}}{{end}}">{{.Repository}}/<span class="mono">{{.Branch}}</span></a>
@@ -48,9 +48,9 @@
       {{else}}<span class="muted">by {{.ResolvedBy}}</span>{{end}}
       <form class="alert-form" data-alert="{{.ID}}">
         <input name="note" type="text" placeholder="note, optional" aria-label="note">
-        {{if eq .State "OPEN"}}<button type="submit" value="acknowledge">acknowledge</button>{{end}}
-        {{if ne .State "RESOLVED"}}<button type="submit" value="resolve">resolve</button>{{end}}
-        {{if ne .State "OPEN"}}<button type="submit" value="reopen">reopen</button>{{end}}
+        {{if eq .State "OPEN"}}<button type="submit" class="btn" value="acknowledge">acknowledge</button>{{end}}
+        {{if ne .State "RESOLVED"}}<button type="submit" class="btn" value="resolve">resolve</button>{{end}}
+        {{if ne .State "OPEN"}}<button type="submit" class="btn" value="reopen">reopen</button>{{end}}
       </form>
       <details class="alert-events"><summary>its history</summary>
         {{range .Events}}<div class="muted"><time datetime="{{.At}}">{{.At}}</time> {{.State}} by {{.By}}{{with .Note}}: {{.}}{{end}}</div>{{end}}
@@ -72,7 +72,7 @@
   </section>
   {{else}}<p class="muted">It concerns no monitored branch.</p>{{end}}
 
-  <h2>Evidence</h2>
+  <h2 class="list-title">Evidence</h2>
   <div class="evidence wrap">
     {{range $t.Advisories}}<div class="evidence-item"><b>advisory</b> <a class="external" href="{{osvPage .}}" target="_blank" rel="noopener">{{.}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a> <span class="muted">a vulnerability database's record</span></div>{{end}}
     {{range $t.Articles}}<div class="evidence-item"><b>article</b> {{if .URL}}<a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{else}}{{.Title}}{{end}}
@@ -85,7 +85,7 @@
     {{if gt (len $t.Articles) 1}}<p class="muted">{{$t.Lineages}} independent {{term "lineage" "lineages"}} among {{len $t.Articles}} articles, from {{$t.Sources}} sources.</p>{{end}}
   </div>
 
-  <h2>{{term "quality" "Quality of the evidence"}}: {{$t.Quality.Label}}</h2>
+  <h2 class="list-title">{{term "quality" "Quality of the evidence"}}: {{$t.Quality.Label}}</h2>
   <p class="muted">{{$t.Quality.Explanation}}</p>
   <div class="quality-parts wrap">{{range $t.Quality.Components}}
     <div class="quality-part">
@@ -95,7 +95,7 @@
     </div>{{end}}
   </div>
 
-  <h2>History</h2>
+  <h2 class="list-title">History</h2>
   {{with .History}}
   <div class="wrap"><table class="grid compact">
     <thead><tr><th>When</th><th>Branch</th><th>{{term "impact" "Impact"}}, {{term "maturity" "maturity"}}</th><th>Rule</th></tr></thead>
@@ -105,17 +105,17 @@
   </table></div>
   {{else}}<p class="muted">No change recorded yet: the assessments are recorded every five minutes.</p>{{end}}
 
-  <h2>Internal notes</h2>
+  <h2 class="list-title">Internal notes</h2>
   <p class="muted">The team's discussion of this threat, each note within the project it was written in, which
     only that project's members read.  Notes are not evidence: they change no score, maturity or notification.</p>
   {{range $t.Notes}}<div class="note"><div class="muted">{{.By}}, <time datetime="{{.At}}">{{.At}}</time> · {{.Project}}</div><p>{{.Body}}</p></div>{{end}}
   <form id="note-form" class="note-form" data-threat="{{$t.ID}}" data-projects="{{range $t.Branches}}{{.Project}} {{end}}">
     <label class="project-field" hidden>in <select name="project"></select></label>
     <textarea name="body" rows="3" required placeholder="what you found, what you are checking, who is on it…" aria-label="note"></textarea>
-    <button type="submit">add the note</button>
+    <button type="submit" class="btn">add the note</button>
   </form>
 
-  <h2>Notifications</h2>
+  <h2 class="list-title">Notifications</h2>
   {{with .Notices}}
   <div class="wrap"><table class="grid compact">
     <thead><tr><th>When</th><th>Branch</th><th>To</th><th>What</th><th>At</th></tr></thead>

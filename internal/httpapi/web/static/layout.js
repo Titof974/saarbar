@@ -34,18 +34,6 @@ function paintDates(root) {
   }
 }
 
-// The bars the server sized carry their size as data, a percentage in data-width and a
-// segment's share in data-grow, so that a page holds no style attribute for the
-// Content-Security-Policy to refuse.  Setting a style property is what the policy allows,
-// and like the dates they are painted again whenever the rows are replaced.
-function paintBars(root) {
-  for (const bar of (root ?? document).querySelectorAll("[data-width]")) {
-    bar.style.width = `${bar.dataset.width}%`;
-  }
-  for (const segment of (root ?? document).querySelectorAll("[data-grow]")) {
-    segment.style.flexGrow = segment.dataset.grow;
-  }
-}
 paintBars();
 
 // A project's picture lies over its letter, so one that fails to load only has to go.  An
@@ -246,16 +234,22 @@ function nameIcons() {
   }).observe(header);
 })();
 
-// A glossary term's meaning shows in a tooltip the page draws, in the theme's colours,
-// rather than in the browser's.  The meaning moves from the title, which the browser would
-// show, to the accessible description, as the pointer or the focus reaches the term.
+// A glossary term's meaning, and what a badge stands for, shows in a tooltip the page draws, in
+// the theme's colours, rather than in the browser's.  The meaning moves from the title, which
+// the browser would show, to the accessible description, as the pointer, a finger or the focus
+// reaches it.
 (() => {
+  // A glossary term, and the badges whose explanation is otherwise only in a title: what CISA
+  // says of an exploited vulnerability, a VEX statement, the quality of evidence, why a check
+  // failed.  A tap shows them as the pointer does, where a title would show nothing.
+  const TIPPED = "a.term, .kev[title], .kev[data-tip], .vex[title], .vex[data-tip], .quality[title], .quality[data-tip], " +
+    "td.failed[title], td.failed[data-tip]";
   const tip = document.createElement("div");
   tip.id = "term-tip";
   tip.hidden = true;
   document.body.append(tip);
   const show = (e) => {
-    const a = e.target.closest && e.target.closest("a.term");
+    const a = e.target.closest && e.target.closest(TIPPED);
     if (!a) return;
     if (a.title) {
       a.dataset.tip = a.title;
@@ -271,7 +265,7 @@ function nameIcons() {
     tip.style.top = `${box.bottom + 6}px`;
   };
   const hide = (e) => {
-    if (e.target.closest && e.target.closest("a.term")) tip.hidden = true;
+    if (e.target.closest && e.target.closest(TIPPED)) tip.hidden = true;
   };
   document.addEventListener("mouseover", show);
   document.addEventListener("focusin", show);
@@ -446,7 +440,7 @@ for (const s of document.querySelectorAll(".branch-filter select")) {
       if (f.kind !== kind) {
         kind = f.kind;
         const head = document.createElement("li");
-        head.className = "finder-kind";
+        head.className = "finder-kind eyebrow";
         head.setAttribute("role", "presentation");
         head.textContent = kinds[kind] || kind;
         list.append(head);
@@ -493,11 +487,3 @@ for (const s of document.querySelectorAll(".branch-filter select")) {
     }
   });
 })();
-
-// Both dashboards say the same things here, so the dialog is defined once, beside the
-// other controls the two pages share.  The form closes it; so does Escape.
-function notice(text) {
-  const box = document.getElementById("notice");
-  box.querySelector("p").textContent = text;
-  box.showModal();
-}

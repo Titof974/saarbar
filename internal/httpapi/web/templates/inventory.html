@@ -1,5 +1,5 @@
 {{template "head" page "packages" .Timezone .Warning}}
-<form class="inventory-search" method="get" action="/inventory">
+<form class="form-inline inventory-search" method="get" action="/inventory">
   <label>package
     <input name="package" type="search" value="{{.Query.Name}}" required autofocus
       autocomplete="off" placeholder="lodash, golang.org/x/net, xz…"></label>
@@ -18,7 +18,7 @@
       <option value="dashboard" {{if eq .Query.Source "dashboard"}}selected{{end}}>added</option>
       <option value="request" {{if eq .Query.Source "request"}}selected{{end}}>requested</option>
     </select></label>
-  <button type="submit">search</button>
+  <button type="submit" class="btn">search</button>
 </form>
 {{with .Error}}<p class="inventory-note failed" role="alert">{{.}}</p>{{end}}
 {{if not .Searched}}{{if not .Error}}

@@ -10,21 +10,11 @@
   const detail = document.getElementById('graph-detail');
   const switcher = document.getElementById('graph-view');
   const flowView = document.getElementById('flow-view');
-  const svgNS = 'http://www.w3.org/2000/svg';
   const severities = {critical: 4, high: 3, medium: 2, moderate: 2, low: 1};
   const levelName = {4: 'critical', 3: 'high', 2: 'medium', 1: 'low', 0: 'unknown'};
 
-  const html = (tag, text, cls) => {
-    const n = document.createElement(tag);
-    if (text !== undefined) n.textContent = text;
-    if (cls) n.className = cls;
-    return n;
-  };
-  const svgEl = (tag, attrs = {}) => {
-    const n = document.createElementNS(svgNS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    return n;
-  };
+  // The pages' shared builders, from ui.js, under the names this view uses.
+  const html = textEl, svgEl = makeSvg;
   // compare orders two versions by their dotted parts, as the network view does.
   function compare(a, b) {
     const pa = a.split(/[.\-+~:]/), pb = b.split(/[.\-+~:]/);
@@ -262,12 +252,12 @@
       const v = p.node;
       area.append(card(p.id, 'version', [html('span', nameOf(v.label), 'name'),
         html('span', `${(v.attrs || {}).version || ''} · ${(v.attrs || {}).ecosystem || ''}`, 'mono muted'),
-        html('span', String(p.count), `count sev-${levelName[p.worst]}`)], p.kev ? ' kev' : ''));
+        html('span', String(p.count), `count ${levelName[p.worst]}`)], p.kev ? ' kev' : ''));
     }
     for (const t of threats) {
       const a = t.attrs || {};
       const top = html('span', undefined, 'line');
-      top.append(html('span', '', `sevdot sev-${levelName[levelOf(t)]}`), html('span', t.label, 'name mono'));
+      top.append(html('span', '', `sevdot ${levelName[levelOf(t)]}`), html('span', t.label, 'name mono'));
       if (a.kev) top.append(html('span', 'KEV', 'kev'));
       if (a.epss) top.append(html('span', `EPSS ${percent(a.epss)}`, 'epss'));
       const notAffected = a.impact === 'NOT_AFFECTED';

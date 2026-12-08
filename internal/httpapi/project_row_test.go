@@ -390,7 +390,7 @@ func TestRowDialogsCarryTheirLandedMessage(t *testing.T) {
 		for _, want := range []string{
 			`<h2 id="` + prefix + `-title">`, `<section id="` + prefix + `-form">`,
 			`<section id="` + prefix + `-landed" hidden>`, `<p id="` + prefix + `-landed-what" role="status">`,
-			`<button id="` + prefix + `-landed-close" type="button">Close</button>`,
+			`<button id="` + prefix + `-landed-close" type="button" class="btn quiet">Close</button>`,
 		} {
 			if !strings.Contains(page, want) {
 				t.Errorf("the page is missing %q", want)

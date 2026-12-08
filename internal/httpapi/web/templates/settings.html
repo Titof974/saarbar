@@ -1,5 +1,5 @@
 {{template "head" page "settings" .Timezone .Warning}}
-<p class="advisory-filter">The repositories added by hand, on any git host, the models the server asks, and the
+<p class="page-intro">The repositories added by hand, on any git host, the models the server asks, and the
 providers that serve them, local or not.  A change applies at once, without a restart.  Every change is in the audit
 log, with who made it.</p>
 {{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
@@ -18,9 +18,9 @@ server makes, or with a token or a password.  Its branches are then checked as a
   <td>{{.MethodTitle}}{{with .HostTitle}} · {{.}}{{end}}<div class="muted">{{.Credential}}</div>
     {{range .HostKeys}}<div class="muted mono">host {{.}}</div>{{end}}</td>
   <td class="branches">{{$name := .Repository}}{{range .Branches}}<a href="{{dashboardPath $name .}}">{{.}}</a>{{else}}<span class="muted">none yet</span>{{end}}</td>
-  <td class="action"><button type="button" class="watch-repository trigger">branches</button>
-    <button type="button" class="change-repository trigger">{{if eq .Method "ssh"}}key{{else}}credentials{{end}}</button>
-    <button type="button" class="remove-repository trigger">remove</button></td>
+  <td class="action"><button type="button" class="watch-repository btn">branches</button>
+    <button type="button" class="change-repository btn">{{if eq .Method "ssh"}}key{{else}}credentials{{end}}</button>
+    <button type="button" class="remove-repository btn destructive">remove</button></td>
 </tr>
 {{else}}
 <tr><td colspan="5" class="muted">None yet.  A repository of the GitHub organization needs no adding here: its branches are added from the dashboard.</td></tr>
@@ -30,7 +30,7 @@ server makes, or with a token or a password.  Its branches are then checked as a
 {{if not .Encryption}}<p class="failed inset">No secret key is set, so no key or credential can be kept, and no repository added.  Make
 one with <code>openssl rand -base64 32</code>, name its file in <code>secrets.key_file</code> or set <code>SAARBAR_SECRET_KEY</code>,
 then restart the server.</p>{{end}}
-<p class="inset"><button type="button" id="add-repository" class="trigger"{{if not .Encryption}} disabled{{end}}>add a repository</button></p>
+<p class="inset"><button type="button" id="add-repository" class="btn"{{if not .Encryption}} disabled{{end}}>add a repository</button></p>
 </section>
 {{end}}
 <section class="access-section" id="tasks">
@@ -50,7 +50,7 @@ then restart the server.</p>{{end}}
     {{if .Contexts}}<input name="context" type="number" min="8192" step="1024" placeholder="32768" value="{{if .Options.Context}}{{.Options.Context}}{{end}}" aria-label="the context, in tokens" title="the context, in tokens">{{end}}
     {{if .Embeds}}<input name="revision" value="{{.Options.Revision}}" placeholder="revision" autocomplete="off" aria-label="the model's revision" title="a change of it indexes everything anew">{{end}}
   </td>
-  <td class="action"><button type="button" class="save-task trigger">save</button></td>
+  <td class="action"><button type="button" class="save-task btn">save</button></td>
 </tr>
 {{end}}
 </tbody>
@@ -64,7 +64,7 @@ provider serves.</p>
 <div class="provider-cards inset">
 {{range .Providers}}
 <article class="wrap provider" data-id="{{.ID}}" data-name="{{.Name}}" data-kind="{{.Kind}}" data-url="{{.URL}}" data-key="{{.Key}}">
-  <h3>{{.Name}} <span class="kind">{{.KindTitle}}</span>{{if eq .Origin "config"}} <span class="kind">from config.yaml</span>{{end}}</h3>
+  <h3>{{.Name}} <span class="tag-soft">{{.KindTitle}}</span>{{if eq .Origin "config"}} <span class="tag-soft">from config.yaml</span>{{end}}</h3>
   <dl>
     <dt>address</dt><dd class="mono">{{if .URL}}{{.URL}}{{else}}the API's own{{end}}</dd>
     <dt>key</dt><dd>{{.KeyLine}}</dd>
@@ -72,37 +72,37 @@ provider serves.</p>
   </dl>
   <p class="provider-models muted" aria-live="polite"></p>
   <div class="provider-actions">
-    <button type="button" class="test-provider trigger">test</button>
-    <button type="button" class="edit-provider trigger">edit</button>
-    <button type="button" class="remove-provider trigger"{{if .UsedBy}} disabled title="a task uses it"{{end}}>remove</button>
+    <button type="button" class="test-provider btn">test</button>
+    <button type="button" class="edit-provider btn">edit</button>
+    <button type="button" class="remove-provider btn destructive"{{if .UsedBy}} disabled title="a task uses it"{{end}}>remove</button>
   </div>
 </article>
 {{else}}
 <p class="muted">No provider yet: add one, then give each task its model.</p>
 {{end}}
 </div>
-<p class="inset"><button type="button" id="add-provider" class="trigger">add a provider</button></p>
+<p class="inset"><button type="button" id="add-provider" class="btn">add a provider</button></p>
 </section>
 {{with .Articles}}{{$quality := .Quality}}
 <section class="access-section" id="articles">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.5"/></svg>The article watch</h2>
 {{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
-<form id="article-watch" class="inventory-search article-watch">
+<form id="article-watch" class="form-inline article-watch">
   <label>read every <select name="period">{{range .Periods}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <label class="check"><input name="prefilter" type="checkbox"{{if .Settings.Prefilter}} checked{{end}}> only the articles that name an installed package go to the model</label>
   <label>at most <input name="budget_articles" type="number" min="0" step="1" value="{{if .Settings.BudgetArticles}}{{.Settings.BudgetArticles}}{{end}}" placeholder="any" aria-label="articles per reading"> articles</label>
   <label>and <input name="budget_tokens" type="number" min="0" step="1000" value="{{if .Settings.BudgetTokens}}{{.Settings.BudgetTokens}}{{end}}" placeholder="any" aria-label="tokens per reading"> tokens per reading</label>
-  <button type="submit">save</button>
+  <button type="submit" class="btn">save</button>
 </form>
 <p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The model that
 reads them is the one reading articles uses, above.</p>
-<h3 class="inset article-sources-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
+<h3 class="sub-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
 <div class="wrap inset scrolls wide"><table class="grid article-sources">
 <thead><tr><th>Source</th><th>Address</th><th>State</th><th>Last read</th><th>{{term "quality" "Record"}}</th><th class="action"></th></tr></thead>
 <tbody>
 {{range .Sources}}
 <tr class="article-source{{if .PausedAt}} paused{{end}}" data-name="{{.Name}}" data-url="{{.URL}}" data-paused="{{if .PausedAt}}true{{else}}false{{end}}">
-  <td><b>{{.Name}}</b>{{if eq .Origin "config"}} <span class="kind">from config.yaml</span>{{end}}
+  <td><b>{{.Name}}</b>{{if eq .Origin "config"}} <span class="tag-soft">from config.yaml</span>{{end}}
     <div class="muted">{{.Articles}} article{{if ne .Articles 1}}s{{end}}{{with .Newest}}, the newest <time datetime="{{.}}">{{.}}</time>{{end}}</div></td>
   <td class="mono source-url">{{.URL}}</td>
   <td>{{if .PausedAt}}<span class="source-state paused">paused</span><div class="muted">by {{.PausedBy}}, <time datetime="{{.PausedAt}}">{{.PausedAt}}</time></div>
@@ -114,26 +114,26 @@ reads them is the one reading articles uses, above.</p>
     {{- else if .ReadAt}}<time datetime="{{.ReadAt}}">{{.ReadAt}}</time><div class="muted">{{.ReadItems}} in its feed</div>
     {{- else}}<span class="muted">—</span>{{end}}</td>
   <td>{{$q := index $quality .Name}}{{if $q.Label}}<span class="quality {{$q.Band}}" title="{{$q.Detail}}">{{$q.Label}}</span>{{else}}<span class="muted">no record</span>{{end}}</td>
-  <td class="action"><button type="button" class="pause-source trigger">{{if .PausedAt}}resume{{else}}pause{{end}}</button>
-    <button type="button" class="edit-source trigger">edit</button>
-    <button type="button" class="remove-source trigger">remove</button></td>
+  <td class="action"><button type="button" class="pause-source btn">{{if .PausedAt}}resume{{else}}pause{{end}}</button>
+    <button type="button" class="edit-source btn">edit</button>
+    <button type="button" class="remove-source btn destructive">remove</button></td>
 </tr>
 {{else}}
 <tr><td colspan="6" class="muted">The article watch is off: no source is read.  Add one below to start it, without a restart.</td></tr>
 {{end}}
 </tbody>
 </table></div>
-<form id="add-source" class="inventory-search add-source">
+<form id="add-source" class="form-inline add-source">
   <label>name <input name="name" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autocomplete="off" spellcheck="false" required placeholder="cert-eu"></label>
   <label class="grow">feed address <input name="url" class="mono" type="url" autocomplete="off" spellcheck="false" required placeholder="https://example.org/feed.xml"></label>
-  <button type="submit">add a source</button>
+  <button type="submit" class="btn">add a source</button>
 </form>
 <p class="muted inset">Adding reads the feed once, and refuses an address that answers no RSS or Atom.  A source's name keys
 its record, so it is fixed once added.  Removing keeps the articles read and the record: adding the name again carries on
 with them.  Every change is in the audit log, with who made it.</p>
 </section>
 {{end}}
-<dialog id="provider-setter" aria-labelledby="provider-title" data-encryption="{{.Encryption}}">
+<dialog id="provider-setter" class="modal" aria-labelledby="provider-title" data-encryption="{{.Encryption}}">
   <h2 id="provider-title">Add a provider</h2>
   <div class="provider-presets" role="group" aria-label="presets">
     <button type="button" data-kind="ollama" data-url="http://localhost:11434" data-name="Ollama">Ollama<small>on this machine or your network</small></button>
@@ -149,12 +149,12 @@ with them.  Every change is in the audit log, with who made it.</p>
   <p id="provider-key-note" class="muted"></p>
   <p id="provider-error" class="failed" role="alert" hidden></p>
   <div class="actions">
-    <button id="provider-cancel" type="button">Cancel</button>
-    <button id="provider-save" type="button">Save</button>
+    <button id="provider-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="provider-save" type="button" class="btn quiet">Save</button>
   </div>
 </dialog>
 {{with .Repositories}}
-<dialog id="repository-setter" aria-labelledby="repository-title">
+<dialog id="repository-setter" class="modal wide" aria-labelledby="repository-title">
   <h2 id="repository-title">Add a repository</h2>
   <div id="repository-access">
     <div class="provider-presets repository-methods" role="group" aria-label="how the server reaches it">
@@ -177,9 +177,9 @@ with them.  Every change is in the audit log, with who made it.</p>
     <label class="field">Public key <textarea id="repository-public-key" rows="3" readonly></textarea></label>
     <p class="muted mono" id="repository-key-fingerprint"></p>
     <div class="key-actions">
-      <button type="button" id="repository-copy" class="trigger">copy the key</button>
-      <button type="button" id="repository-new-key" class="trigger" hidden>make a new key</button>
-      <button type="button" id="repository-forget" class="trigger" hidden>forget the host's keys</button>
+      <button type="button" id="repository-copy" class="btn quiet">copy the key</button>
+      <button type="button" id="repository-new-key" class="btn quiet" hidden>make a new key</button>
+      <button type="button" id="repository-forget" class="btn quiet destructive" hidden>forget the host's keys</button>
     </div>
   </div>
   <div id="repository-branches" hidden>
@@ -190,8 +190,8 @@ with them.  Every change is in the audit log, with who made it.</p>
   </div>
   <p id="repository-error" class="failed" role="alert" hidden></p>
   <div class="actions">
-    <button id="repository-cancel" type="button">Cancel</button>
-    <button id="repository-next" type="button">Add</button>
+    <button id="repository-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="repository-next" type="button" class="btn quiet">Add</button>
   </div>
 </dialog>
 {{end}}

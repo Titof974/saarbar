@@ -5,7 +5,6 @@
 // red: what a database or a scanner gave is told apart from what a model or a similarity
 // suggested.  Beside a branch's view, its affected packages, the worst first.
 (() => {
-  const svgNS = 'http://www.w3.org/2000/svg';
   const svg = document.getElementById('threat-graph');
   const detail = document.getElementById('graph-detail');
   const state = document.getElementById('graph-state');
@@ -15,11 +14,9 @@
   const edges = new Map(); // id -> edge
   const hiddenTypes = new Set();
   const hiddenStatus = new Set();
-  // Pastel: each type's colour mixed with 40% white, the reds with 20%.
-  const colors = {Threat: '#de6a7d', VulnerabilityIdentifier: '#d0afe8', Observation: '#92bce8', Advisory: '#82c5bc',
-    Source: '#b2babb', SourceFamily: '#bfc9ca', Claim: '#9eceee', Component: '#f0b27a', ProductVersion: '#f6c89e',
-    Asset: '#7dcea0', Organization: '#78b592', Exploit: '#cd6155', Mitigation: '#73c6b6', VexStatement: '#bb8fce',
-    ImpactFinding: '#e5cd6e', ResearchCampaign: '#85929e'};
+  // A node's colour is its type's, a token of the theme: the class names the type, and the
+  // stylesheet gives it its colour, so a theme may change them.
+  const typeClass = (t) => `type-${String(t).replace(/[^A-Za-z0-9]/g, '')}`;
   // The layout is in its own coordinates, centred on 0, 0; the view maps them to the
   // screen, following the nodes as a new graph spreads out, until zoomed with the wheel or
   // panned by dragging.  Nodes, labels and lines grow and shrink with the zoom, as far as a
@@ -32,18 +29,8 @@
   // a source's every article, is centred on rather than poured into the drawing.
   const maxExpansion = 40;
 
-  const el = (tag, attrs = {}, text) => {
-    const n = document.createElementNS(svgNS, tag);
-    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
-  const html = (tag, text, cls) => {
-    const n = document.createElement(tag);
-    if (text !== undefined) n.textContent = text;
-    if (cls) n.className = cls;
-    return n;
-  };
+  // The pages' shared builders, from ui.js, under the names this drawing uses.
+  const el = makeSvg, html = textEl;
   // term links a word to its glossary entry, as the pages' own term links do.
   const term = (id, text, cls = 'term') => {
     const a = html('a', text, cls);
@@ -56,7 +43,7 @@
   async function load(params, merge) {
     const q = new URLSearchParams(params);
     if (document.getElementById('graph-history').checked) q.set('history', '1');
-    state.textContent = 'loading…';
+    state.textContent = 'Loading…';
     let answer;
     try {
       const r = await fetch('/v1/graph?' + q, {credentials: 'same-origin'});
@@ -222,7 +209,7 @@
       box.checked = !hiddenTypes.has(t);
       box.addEventListener('change', () => { box.checked ? hiddenTypes.delete(t) : hiddenTypes.add(t); build(); heat(0.3); });
       const dot = html('span', '', 'node-key');
-      dot.style.background = colors[t] || '#888';
+      dot.classList.add(typeClass(t));
       label.append(box, ' ', dot, ' ' + t);
       return label;
     }));
@@ -291,8 +278,8 @@
       if (!visible(id)) continue;
       // A threat is as large as it is severe, ringed when known exploited.
       const attrs = n.node.attrs || {};
-      const c = el('circle', {r: radius(n), fill: colors[n.node.type] || '#888', 'data-id': id,
-        class: 'node' + (attrs.kev ? ' exploited' : '')});
+      const c = el('circle', {r: radius(n), 'data-id': id,
+        class: `node ${typeClass(n.node.type)}` + (attrs.kev ? ' exploited' : '')});
       tipOn(c, `${n.node.type}: ${labelOf(n.node)}` + (attrs.summary ? `\n${attrs.summary}` : ''));
       c.addEventListener('pointerenter', () => { hovered = id; highlight(); });
       c.addEventListener('pointerleave', () => { hovered = null; highlight(); });
@@ -400,10 +387,20 @@
   // The layout runs while it moves: every two nodes repel each other and never overlap,
   // relationships pull theirs together, and a light pull keeps the whole in the middle.  It
   // cools as it settles, and warms again when nodes are added or one is dragged.
+  // Under a reduced-motion preference the layout is settled before it is drawn, and shows
+  // once, where it comes to rest; a node dragged still follows the pointer.
   let alpha = 0, running = false, autoFit = false, root = null, dragged = null;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   function heat(a) {
     alpha = Math.max(alpha, a);
+    if (still.matches && !dragged) { settle(); return; }
     if (!running) { running = true; requestAnimationFrame(step); }
+  }
+  function settle() {
+    while (alpha >= 0.003) { tick(); alpha *= 0.977; }
+    if (autoFit) fit(false);
+    autoFit = false;
+    render();
   }
   function step() {
     if (dragged && dragged.moved) alpha = Math.max(alpha, 0.3);

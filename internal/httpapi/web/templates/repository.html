@@ -8,7 +8,7 @@
     {{if eq .Branch.Name $.Branch}}selected{{end}}>{{.Branch.Name}}{{if requested .Branch}} (requested){{end}}</option>
   {{end}}</select>
 </label>
-<button id="timeline-toggle" type="button" aria-controls="timeline" aria-expanded="true">Timeline <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16 12 8l7 8z"/></svg></button>
+<button id="timeline-toggle" type="button" class="btn" aria-controls="timeline" aria-expanded="true">Timeline <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16 12 8l7 8z"/></svg></button>
 </nav>
 {{$b := .Current.Branch}}{{$c := .Current.Latest}}
 <section class="branch-band" aria-label="the branch now">
@@ -38,21 +38,21 @@
 <div class="branch-panel" data-panel="findings" role="tabpanel">
 <section id="timeline" aria-label="check history">
   <div class="side">
-    <button id="older" class="scroll" title="older checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button id="older" type="button" class="scroll" aria-label="older checks" title="older checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <svg class="scale left" aria-hidden="true"></svg>
   </div>
   <ol id="points"></ol>
   <div class="side">
-    <button id="newer" class="scroll" title="newer checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <button id="newer" type="button" class="scroll" aria-label="newer checks" title="newer checks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     <svg class="scale right" aria-hidden="true"></svg>
   </div>
 </section>
-<section id="result"><p class="muted">Loading…</p></section>
+<section id="result" aria-busy="true"><p class="muted">Loading…</p></section>
 </div>
 <div class="branch-panel" data-panel="checks" role="tabpanel" hidden>
   <div class="wrap inset scrolls"><table class="grid branch-checks">
     <thead><tr><th>Check</th><th>Asked</th><th>By</th><th>Result</th><th>Revision</th><th>Took</th></tr></thead>
-    <tbody id="checks-rows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    <tbody id="checks-rows" aria-busy="true"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
   </table></div>
 </div>
 {{with .SBOM}}
@@ -64,29 +64,29 @@
   <span>uploaded <time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time>{{with .UploadedBy}} by {{.}}{{end}}</span>
   <a href="{{dashboardPath $.Repository $.Branch}}/sbom">view</a>
   <a href="{{sbomPath $.Repository $.Branch}}" download>download</a>
-  <label class="replace">replace<input class="upload" data-what="sbom" type="file" accept=".json,application/json" hidden></label>
+  <label class="link replace">replace<input class="upload" data-what="sbom" type="file" accept=".json,application/json" hidden></label>
 </section>
 <section class="sbom-bar" aria-label="the VEX applied">
   {{with .VEX}}
   <span><strong>OpenVEX</strong> {{.Statements}} statement{{if ne .Statements 1}}s{{end}}</span>
   <span>uploaded <time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time>{{with .UploadedBy}} by {{.}}{{end}}</span>
   <a href="{{vexPath $.Repository $.Branch}}" download>download</a>
-  <label class="replace">replace<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
-  <button id="vex-remove" class="link" type="button">remove</button>
+  <label class="link replace">replace<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
+  <button id="vex-remove" class="link destructive" type="button">remove</button>
   {{else}}
   <span title="what the owner states of the vulnerabilities, published apart from the SBOM">no VEX uploaded</span>
-  <label class="replace">upload OpenVEX<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
+  <label class="link replace">upload OpenVEX<input class="upload" data-what="vex" type="file" accept=".json,application/json" hidden></label>
   {{end}}
   <span id="sbom-replace-state" class="muted"></span>
 </section>
 </div>
 {{end}}
 <div class="branch-panel" data-panel="notify" role="tabpanel" hidden>
-  <section class="branch-targets wrap inset" aria-label="who is told">
+  <section class="branch-targets wrap inset" aria-label="who is told" aria-busy="true">
     <p class="muted" id="targets-state">Loading…</p>
     <ul id="targets-list" class="target-list"></ul>
   </section>
-  <p class="muted inset">Targets are added and removed from the branch's <b>⋯</b> menu on the <a href="/dashboard">repositories</a> page.</p>
+  <p class="muted inset">Targets are added and removed from the branch's <b>…</b> menu on the <a href="/dashboard">repositories</a> page.</p>
 </div>
 <script type="application/json" id="page-data">{"repository": {{.Repository}}, "branch": {{.Branch}}, "commitBase": {{.CommitBase}},
   "fixedVersion": {{termShort "fixed-version"}}}</script>

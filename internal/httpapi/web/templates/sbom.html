@@ -1,9 +1,9 @@
 {{template "head" page .Repository .Timezone .Warning}}
 <nav class="branches sbom-nav">
-<h1 class="repo-name"><a href="{{dashboardPath .Repository .Branch}}">{{.Repository}}</a></h1>
+{{template "projectMark" (mark .ProjectMarks .Project.Slug)}}<h1 class="repo-name"><a href="{{dashboardPath .Repository .Branch}}">{{.Repository}}</a></h1>
 <span class="muted">{{.Branch}} · {{.What}}</span>
 {{if and .Uploaded .Check}}<a href="{{dashboardPath .Repository .Branch}}/sbom">the SBOM uploaded</a>{{end}}
-<a class="trigger" href="{{.Download}}" download>download</a>
+<a class="btn" href="{{.Download}}" download>download</a>
 </nav>
 <section id="sbom-summary" class="branch-band sbom-summary" aria-live="polite"><p class="muted">Reading the SBOM…</p></section>
 <nav class="page-tabs branch-tabs" role="tablist" aria-label="the SBOM">
@@ -26,12 +26,12 @@
   </table></div>
 </div>
 <div class="branch-panel" data-panel="vulnerabilities" role="tabpanel" hidden>
-  <h3 class="inset sbom-heading">Found by the check <span class="muted">matched on the SBOM's components</span></h3>
+  <h3 class="sub-title">Found by the check <span class="muted">matched on the SBOM's components</span></h3>
   <div class="wrap inset scrolls wide"><table class="grid sbom-found">
     <thead><tr><th>Vulnerability</th><th>Severity</th><th>Package</th><th>Fixed in</th><th>Component</th></tr></thead>
     <tbody id="sbom-found"></tbody>
   </table></div>
-  <h3 class="inset sbom-heading">Stated in the SBOM <span class="muted">what its author says of them</span></h3>
+  <h3 class="sub-title">Stated in the SBOM <span class="muted">what its author says of them</span></h3>
   <div class="wrap inset scrolls wide"><table class="grid sbom-stated">
     <thead><tr><th>Vulnerability</th><th>Severity</th><th>State</th><th>Why</th><th>Components</th></tr></thead>
     <tbody id="sbom-stated"></tbody>

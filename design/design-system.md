@@ -16,6 +16,7 @@ This document describes the styles of the global dashboard (`global.html`) and o
 - `internal/httpapi/web/templates/global.html`
 - `internal/httpapi/web/templates/repository.html`
 - `internal/httpapi/web/static/theme-init.js`
+- `internal/httpapi/web/static/ui.js`
 - `internal/httpapi/web/static/layout.js`
 - `internal/httpapi/web/static/app.js`
 - `internal/httpapi/web/static/global.js`
@@ -41,7 +42,7 @@ Each theme is a file under `static/themes/`.  The file declares `color-scheme` a
 - `themes/light-slate.css`: `:root[data-theme="light-slate"]`
 - `themes/dark-slate.css`: `:root[data-theme="dark-slate"]`
 
-`layout.html` links every theme file, then `app.css`.  The rules of `app.css` refer to the tokens only.
+`layout.html` links every theme file, light first, then `app.css`, through its `stylesheets` template, which the sign-in page uses too.  The themes are listed once, as `themeNames` in `internal/httpapi/dashboard.go`: the links, the picker's options and a test that every file is listed come from it.  The rules of `app.css` refer to the tokens only.
 
 A root without `data-theme` takes the light theme.
 
@@ -55,7 +56,7 @@ Errors from `localStorage` are caught and ignored: the browser preference then s
 
 ### Picker
 
-The picker is `<select id="theme">` at the foot of the sidebar, with the options:
+The picker is `<select id="theme">` in the reader's menu at the foot of the sidebar, with `system` then the themes of `themeNames`, in this order:
 
 - `system`: removes the stored choice; the browser preference selects `light` or `dark`
 - `light`
@@ -100,10 +101,10 @@ Beyond the tokens the tables below list:
 | Token | Used by |
 |---|---|
 | `--bg` | `body` background; fill of the failed and running timeline dots, of `.dot.running` and `.progress::before`; hover of `.picker` items |
-| `--fg` | `body` text; brand; `#timezone` and `#theme`; selected timeline label and its triangle; scroll arrows; tabs, `.trigger`, `#add`, menu items, `.more` on hover or open; dialogs; `.tag`; `.branch-filter select`; `#graph-tip` |
+| `--fg` | `body` text; brand; `#timezone` and `#theme`; selected timeline label and its triangle; scroll arrows; every `.btn` but `.more`, which takes it on hover or open; menu items; dialogs; `.tag`; every field; `#graph-tip` |
 | `--muted` | `.muted`; header title and version; `.account-field` labels; `.grid th`; timeline labels; scale lines and numbers; `#graph-tip .state`; `.sev.ignored`, `.sev.none`; `.requested`; `.branch-filter label`; `#result .meta`; `.more`; dialog field labels; `.grid tr.suppressed` |
 | `--line` | every `1px solid` border (header, warning lane, table cells, timeline, controls, dialogs, tooltip); dashed borders of `.sev.ignored`, `.requested`; the rule behind the timeline points; idle dot fill and ring; text of `.sev.zero`, `.sev.ignored.zero`, `#result .meta .sep`; spinner ring |
-| `--card` | surfaces raised above the ground: `#timezone`, `.branch-filter select`, `#reload-notice`, row hover in `.grid`, scroll arrows, tabs, `.trigger`, `#add`, `.more`, `.menu-items`, dialogs, `#graph-tip` |
+| `--card` | surfaces raised above the ground: every field of a page, through `--field-bg`; row hover in `.grid`; the buttons, through `--button-bg` where a theme sets it so; the chips of `.chip-nav`; the floating windows, through `--float-bg` where a theme sets it so; the sidebar, through `--sidebar-bg` |
 
 ### Severities
 
@@ -122,17 +123,16 @@ Beyond the tokens the tables below list:
 |---|---|
 | `--accent` | `.progress` text; ring and pulse fill of running dots; border and tint of the selected tab and picker item; top arc of the field spinner |
 | `--link` | text of `a`, `#result .meta a.asked-by` included |
-| `--link-hover` | text of `a` under the pointer; unset, `--link` mixed with 25% white |
-| `--red-text` | text in red: `.failed`, `.grid td.failed` and its link; `#reload-notice` text and border; ring and cross of a failed timeline point; `.menu-items button.delete`; `button.remove`; `#confirm .actions button.danger` background and border; tint behind `#result .failed` |
-| `--failure` | `.new` badge background (`NEW`, `LAPSED`); `.dot.failed` |
+| `--link-hover` | text of `a` under the pointer; unset, `--link` mixed with 25% white.  Light, light-slate and dark-slate set it.  Light sets it in its rule for itself alone, `:root:not([data-theme]), :root[data-theme="light"]`, since its main rule also holds a bare root, which every other theme would take |
+| `--red-text` | text in red: `.failed`, `.grid td.failed` and its link; `#reload-notice` text and border; ring and cross of a failed timeline point; every `.destructive` button, link and menu item; `.btn.danger` background and border; tint behind `#result .failed` |
+| `--medium-text`, `--high-text` | the medium and high levels as the colour of text, on the page and in the boxes: `.maturity.MEDIUM`, `.maturity.HIGH`, `.alert-state.ACKNOWLEDGED`.  The fills of the badges are mixed for the text on them, and read too thin as text; these are taken darker in the light themes and lighter in the dark ones, to 4.5:1 or more |
+| `--failure` | `.new` badge background (`NEW`, `LAPSED`), with its text in `--on-failure` |
 | `--warning-bg` | `.warning` background |
 | `--warning-fg` | `.warning` text; dark in every theme, as the warning lane is pastel orange in every theme |
 
-No template or script applies the class `failed` to a `.dot`: the rule `.dot.failed` has no element to style.
-
 ### Floating windows
 
-The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifier`, `#sbom-uploader`, `#icon-setter`, `#provider-setter`, `#repository-setter`, `#finder`), the menus (`.menu-items`), the tooltips (`#graph-tip`, `#node-tip`, `#term-tip`) and the reload notice (`#reload-notice`).  Their material is a set of tokens:
+The floating windows are the dialogs (every `dialog.modal`, and `#finder`), the menus (`.menu-items`, `.account-menu`), Ask's evidence card (`.ask-card`), the tooltips (`#graph-tip`, `#node-tip`, `#term-tip`) and the reload notice (`#reload-notice`).  Their material is a set of tokens:
 
 | Token | Used by |
 |---|---|
@@ -152,13 +152,13 @@ The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifie
 
 | Token | Used by |
 |---|---|
-| `--button-bg` | background of `.trigger`, `#add`, `.more`, `.tabs button` and `#timeline button.scroll` |
+| `--button-bg` | background of every `.btn`, of the file picker's button and of `#timeline button.scroll` |
 | `--button-border` | border colour of those buttons and of the dialog action buttons |
 | `--button-border-width` | border width of the same buttons |
 | `--button-shadow` | `box-shadow` of those buttons and of the dialog action buttons |
 | `--button-blur` | `backdrop-filter` of those buttons and of the dialog action buttons |
 | `--button-radius` | corner radius of the buttons; the reload notice stays a pill |
-| `--button-hover-bg` | background of `.trigger`, `#add`, `.more`, `.tabs button` (except the selected tab) and `#timeline button.scroll` under the pointer |
+| `--button-hover-bg` | background of the same buttons under the pointer; every theme sets it apart from `--button-bg`, so that a button shows the pointer |
 
 ### Page and header
 
@@ -171,7 +171,6 @@ The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifie
 | `--box-border` | border colour of `.wrap` |
 | `--box-border-width` | border width of `.wrap` |
 | `--box-radius` | corner radius of the boxes, the dialogs and the menus |
-| `--maturity-high` | the HIGH maturity stamp (`.maturity.HIGH`) of the threats; unset, `--high`.  Dark and dark-blue, whose rows are dark, set it to `--high` mixed with 35% white |
 | `--tip-bg` | background of the tooltips: the graphs' and the glossary terms'; unset, `--float-bg`.  The dark themes set it to `--bg` mixed with white: 18% in dark and dark-green, 7% in dark-blue |
 | `--tile-hover-border` | border of a score card of the global dashboard under the pointer; unset, `--accent`.  Light sets it to `--bg` mixed with 25% black, dark-green to the green of `--box-border` at 70% |
 | `--field-radius` | corner radius of the fields and the selects: half of `--box-radius`, at least 5px; set in `app.css`, not by a theme |
@@ -197,7 +196,7 @@ The floating windows are the dialogs (`#confirm`, `#notice`, `#adder`, `#notifie
 | Token | Used by |
 |---|---|
 | `--pressed-scale` | `transform: scale()` of a button held down, for the same buttons as `--pressed-bg` |
-| `--pressed-bg` | background of a button held down (`:active`): `.trigger`, `#add`, `.more`, `.tabs button`, `#timeline button.scroll`, the dialog action buttons, `#notice button`, the menu items.  `#confirm .actions button.danger`, `.menu-items button.delete` and disabled buttons keep their background |
+| `--pressed-bg` | background of a button held down (`:active`): every `.btn`, `#timeline button.scroll`, the menu items.  `.btn.danger`, the `.destructive` menu items and disabled buttons keep their background |
 
 ### Colours outside the tokens
 
@@ -205,7 +204,8 @@ These values are the same in all themes.
 
 | Value | Used by |
 |---|---|
-| `#fff` | text of `.sev`, `.new` and `#confirm .actions button.danger` |
+| `#fff` | `--on-project`, set in `app.css`: the initial on each of the eight project colours |
+| `--node-*`, set in `app.css` | the sixteen colours of the threat graph's types of node, pastel, read on every theme's box; a theme may set its own |
 | `transparent` | invisible borders of the selection triangle and of `.sev.ignored.zero` |
 | `#D6FF4F`, `#0B0B0F`, `#C4B5FF`, `#FFB8E0` | lime, black, light violet and light pink of the sign-in drawing, set in its SVG |
 
@@ -214,10 +214,48 @@ These values are the same in all themes.
 | Tint | Expression | Used by |
 |---|---|---|
 | `--accent-tint` | a token: `color-mix(in srgb, var(--accent) N%, transparent)`, with N set by each theme | `.picker button.on`, and the selected pills where the theme gives them a fill |
-| `--tab-on-bg` | a token: the background of the selected tab, `.tabs button.on` | |
+| `--tab-on-bg` | a token: the background of a selected pill, `.btn.on` and a checked `.pill` | |
 | `--on-border` | a token: the border colour of the selected tab | |
 | red tint 16% | `color-mix(in srgb, var(--red-text) 16%, transparent)` | `#result .failed` background |
-| red tint 12% | `color-mix(in srgb, var(--red-text) 12%, transparent)` | hover of `.menu-items button.delete` and of `button.remove` in `#notify-list`, `#chat-list` |
+| red tint 12% | `color-mix(in srgb, var(--red-text) 12%, transparent)` | hover of a `.destructive` button or menu item |
+
+### Text on fills
+
+Each theme sets the text that reads on a level's fill, on the red of a button that deletes and on the failure colour: white or `#1c1c1a`, whichever reaches the higher contrast on that fill in that theme.  Where neither reaches 4.5:1 the better is taken: on-critical in light (4.39), on-low in dark (4.39), on-high in dark-blue (4.36), on-low in dark-green and light-green (4.46).
+
+| Theme | `--on-critical` | `--on-high` | `--on-medium` | `--on-low` | `--on-unknown` | `--on-danger` | `--on-failure` | `--medium-text` | `--high-text` |
+|---|---|---|---|---|---|---|---|---|---|
+| light | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#fff` | `#ab5e11` | `#db2534` |
+| dark | `#fff` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#cd8e19` | `#dc8181` |
+| light-slate | `#fff` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#fff` | `#8f6c00` | `#c34b0a` |
+| dark-slate | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#1c1c1a` | `#1c1c1a` | `#f2c94c` | `#f6894a` |
+| light-liquid | `#fff` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#fff` | `#a86200` | `#d93229` |
+| light-skill | `#fff` | `#fff` | `#1c1c1a` | `#fff` | `#1c1c1a` | `#fff` | `#fff` | `#9f6707` | `#dc2626` |
+| dark-blue | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#f0c545` | `#f5bbbd` |
+| dark-green | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#f0b241`, `#936410` in the boxes | `#f4a9ab`, `#b15053` in the boxes |
+| light-green | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#1c1c1a` | `#fff` | `#ffe4a8`, `#936410` in the boxes | `#ffdcdc`, `#b15053` in the boxes |
+
+## Shared tokens
+
+`app.css` sets, on `:root`, the values every theme shares, which a theme may still override:
+
+| Token | Value | Used for |
+|---|---|---|
+| `--gutter` | `1.25rem` | the room between the page's edge and what stands on it: the horizontal padding of every lane, list and form, and of the dialogs |
+| `--measure-page` | `64rem` | the widest a page of prose runs: `.docs`, `.glossary`, a threat's page, `details.about` |
+| `--measure-text` | `46rem` | the widest a column of reading runs: `details.about p`, Ask's thread and its composer |
+| `--text-2xs` … `--text-xl` | `.68rem`, `.75rem`, `.82rem`, `.85rem`, `.95rem`, `1rem`, `1.2rem` | the scale of type, see [Sizes and weights](#sizes-and-weights) |
+| `--badge-radius` | `4px` | the corners of a badge, a picker's item and the column of counts |
+| `--pill-radius` | `999px` | a mark that is a pill: `.kev`, `.status`, `.kind`, `.tool-kind`, `.member`, `.feed-chip`, `.pill-n`, `#reload-notice` |
+| `--disabled-opacity` | `.4` | every disabled control, `:disabled` and `[aria-disabled="true"]` |
+| `--icon-stroke` | `2` | the stroke of every icon, inline or drawn by `.glyph` |
+| `--raise-shadow` | `0 1px 2px rgb(0 0 0 / .1)` | the lift of the pressed `.segmented` item and of a path card |
+| `--field-bg` | `var(--card)`; `var(--float-field-bg)` in `.modal` and `#finder` | the ground of every field |
+| `--z-raised`, `--z-sticky`, `--z-panel`, `--z-overlay`, `--z-popover`, `--z-tooltip` | `1`, `4`, `5`, `15`, `20`, `30` | the layers: over its siblings in its own box, the sticky header and lanes, the sidebar and the projects' panel, Ask's history on a phone, the menus, the reload notice and Ask's card, the tooltips |
+| `--on-project` | `#fff` | the initial on a project's colour |
+| `--node-*`, `--node-other` | see [Colours outside the tokens](#colours-outside-the-tokens) | a type of node of the threat graph |
+
+The breakpoints, which a media query cannot take from a token, are four, named in a comment at the head of `app.css`: `600px` a phone, `700px` where tables become cards, `900px` where the sidebar becomes a bar at the top, `1100px` where wide tables give up a column.  `1400px` is the one wider step, where Ask has room for its evidence beside the answer.
 
 ## Severity and state
 
@@ -237,14 +275,16 @@ The timeline dot of a succeeded check takes the first level with a count above z
 
 | Class | Background | Text | Weight | Border |
 |---|---|---|---|---|
-| `.sev.critical` … `.sev.unknown` | the level's token | `#fff` | `600` | none |
+| `.sev.critical` … `.sev.unknown` | `var(--level)` | `var(--on-level)` | `600` | none |
 | `.sev.zero` | `none` | `var(--line)` | `400` | none |
 | `.sev.none` (`No vulnerability`) | `none` | `var(--muted)` | `400` | none |
 | `.sev.ignored` | `none` | `var(--muted)` | `400` | `1px dashed var(--line)` |
 | `.sev.ignored.zero` | `none` | `var(--line)` | `400` | `transparent` |
-| `.sev.muted` | the level's token | `#fff` | `600` | none, with `opacity: .45` |
+| `.sev.muted` | `var(--level)` | `var(--on-level)` | `600` | none, with `opacity: .45` |
 
 `.sev.muted` marks the level of a suppressed finding in the findings table.
+
+Each level's class, `.critical` to `.unknown`, sets `--level` to its colour and `--on-level` to the text that reads on it, wherever it stands; `.clean` sets `--level` to `--clean`.  Every badge, bar segment, graph line and label, tooltip swatch, timeline dot, SBOM arc and ring, flow band and path card reads them, so that a theme's colours reach all of them from one rule per level.
 
 ### Check states
 
@@ -267,8 +307,10 @@ Only the fill changes: the size and the ring stay constant.
 
 Under `@media (prefers-reduced-motion: reduce)`:
 
+- every transition takes no time, by one rule at the head of `app.css`
 - the pulse is removed (`animation: none`)
 - the field spinner slows from `.8s` to `animation-duration: 3s`
+- the threat graph settles its layout before drawing it, and shows it once at rest; a node dragged still follows the pointer
 
 ## Typography
 
@@ -321,31 +363,32 @@ These stay in the body font: the repository names, the version numbers (`.versio
 
 ### Sizes and weights
 
-| Size | Weight | Other | Selectors |
-|---|---|---|---|
-| `14px` | inherited | line height `1.5` | `body` |
-| `1.15rem` | `700` | `letter-spacing: -.01em` | `.sidebar a.brand` |
-| `1.2rem` | `650` | `letter-spacing: -.01em` | `.page-title` |
-| `1.05rem` | inherited | | `#result h2`, `#adder h2`, `#notifier h2` |
-| `.95rem` | inherited | | `#notifier h3` |
-| `.97em` (`--mono-size`) | inherited | | `.num`, `.mono`, `time`, `#result .failed` |
-| `.88em` | inherited | | `#confirm p.muted` |
-| `13px` | `800` | uppercase, `letter-spacing: 0.04em` | `#reload-notice` |
-| `.82rem` | `600` | uppercase, `letter-spacing: .04em` | `.grid th` |
-| `.82rem` | `600` | | `.sev` |
-| `.82rem` | inherited | | `#timezone`, `#theme`, `.branch-filter label`, `.branch-filter select`, `.branch-picker`, `.trigger`, `#add`, `.more`, `.menu-items button`, dialog `.field` labels, `button.remove` |
-| `.78rem` | inherited | | `#points button` labels, `#graph-tip`, `.tag` |
-| `.72rem` | `700` | `letter-spacing: .04em` | `.new` |
-| `.72rem` | inherited | | `.requested` |
-| `.68rem` | `400` | monospace | `.sidebar a.brand small` |
-| `.6rem` | `700` | | the cross in a failed timeline dot |
-| `.6rem` | inherited | | `#timeline .scale text` |
+The sizes are a scale of seven tokens, set on `:root` in `app.css`; the body, `14px`, falls between `--text-md` and `--text-base`.  A rule takes the step its text plays, never a size of its own.
+
+| Token | Size | Holds |
+|---|---|---|
+| `--text-2xs` | `.68rem` | the eyebrows (`.eyebrow`: the sidebar's groups, the finder's kinds, the conversations, the parts of a project's card), the version under the brand, the timeline's scale, the graph's end labels, a path card's count |
+| `--text-xs` | `.75rem` | the badges, the timeline's labels, `#graph-tip`, the tooltips, small notes |
+| `--text-sm` | `.82rem` | every button and field, the labels of the forms, the table headings, `.sev`, the menu items, `#reload-notice` |
+| `--text-md` | `.85rem` | secondary text: the sidebar's lines, the project's description, a threat's detail, the band's facts |
+| `--text-base` | `.95rem` | a part's title (`.sub-title`), the dialogs' `h3`, Ask's answer |
+| `--text-lg` | `1rem` | a section's title (`.list-title`), a project's and a package's name, the dialogs' `h2`, the date heading of `#result` |
+| `--text-xl` | `1.2rem` | the page's title (`.page-title`, `nav.branches .repo-name`), the brand |
+
+Beyond the scale stand the figures meant to be read at a glance, each once: the score cards' `1.7rem`, the band's total `1.35rem`, a threat's name `1.75rem`, the sign-in title `1.8rem` and pitch; and the letters of the marks, in pixels as their tiles are.  `--mono-size`, `.97em`, sets the fixed-width text beside the body text.
+
+| Weight | Holds |
+|---|---|
+| `700` | the brand, the figures, the letters of the marks |
+| `650` | the page's title, a project's and a package's name, a threat's name |
+| `600` | the badges, the table headings, the eyebrows, the section titles, a selected tab or page |
+| inherited | everything else |
 
 The selected timeline label changes colour, not weight.
 
 ## Spacing
 
-The horizontal gutter of the page is `1.25rem`.  It is set by `header`, `.warning`, `.branch-filter`, `.bar`, `nav.branches`, `#timeline`, `#result` and `#list`, and it is the padding of every dialog.
+The horizontal gutter of the page is `--gutter`, `1.25rem`.  It is set by `header`, `.warning`, `.branch-filter`, `.bar`, `nav.branches`, `#timeline`, `#result` and `#list`, and it is the padding of every dialog.
 
 | Element | Padding | Gap |
 |---|---|---|
@@ -357,7 +400,6 @@ The horizontal gutter of the page is `1.25rem`.  It is set by `header`, `.warnin
 | `#result` | `.75rem 1.25rem 2.5rem`: the date stands as far below the timeline as the branch lane's controls stand above it, with more room under the box than above it | |
 | `#list` | `1.25rem 1.25rem 2.5rem` | |
 | `#result .meta` | margin `0 0 1rem` | `.5rem` |
-| `.tabs` (centred) | margin `1.25rem 0 1.1rem` | `.4rem` |
 | `.grid th`, `.grid td` | `.55rem .9rem`; `.55rem .6rem` in the boxes, `#list` and `.findings` | |
 | `.counts` | | `.3rem` |
 | dialogs | `1.25rem` | |
@@ -378,12 +420,15 @@ The horizontal gutter of the page is `1.25rem`.  It is set by `header`, `.warnin
 
 | Radius | Selectors |
 |---|---|
-| `3px` | `.sev`, `.requested`, `.tag`, `.new`, `.picker` items |
-| `4px` | `.picker`, `#adder .warning` |
-| `var(--field-radius)` | `#timezone`, `#theme`, `.branch-filter select`, dialog inputs, the items of `.segmented`, which itself adds `3px` |
-| `var(--box-radius)` | the boxes (`.wrap`), the dialogs but `#finder`, `.menu-items` |
-| `var(--button-radius)` | `#reload-notice`, tabs, `.trigger`, `#add`, `.more`, dialog action buttons: `999px`, pills, but `6px` in `light-skill` and `8px` in `light-slate` and `dark-slate` |
+| `--badge-radius`, `4px` | `.sev` and every badge but the pills, `.picker` items, `kbd`, `.cite` |
+| `--pill-radius`, `999px` | the marks that are pills: `.kev`, `.status`, `.kind`, `.tool-kind`, `.member`, `.feed-chip`, `.pill-n`; `#reload-notice` |
+| `var(--field-radius)` | every field, `.picker`, `.icon-btn`, the items of `.segmented`, which itself adds `3px`; `.warning.inline` |
+| `var(--box-radius)` | the boxes (`.wrap`), `.modal` dialogs, `.menu-items`, `.account-menu`, `.ask-card` |
+| `var(--radius-float)` | `#finder` |
+| `var(--button-radius)` | every `.btn`, the filters' `.pill`s, the chips of `.chip-nav`: `999px`, pills, but `6px` in `light-skill` and `8px` in `light-slate` and `dark-slate`, where a control is a rounded square |
 | `50%` | dots, `#graph-tip .swatch`, the field spinner, the scroll buttons of the timeline |
+
+A control takes the theme's `--button-radius`; a mark that is a pill stays a pill in every theme, since it is no control.  The marks of the projects keep the radii of their sizes, in [A project's mark](#a-projects-mark).
 
 ### Shadows
 
@@ -393,11 +438,14 @@ The floating windows take `var(--float-shadow)`, buttons `var(--button-shadow)`,
 
 | Value | Use |
 |---|---|
-| `.35` | disabled controls: `#timeline button.scroll[disabled]`, `.trigger`, `.toggle`, `.delete`, dialog action buttons |
+| `--disabled-opacity`, `.4` | every disabled control, `:disabled` and `[aria-disabled="true"]`, by one rule at the head of `app.css`, with `cursor: default` |
 | `.45` | `.sev.muted` |
+| `.55` | `.vex.unauthoritative` |
 | `.7` | `.num` in a suppressed row |
 
-Disabled controls also set `cursor: default`.
+### Focus
+
+Every control shows the focus the same way, by one rule at the head of `app.css`: `:focus-visible` draws a `2px solid var(--accent)` outline, `2px` off the control.  A click with the mouse draws none.  A menu item under the focus takes the fill it takes under the pointer instead, and a ring of the SBOM chart its stroke.
 
 ## Components
 
@@ -442,70 +490,86 @@ A bar the server sizes carries its size as data, since a page holds no `style` a
 
 ### Buttons
 
-Buttons share `border: var(--button-border-width) solid var(--button-border)`, `border-radius: var(--button-radius)`, `box-shadow: var(--button-shadow)`, `backdrop-filter: var(--button-blur)`, `cursor: pointer` and `font: inherit`:
+A button is `.btn`, whatever it does, on every page and in every dialog; the file picker's button, `::file-selector-button`, takes the same declarations.  It shares `border: var(--button-border-width) solid var(--button-border)`, `border-radius: var(--button-radius)`, `box-shadow: var(--button-shadow)`, `backdrop-filter: var(--button-blur)`, padding `.25rem .7rem`, size `--text-sm` and line height `1.5`, so that it is as tall as a field beside it.  Under the pointer it takes `--button-hover-bg`, held down `--pressed-bg` and `--pressed-scale`.
 
-| Selector | Padding | Background | Text | Size |
-|---|---|---|---|---|
-| `.trigger` (`check now`) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | `.82rem` |
-| `#add` (git-branch icon, `add branch`) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | `.82rem` |
-| `.tabs button` (the notification media) | `.25rem .7rem` | `var(--button-bg)` | `var(--fg)` | inherited |
-| `.more` (`…`) | `.25rem .55rem` | `var(--button-bg)` | `var(--muted)` | `.82rem` |
-| dialog `.actions button`, `#notice button` | `.25rem .9rem` | `var(--float-field-bg)` | `var(--fg)` | inherited |
+| Class | Look | Used for |
+|---|---|---|
+| `.btn` | `var(--button-bg)`, `var(--fg)` | every action of a page: `check now`, `add branch`, `upload SBOM`, the forms' submits, the rows' actions, the sign-in providers, a download |
+| `.btn.quiet` | `var(--float-field-bg)` | the actions of a dialog, on the floating window |
+| `.btn.primary` | `var(--accent)` filled, `var(--bg)` text, `600` | the one way forward of a page: `ask about it` on a threat's page |
+| `.btn.danger` | `var(--red-text)` filled, `var(--on-danger)` text | the action of the confirmation dialog, when it takes something away |
+| `.btn.destructive` | `var(--red-text)` text, the 12% red tint under the pointer | the way into that dialog: `remove`, `delete`, `take back`, `no longer admin` |
+| `.btn.on` | `var(--on-border)` border, `var(--tab-on-bg)` | a pill that is on: a followed threat |
+| `.btn.more` | padding `.25rem .55rem`, `var(--muted)` until its menu opens | `…`, the menu of a branch's row |
 
-The selected tab (`.tabs button.on`) takes `var(--on-border)` as border and `var(--tab-on-bg)` as background.  Its text stays `var(--fg)`.
+`.trigger` is no style: it marks the `check now` buttons the dashboards' scripts look for.
 
-The icon of `#add` is Lucide's `git-branch` (Lucide 1.63.0), inline, `1.1em` square, stroked in `currentColor` at width `2`, with `.35rem` between it and the text.
+`.icon-btn` is a button that is its icon alone: a `28px` square, no border or background, `var(--muted)`, `var(--fg)` on `var(--subtle)` under the pointer, its icon `16px`; `.icon-btn.small` is `24px` with a `14px` icon.  Under 900 px both are `36px`, for a finger.  It draws the fold and the row's add of a project's card, Ask's new conversation and its closings, the projects' panel's close, a threat's unfold, a group's member's removal and the copy of a revision.
 
-`button.row-add` is the icon alone, on a project's `.project-head`, inside `.project-actions` between `.project-name` and `.project-totals`: a `28px` square with no border or background, as `button.fold`, text `var(--muted)`, and on hover `var(--subtle)` behind `var(--fg)`.  It holds the icon of `#add` or of `#sbom-open`, `16px` square, its focus outline is `2px solid var(--accent)` offset `2px`, and at `900px` or less it is `36px` square.  There the name takes the room left, so the buttons stay beside it however long the description runs, and the totals go under both.  `.project-actions` pushes itself right with `margin-left: auto`, so the totals after it give up theirs, and it is not drawn when neither button applies.
+`.link` is a button that reads as a link, for an action within a sentence or a row of words: `var(--link)`, underlined under the pointer, at least `24px` tall; `.link.destructive` is `var(--red-text)`.  A label holding a hidden file input, as the SBOM's `replace`, takes it too.
 
-The danger button `#confirm .actions button.danger` (`Delete`) has background and border `var(--red-text)` and text `#fff`.  The stylesheet defines no other filled button.
+The icons of `#add` and `#sbom-open` are Lucide's `git-branch` and `upload` (Lucide 1.63.0), inline, `1.1em` square, stroked in `currentColor` at `--icon-stroke`, with `.35rem` between it and the text.
 
-The scroll buttons `#timeline button.scroll`, which hold Lucide's `chevron-left` and `chevron-right`, `1rem` square, are circles `1.44rem` across, background `var(--button-bg)`.
+`button.row-add` is an `.icon-btn` on a project's `.project-head`, inside `.project-actions` between `.project-name` and `.project-totals`.  It holds the icon of `#add` or of `#sbom-open`.  Where the head wraps, the name takes the room left, so the buttons stay beside it however long the description runs, and the totals go under both.  `.project-actions` pushes itself right with `margin-left: auto`, so the totals after it give up theirs, and it is not drawn when neither button applies.
+
+The scroll buttons `#timeline button.scroll`, which hold Lucide's `chevron-left` and `chevron-right`, `1rem` square, are circles `1.5rem` across, `24px`, in the buttons' material.
+
+### Icons
+
+An icon is Lucide's, stroked in the colour of its text at `--icon-stroke`.  `svg.icon` draws one inline, `16px` where its place sets no size.  `.glyph` draws one with a style, as a mask of Lucide's path filled with `currentColor`, where a script builds the markup or the icon marks a state: `.glyph.star` (`.filled` when followed), `.glyph.chevron-down`, `.glyph.sort`, `.glyph.up`, `.glyph.down`, `.glyph.x`.  No icon is a character of a font.
 
 ### Menu
 
-`.menu` wraps `.more` and `.menu-items`.  `.menu-items` hangs below the right edge of the button (`right: 0; top: calc(100% + .25rem)`), with padding `.25rem`, radius `var(--box-radius)` and the material of the floating windows.
+`.menu` wraps `button.btn.more` and `.menu-items`, which is `role="menu"`, its buttons `role="menuitem"`.  `.menu-items` hangs below the right edge of the button (`right: 0; top: calc(100% + .25rem)`), at `--z-popover`, with padding `.25rem`, radius `var(--box-radius)` and the material of the floating windows.
 
-Menu items (`Enable`/`Disable`, `Notifications`, `Delete`) have no border, padding `.25rem .7rem`, size `.82rem`, left-aligned.  Their radius is `max(4px, calc(var(--box-radius) - 1px - .25rem))`: the menu's radius less its border and its padding, so that the highlight of an item follows the corner of the menu, and at least `4px`.  Hover sets background `var(--float-hover-bg)`.
+Menu items (`Enable`/`Disable`, `Notifications`, `Delete`) have no border, padding `.25rem .7rem`, size `--text-sm`, at least `28px` tall, left-aligned.  Their radius is `max(4px, calc(var(--box-radius) - 1px - .25rem))`: the menu's radius less its border and its padding, so that the highlight of an item follows the corner of the menu, and at least `4px`.  Under the pointer or the focus an item takes `var(--float-hover-bg)`.
 
-`.menu-items button.delete` is `var(--red-text)`, with the 12% red tint on hover.
+`.menu-items button.destructive` is `var(--red-text)`, with the 12% red tint under the pointer or the focus.
 
-The script keeps one menu open at a time and closes it on a click outside `.menu` or on Escape.  `.more` carries `aria-expanded`; `.more[aria-expanded="true"]` takes `var(--fg)`.
+The menu follows the WAI-ARIA menu button.  One is open at a time; a click outside `.menu` or Escape closes it.  ArrowDown or ArrowUp on `…` opens it with the focus on its first or last item, and a keyboard's Enter or Space on it opens it on the first; ArrowDown, ArrowUp, Home and End move the focus among the items; Escape closes it and gives the focus back to `…`, and Tab closes it.  `.more` carries `aria-expanded`, and an `aria-label` naming its branch.
 
 ### Selects and inputs
 
-`#timezone`, `#theme`, `.branch-filter select` and `.branch-picker select` share:
+Every field of every page and dialog, `input` but a checkbox, a radio button and a file picker, `select` and `textarea`, takes one rule, under `:where` so that a place's own rule outranks it:
 
-- background `var(--card)`
+- background `var(--field-bg)`: `var(--card)` on a page, `var(--float-field-bg)` in a `.modal` and in `#finder`
 - border `1px solid var(--line)`, radius `var(--field-radius)`
-- size `.82rem`
+- size `--text-sm`, padding `.25rem .4rem`, and `1.2rem` on the right of a select for its arrow
+- as tall as a button: `min-height` of the button's line, padding and borders
 
-The last two are padded `.25rem 1.2rem .25rem .4rem`, and the first two as [Header and brand](#header-and-brand) says.
+`#timezone` and `#theme` are padded as [Header and brand](#header-and-brand) says; `.branch-picker select` is in `--mono`; the inventory's search field is larger, `1rem` padded `.45rem .7rem`, as it leads its page.
 
 The branch filter, labelled `filter`, submits its form on change.  It lists `all`, `added`, `requested`, `SBOMs`.
 
 On the branch dashboard, `.branch-picker`, labelled `branch`, follows the branch filter in `nav.branches`.  Its `select#branch` lists the branches of the repository, the current one selected, and a branch a request created followed by `(requested)`.  Choosing a branch loads its dashboard.
 
-Dialog inputs and textareas are block-level, full width, padding `.3rem .5rem`, background `var(--float-field-bg)`, border `1px solid var(--line)`, radius `var(--field-radius)`.  Textareas resize vertically only.
+In a dialog, a `.field`'s input, select or textarea is block-level, full width, padded `.3rem .5rem`, `.65rem` above the next field.  Textareas resize vertically only.
 
-`.field.loading::after` draws a spinner at the right end of the field: `.75rem` square, `2px solid var(--line)` ring with a `var(--accent)` top arc, `spin .8s linear infinite`.
+A form on one line is `.form-inline`: its fields each in a label, then its button, wrapping where the page is narrow, padded `.75rem` and `--gutter`.  A label of such a form is in lower case, `var(--muted)` at `--text-sm`; a label of a dialog's field is a sentence, its first word capitalised.
+
+`.field.loading::after` draws a spinner at the right end of a field whose list is being read: `.75rem` square, `2px solid var(--line)` ring with a `var(--accent)` top arc, `spin .8s linear infinite`.
 
 ### Pickers
 
-`.picker` is a bordered list (`max-height: 9rem`, `overflow-y: auto`, radius `4px`), hidden when empty.  Its items are full-width buttons or labels with padding `.2rem .4rem`, radius `3px`, hover background `var(--bg)`; the selected repository (`button.on`) takes the accent tint.
+`.picker` is a bordered list (`max-height: 9rem`, `overflow-y: auto`, radius `var(--field-radius)`), hidden when empty.  Its items are full-width buttons or labels with padding `.2rem .4rem`, radius `--badge-radius`, `var(--float-hover-bg)` under the pointer; the selected repository (`button.on`) takes the accent tint.
 
-In `#notify-list` and `#chat-list`, each row holds its text and a `button.remove` (`Remove`) in `var(--red-text)`.
+`.picker.targets`, in the notifications dialog, holds a target a row: its name, then `Send a test`, a `.link`, and `Remove`, a `.link.destructive`.
 
 ### Badges and counts
 
-| Badge | Look | Content |
-|---|---|---|
-| `.sev` | see [Severity badges](#severity-badges-sev); `min-width: 1.9rem`, padding `.05rem .4rem`, radius `3px`, centred | a count or a level |
-| `.requested` | dashed `var(--line)` border, `var(--muted)` text, `.72rem` | `req` on the global page |
-| `.tag` | `1px solid var(--line)` border, no background, monospace `.78rem`, `var(--fg)`, `.9rem` of margin on its left in addition to the gap of `.meta`; an inline flex box with `.25rem` between Lucide's `tag` icon, `1.3em` square, and the name | a git tag of the revision |
-| `.new` | `var(--failure)` background, `#fff`, `.72rem`, `700`, `.04em` | `NEW` or `LAPSED` |
+A badge is a short mark beside what it qualifies.  The kinds share one rule: `display: inline-block`, padding `.05rem .45rem`, a `1px` border, size `--text-xs`, weight `600`, no wrap, radius `--badge-radius`, or `--pill-radius` for a mark of a kind or a state.  Each kind sets only its look:
 
-`.counts.fixed` is a grid of `repeat(5, 2.1rem) max-content`: one column per level, then the suppressed tally.  A level at zero shows `.sev.zero` so the columns stay aligned across rows.  The suppressed tally has `margin-left: .3rem; margin-right: .6rem`.  `.counts.fixed.legend`, in the heading of the Result column, names the columns.
+| Look | Badges |
+|---|---|
+| filled | `.sev` (its own size, below), `.new` on `var(--failure)` in `var(--on-failure)` |
+| outlined | `.tag` (`var(--fg)`, mono, Lucide's `tag` icon), `.vex` (red when `.conflict`, dashed and faded when `.unauthoritative`), `.tool-kind` (`.acts` in `--on-border`), `.maturity` (`HIGH` in `--high-text`, `MEDIUM` in `--medium-text`, `OK` on `--clean`), `.alert-state` (in the colour of what it asks), `.article-ids span` (mono) |
+| outlined on a tint, a pill | `.kev`, `var(--red-text)` over its 12% tint |
+| soft tint | `.kind` (`.admin` in the accent's tint, `.owner` filled with the accent), `.tag-soft` (an ecosystem, a provider's kind, "from config.yaml"), `.evidence-item > b`; `.status`, a pill: `.confirmed` green, `.unconfirmed` in `--warning-fg` on `--warning-bg` |
+| dashed | `.requested`, `.repeat` |
+
+`.sev` is the level's badge: `min-width: 1.9rem`, padding `.05rem .4rem`, size `--text-sm`, radius `--badge-radius`, centred, see [Severity badges](#severity-badges-sev).
+
+`.counts.fixed` is a grid of `repeat(5, minmax(2.1rem, max-content)) max-content`: one column per level, then the suppressed tally; a count of three digits or more widens its column rather than wrap.  A level at zero shows `.sev.zero` so the columns stay aligned across rows.  The suppressed tally has `margin-left: .3rem; margin-right: .6rem`.
 
 On the branch dashboard, `countsRow` builds `.counts` without `fixed`, with only the levels above zero, or `.sev.none` reading `No vulnerability`.  When findings are suppressed, it appends `label.sev.ignored.shows-ignored`: a checkbox and `<n> ignored`, which shows or hides the suppressed rows.  Its border is transparent.
 
@@ -513,8 +577,8 @@ On the branch dashboard, `countsRow` builds `.counts` without `fixed`, with only
 
 `.grid` has collapsed borders, and takes the width its columns need: a box around one (`.wrap`) is `fit-content`, and `#list .grid` is full width.  Every cell has padding `.55rem .9rem`, left-aligned, and a bottom border `var(--line)`.
 
-- `th`: `var(--muted)`, `.82rem`, `600`, uppercase, `.04em`
-- `th svg`: a Lucide icon before a heading, `.8rem` square with a `.3rem` margin, the width of the dot and its margin, so that the heading of the branches stands in line with the names.  The icons are `git-branch` (Branch), `clock` (Period), `clock-arrow-left` (Last check), `clock-arrow-right` (Next check) and `shield-ban` (Result).  In the findings table, `app.js` draws `package` (Package), `message-square-warning` (Advisory) and `square-text` (Source)
+- `th`: `var(--muted)`, `--text-sm`, `600`, uppercase, `.04em`
+- `th svg`: a Lucide icon before a heading, `.8rem` square with a `.3rem` margin, the width of the dot and its margin, so that the heading of the branches stands in line with the names.  The icons of the branches' table are `git-branch` (Branch), `clock` (Checked) and a shield with a question mark (Result).  In the findings table, `app.js` draws `package` (Package), `message-square-warning` (Advisory) and `square-text` (Source)
 - `tbody tr:hover`: background `var(--card)`
 - `td.failed`: `var(--red-text)`, `max-width: 40ch`, one line with an ellipsis
 - `td.action`, `th.action`: `width: 1%`, no left padding, no wrap; children separated by `.4rem`
@@ -526,11 +590,11 @@ In the global table, each branch name is preceded by a `.dot` (`.7rem`).  The do
 
 The findings table and the global table are each wrapped in `.wrap`, a box with a `var(--box-border-width) solid var(--box-border)` border, the radius `var(--box-radius)` and the background `var(--box-bg)`; a row under the pointer takes `var(--box-hover-bg)`.  The line under each row is a 1px background of its cells in `var(--line)`, not a border, and stops 10px short of each side of the box; the last row has none.
 
-The box of the findings table, `.wrap.findings`, scrolls with `overflow-x: auto`.  Above it `.findings-count` says how many findings are shown, with a `.trigger` that clears the filters while any is set.  The table, `.findings-table`, sorts from a `.sort` button in each heading, its order an arrow after it, and filters from a second heading row, `tr.column-filters`, in `var(--subtle)`: a field or a menu a column, `.8rem`, the field background and border of the dialogs.  The box of the global table does not scroll, so that the menu of a branch hangs out of it.
+The box of the findings table, `.wrap.findings`, scrolls with `overflow-x: auto`.  Above it a `.table-count` says how many findings are shown, with a `.btn.table-clear` that clears the filters while any is set.  The table, `.findings-table`, sorts from a `.column-sort` button beside each heading and filters from a second heading row, `tr.column-filters`, as every other table does: the button, the count and the clear button come from `sortButton`, `sortShown` and `tableCount` in `ui.js`, which `tables.js` uses too.  Its sorting and filtering are its own, for the severity sorts by level, the advisory matches its aliases, and the filters outlive the check, kept as the timeline moves.  The box of the global table does not scroll, so that the menu of a branch hangs out of it.
 
-The table of the branches, `#list .grid`, uses `table-layout: fixed`: its third to seventh headings are `6rem`, `12rem`, `10rem`, `15rem` and `9.5rem` wide, and a cell that overflows ends in an ellipsis.  Under 700 px its head is hidden and each row is a card of its own, without the period and next-check cells.
+The table of the branches, `#list .grid`, uses `table-layout: fixed`: its headings carry `col-branch`, `col-checked`, `col-result` and `action`, and the last three are `15rem`, `17rem` and `9.5rem` wide, `10.5rem` and `12rem` for the second and third under 1100 px.  A column's width or alignment is set by its class, never by its place, and `tables.js` gives each filter the classes of its heading.  Under 700 px its head is hidden and each row is a card of its own.
 
-The findings table sizes its columns by what they hold.  A hidden suppressed finding is a collapsed row (`visibility: collapse`), which keeps its part in the widths.  Cells break long words with `overflow-wrap: break-word`.  The Installed and Fixed in columns, headings included, are right-aligned.
+The findings table sizes its columns by what they hold.  The Installed and Fixed in cells and headings, `.version`, stand against the right edge of their column.  A hidden suppressed finding is a collapsed row (`visibility: collapse`), which keeps its part in the widths.  Cells break long words with `overflow-wrap: break-word`.
 
 ### Timeline
 
@@ -540,7 +604,7 @@ The findings table sizes its columns by what they hold.  A hidden suppressed fin
 
 `#points` scrolls horizontally, oldest check on the left.  A 1 px rule in `var(--line)` runs behind the points at `.72rem` from the top (`linear-gradient(var(--line), var(--line)) no-repeat 0 .72rem / 100% 1px`).
 
-Each point is a `<button>` in a column: the dot (`::before`), the date label (`.78rem`, `var(--muted)`), and the selection triangle (`::after`).  A day is written once, under its last check, as `MM-DD`, or `MM-DD · n` when it had n checks; its other points have no label, and every point keeps its state and date in its `aria-label`.
+Each point is a `<button>` in a column: the dot (`::before`), the date label (`--text-xs`, `var(--muted)`), and the selection triangle (`::after`).  A day is written once, under its last check, as `MM-DD`, or `MM-DD · n` when it had n checks; its other points have no label, and every point keeps its state and date in its `aria-label`.
 
 The dot is `.95rem` square with `box-sizing: border-box`, a `2px` ring and radius `50%`.  Without a state class it takes `var(--line)` for fill and ring.  The classes applied by `app.js`:
 
@@ -558,13 +622,13 @@ The `n` and `p` keys select the next and previous check.
 
 ### Graph and scales
 
-`svg#graph` lies under the points, `10rem` high, absolutely positioned at the bottom of `#points`, which reserves `padding-bottom: 10.4rem`.  It draws one `path` per level, `stroke-width: 1.5`, round joins and caps, stroked in the level's token.  The worst level is drawn last.  Levels on the same count are drawn 1.5 px apart, the worst highest, so that each shows.  The graph is 96 px wider than its last point, and each line ends there on its count and level (`text.end`, `.68rem`, weight 650, in the level's token), the labels kept 11 px apart.  7 px are kept above the top and below none, so that a line at either and its label are not clipped.
+`svg#graph` lies under the points, `10rem` high, absolutely positioned at the bottom of `#points`, which reserves `padding-bottom: 10.4rem`.  It draws one `path` per level, `stroke-width: 1.5`, round joins and caps, stroked in the level's token.  The worst level is drawn last.  Levels on the same count are drawn 1.5 px apart, the worst highest, so that each shows.  The graph is 96 px wider than its last point, and each line ends there on its count and level (`text.end`, `--text-2xs`, weight 650, in `--level`), the labels kept 11 px apart.  7 px are kept above the top and below none, so that a line at either and its label are not clipped.
 
 Each `.side` column holds an `svg.scale`, `10rem` high: an axis and ticks in `var(--muted)`, `stroke-width: 1`, and numbers at `.6rem`, `tabular-nums`.  Its top is two to four equal steps of 1, 2 or 5 times a power of ten.
 
 ### Graph tooltip
 
-`#graph-tip` is `position: fixed`, `pointer-events: none`, placed 6 px under the graph and centred on the check.  It has padding `.35rem .6rem`, border `1px solid var(--float-border)`, radius `var(--radius-tip)`, the material of the floating windows, size `.78rem`, no wrap.
+`#graph-tip` is `position: fixed`, `pointer-events: none`, placed 6 px under the graph and centred on the check.  It has padding `.35rem .6rem`, border `1px solid var(--float-border)`, radius `var(--radius-tip)`, the material of the floating windows, size `--text-xs`, no wrap, at `--z-tooltip`.
 
 Content:
 
@@ -576,40 +640,43 @@ It shows on hover of a point, and on hover of the graph within 12 px of a succe
 
 ### Result panel
 
-`#result` holds the check date as `h2`, centred, then `.meta`: a flex row centred horizontally and vertically, `var(--muted)`, with `·` separators in `var(--line)`.  It carries, in this order, the revision (`.revision`: a `.num` link to the commit showing the first 7 characters of the revision, then `button.copy`, Lucide's `copy` icon, `1em` square, in `var(--muted)`, `var(--fg)` under the pointer, which copies the whole revision), the tags, the counts, the scanner version, the pull request link (`a.asked-by`), the `SBOM` and `SPDX` links, which download the check in those forms, and the `check now` button.
+`#result` holds the check date as `h2`, centred, then `.meta`: a flex row centred horizontally and vertically, `var(--muted)`, with `·` separators in `var(--line)`.  It carries, in this order, the revision (`.revision`: a `.num` link to the commit showing the first 7 characters of the revision, then `button.copy`, an `.icon-btn.small` holding Lucide's `copy` icon, `1em` square, which copies the whole revision), the tags, the counts, the scanner version, the pull request link (`a.asked-by`), the `SBOM` and `SPDX` links, which download the check in those forms, and the `check now` button, a `.btn.trigger`.
 
 A failed check shows `#result .failed`: monospace at `var(--mono-size)`, `white-space: pre-wrap`, padding `.7rem .85rem`, radius `var(--box-radius)` as the box of the findings table, on the 16% red tint.
 
 ### Dialogs
 
-All dialogs are `<dialog>` elements opened with `showModal()`:
+Every dialog is a `<dialog class="modal">` opened with `showModal()`, and is styled by that class, never by its id:
 
 | Dialog | Purpose | Width |
 |---|---|---|
-| `#notice` | a message with an `OK` button | `max-width: 32rem` |
-| `#confirm` | confirmation of a branch deletion, with `Cancel` and `Delete` (`.danger`) | `max-width: 32rem` |
-| `#adder` | adding branches: repository picker, branch picker, e-mail and Google Chat fields | `width: min(32rem, 92vw)` |
-| `#notifier` | who a branch notifies: a tab per medium, each with its targets, a test and a way to add one | `width: min(40rem, 92vw)` |
-| `#sbom-uploader` | uploading an SBOM: its project, subject, version and file | `width: min(32rem, 92vw)` |
-| `#repository-setter` | adding a repository by hand, one step at a time: how it is reached, its public key, its branches | `width: min(36rem, 92vw)` |
-| `#finder` | finding a page, project, branch, threat or package by name, opened from the sidebar or with ⌘K or Ctrl K | `width: min(40rem, calc(100vw - 2rem))` |
+| `#notice` | a message with an `OK` button, from `notice()` | `.modal.compact`: as wide as what it says, `32rem` at most |
+| `#confirm` | the question before an action that takes something away, from `confirmAction()` | `.modal.compact` |
+| `#adder` | adding branches: repository picker, branch picker, e-mail and Google Chat fields | `.modal`: `min(32rem, 92vw)` |
+| `#notifier` | who a branch notifies: a switch per medium, each with its targets, a test and a way to add one | `.modal.wide`: `min(40rem, 92vw)` |
+| `#sbom-uploader` | uploading an SBOM: its project, subject, version and file | `.modal` |
+| `#icon-setter` | a project's icon: a file or a Gravatar | `.modal` |
+| `#provider-setter` | a model provider: its preset, name, kind, address and key | `.modal` |
+| `#repository-setter` | adding a repository by hand, one step at a time: how it is reached, its public key, its branches | `.modal.wide` |
+| `#finder` | finding a page, project, branch, threat or package by name, opened from the sidebar or with ⌘K or Ctrl K | `min(40rem, calc(100vw - 2rem))`, a palette of its own |
 
 They share:
 
-- border `1px solid var(--float-border)`, radius `var(--box-radius)`, padding `1.25rem`; `#finder` takes `var(--radius-float)` and no padding, its field and its list having their own
-- the material of the floating windows, text `var(--fg)`
+- border `1px solid var(--float-border)`, radius `var(--box-radius)`, padding `--gutter`; `#finder` takes `var(--radius-float)` and no padding, its field and its list having their own
+- the material of the floating windows, text `var(--fg)`, and `--field-bg` at `var(--float-field-bg)`
 - backdrop `var(--dialog-backdrop)`
-- `.actions`: a flex row aligned to the right, gap `.5rem`
+- `h2` at `--text-lg` with margin `0 0 1rem`, `h3` at `--text-base`, `p.muted` at `--text-md`, a failure in a `p.failed` with `role="alert"`, a warning in a `.warning.inline`
+- `.actions`: a flex row aligned to the right, gap `.5rem`, of `.btn.quiet` buttons
 
-Headings `h2` are `1.05rem` with margin `0 0 1rem`; `#notifier h3` is `.95rem`.  Errors are shown in a `p.failed`.
+`confirmAction({title, detail, action, danger})`, in `ui.js`, asks before every action that takes something away or changes who sees what: deleting a branch, removing a person, a role, a group, a member, a grant, a project, an icon, a provider, a source, a repository, a VEX, a conversation or a token, moving a repository, making or unmaking an admin, making a new key and forgetting a host's keys.  Its question names what it acts on in bold, a `p.muted` says what goes with it, `Cancel` holds the focus, and the action is a `.btn.danger` when it takes something away, a `.btn.quiet` otherwise.  No page asks through the browser's own `confirm()`; a test holds every script to it.
 
-`#adder` and `#sbom-uploader` hold their form in `#adder-form` and `#sbom-form`, and a landed message beside it in `#adder-landed` and `#sbom-landed`, hidden until a dialog opened from a project's row is told that what it added is in another project.  The form then gives way to one paragraph, `role="status"`, margin `0 0 1rem` at `.85rem`, and a Close button in `.actions`, which takes the focus, and the heading says where it landed.
+`#adder` and `#sbom-uploader` hold their form in `#adder-form` and `#sbom-form`, and a landed message beside it in `#adder-landed` and `#sbom-landed`, hidden until a dialog opened from a project's row is told that what it added is in another project.  The form then gives way to one paragraph, `role="status"`, margin `0 0 1rem` at `--text-md`, and a Close button in `.actions`, which takes the focus, and the heading says where it landed.
 
 ### Warning lane
 
-`.warning` is a `div` with `role="alert"` under the header, rendered when the server reports a warning.  It spans the page width with padding `.5rem 1.25rem` and a bottom border `var(--line)`.  Its colours are `--warning-bg` and `--warning-fg`.
+`.warning` is a `div` with `role="alert"` under the header, rendered when the server reports a warning.  It spans the page width with padding `.5rem` and `--gutter` and a bottom border `var(--line)`.  Its colours are `--warning-bg` and `--warning-fg`, and the configuration keys it names are `code`, through `codeSpans`.
 
-In `#adder`, the same warning is a `p.warning` with margin `0 0 1rem`, padding `.5rem .75rem`, no border and radius `4px`.
+Within a form or a dialog, as in `#adder` and on the sign-in page, the same warning is a `p.warning.inline`, through `codeSpans` too: margin `0 0 1rem`, padding `.5rem .75rem`, no border, radius `var(--field-radius)`.
 
 ### Reload notice
 
@@ -618,14 +685,14 @@ In `#adder`, the same warning is a `p.warning` with margin `0 0 1rem`, padding `
 Placement:
 
 - `position: fixed`, `top: 72px`, 8px under the line under the header, centred with `left: 50%; transform: translateX(-50%)`
-- `z-index: 5`
+- `z-index: var(--z-popover)`
 - `max-width: calc(100vw - 32px)`
 
 Look:
 
-- pill with padding `8px 18px`, radius `999px`
+- pill with padding `8px 18px`, radius `--pill-radius`
 - the material of the floating windows, border and text `var(--red-text)`
-- `13px`, `800`, uppercase, `letter-spacing: 0.04em`
+- `--text-sm`, `800`, uppercase, `letter-spacing: 0.04em`
 
 `layout.js` fetches `/v1/build` on load, on window focus, on `visibilitychange`, and every 5 s while the tab is visible.  The first answer records the build.  The button shows when a later answer reports another build, and a click reloads the page.
 
@@ -633,7 +700,7 @@ Look:
 
 The graph page shows the flow when `flow`, the third button of the `.segmented` switch `#graph-view`, is pressed.  `[hidden]` hides `.graph-wrap`, whose own `display` would show it otherwise.  `.graph-bar.flow` hides the bar's fields and keeps the switch, which comes first in the bar so that it stays in its place in every view.
 
-`svg#flow` is a `.wrap` box, as wide as the page but at least 640 px, which a phone scrolls across, at `font-size: .8rem`.  It holds three columns, ecosystems, packages and repositories, with one scale for all of them.
+`svg#flow` is a `.wrap` box, as wide as the page but at least 640 px, which a phone scrolls across, at `--text-sm`.  It holds three columns, ecosystems, packages and repositories, with one scale for all of them.
 
 | Part | Style |
 |---|---|
@@ -661,9 +728,9 @@ The brand and the pitch stand on plates, so their text keeps the theme's contras
 | `.signin-brand` | the word alone, with no mark; `background: var(--signin-plate, var(--bg))`, square corners, no border, padded `.5rem .75rem`, `align-self: flex-start` so the plate is as wide as the word |
 | `.signin-pitch` | `background: var(--signin-plate, var(--bg))`, square corners, no border, padded `1.25rem`, within its `max-width: 34rem` |
 
-`--signin-plate` is set by one theme only: `light-green`, whose text falls short of 4.5:1 on its `--bg`, sets `#236b78`.  Every other theme uses `--bg`.
+`--signin-plate` is a token a theme may set where its ground is too light for its text; no theme sets it now, light-green's ground having been darkened for its text, so every theme uses `--bg`.
 
-At `800px` or less the drawing is not displayed, and the plates lose their ground and padding, so the brand and the pitch are plain text on the panel.
+At `900px` or less the drawing is not displayed, and the plates lose their ground and padding, so the brand and the pitch are plain text on the panel.
 
 ## Other pages
 
@@ -673,17 +740,17 @@ The pages this document does not take component by component build on the same t
 |---|---|
 | every page | `.sidebar`, with `.sidebar-top`, `.sidebar-menu`, `.finder-open`, `nav.site`, `#nav-projects` and `.sidebar-foot`, with `.sidebar-collapse`; `.swatch`, under [A project's mark](#a-projects-mark) |
 | both dashboards | `.sevbar`, `.segmented`, `.page-tabs`; on the global page `.overview` and its `.tile`s, and `.project-card`, which folds, with `.project-head`, holding `.project-actions`, and `.project-body`; where no branch is listed at all, `.empty-note.start`, the dashed `.empty-note` holding a line in `var(--fg)` and the first steps under it, centred and at most `40rem` wide; on a branch's page `.branch-band`, its `.band-findings` and `.band-facts` in one band over the tabs, and the findings `.by-package`, a `.package-row` each, its `.package-advisories` unfolding under it, with the `.grouping` switch beside the ecosystems |
-| `threats.html`, `threat.html` | the filters and their `.pill`s, folded behind `.filters-open` on a phone, `.meter`, `.triage-form`, `.note-form`; the list `.threat-list`, a `.threat-row` each, its `.threat-detail` fetched and unfolded under it the first time it is opened; on a threat's page `.threat-facts` |
-| `advisories.html`, `articles.html`, `research.html` | tables in a `.wrap.wide`, the width of the page, and on research `.funnel`; the article watch's matches in `table.article-matches`, two columns: `td.article-match`, `19rem`, holding the severity and the date, the repository and branch, the package and version, the fixed version and the file, a line each, then `td.article`, its title in bold over `.article-ids`, a bordered monospace chip per id, the summary at most `80ch`, and `.article-read`, small and muted; on a phone the match stands over its article |
-| `sbom.html` | `nav.sbom-nav`; the band `.sbom-summary`, its `.sevbar` painted from `data-grow`; the tabs of the branch page; `.sbom-chart` holding `svg#sbom-chart`, a component to a `path.arc` filled by severity or in the clean colour lighter outwards (`.depth-N`), a group in the muted colour, and a `.centre` in the surface colour ringed by severity, beside `.sbom-detail` and under it on a phone; `table.sbom-components`, a row unfolding into `.sbom-facts`; `table.sbom-found`, `table.sbom-stated`; `.sbom-counts`, a headed table each |
-| every page | `tables.js` gives each `table.grid` with one heading row a `.column-sort` button beside each heading (⇅, then the arrow of its order, `aria-sort` on the heading) and a `tr.column-filters` under them, in `var(--subtle)`, a field or a menu a column, shown from two rows; `.table-count` above the box says how many rows the filters show, with a `.table-clear`, drawn as a `.trigger` but no check's button, that clears them; a row they leave out takes `.filtered-out`.  `data-plain` keeps a table from them.  In the fixed columns of `#list` and `.threat-list` a field takes the width of its column |
-| `inventory.html` | `.package-card`, and before a search `.spreads` with its `.spread-list` |
+| `threats.html`, `threat.html` | `.page-intro`, the filters and their `.pill`s, folded behind `.btn.filters-open` on a phone, `.meter`, `.triage-form`, `.note-form`; the list `.threat-list`, a `.threat-row` each, its `.threat-row-detail` fetched and unfolded under it the first time it is opened, its columns named by their `col-` classes; on a threat's page, `.threat-detail`, `.threat-name`, the threat's name, which is no second `h1`, `.threat-facts`, and the sections titled by `.list-title` |
+| `advisories.html`, `articles.html`, `research.html` | `.page-intro`; tables in a `.wrap.wide`, the width of the page, and on research `.funnel`; the parts under the main table, the feeds, the sources, the articles read and a campaign's findings, each a `.more-section` under a `.list-title`, a folded one with the title as its summary; the article watch's matches in `table.article-matches`, two columns: `td.article-match`, `19rem`, holding the severity and the date, the repository and branch, the package and version, the fixed version and the file, a line each, then `td.article`, its title in bold, a link to the article that opens another tab, over `.article-ids`, a bordered monospace badge per id, the summary at most `80ch`, and `.article-read`, small and muted; on a phone the match stands over its article.  A link to another site opens a new tab and says so with `a.external`'s icon |
+| `sbom.html` | `nav.sbom-nav`, led by the project's mark as the branch's lane is; the band `.sbom-summary`, its `.sevbar` painted from `data-grow`; the tabs of the branch page; `.sbom-chart` holding `svg#sbom-chart`, a component to a `path.arc` filled by severity or in the clean colour lighter outwards (`.depth-N`), a group in the muted colour, and a `.centre` in the surface colour ringed by severity, beside `.sbom-detail` and under it on a phone; `table.sbom-components`, a row unfolding into `.sbom-facts`; `table.sbom-found`, `table.sbom-stated`; `.sbom-counts`, a headed table each |
+| every page | `tables.js` gives each `table.grid` with one heading row a `.column-sort` button beside each heading, a `24px` square holding `.glyph.sort`, then the arrow of its order, `aria-sort` on the heading, and a `tr.column-filters` under them, in `var(--subtle)`, a field or a menu a column, shown from two rows, each filter taking its heading's classes; `.table-count` above the box says how many rows the filters show, with a `.btn.table-clear` that clears them; a row they leave out takes `.filtered-out`.  `data-plain` keeps a table from them.  In the fixed columns of `#list` and `.threat-list` a field takes the width of its column |
+| `inventory.html` | its search, a `.form-inline.inventory-search`, `.package-card`, and before a search `.spreads` with its `.spread-list` |
 | `graph.html` | `.path-node`, and the views of `graph.js`, `paths.js` and `flow.js` |
 | `ask.html` | `.ask-page` with `.ask-history`, headed by `.ask-history-heading` and the `+` of `button.ask-new`, and its `.ask-list`, `.ask-thread` of `.ask-turn`s, each an `.ask-q` and an `.ask-answer`, `.cite`, `.ask-card` beside the answer (a sheet on a phone), `.ask-evidence`, and the `.ask-composer` kept at the foot |
-| `projects.html`, `access.html` | `section.project`, `section.group`, the rows of `tr.role`, each named in a `.role-name` whose tooltip says what it is for; on the projects page `#icon-setter`, under [A project's mark](#a-projects-mark) |
-| `settings.html` | `table.manual-repositories`, a repository added by hand to a row, its address and keys wrapping anywhere, stacking into a block on a phone, and `#repository-setter`, whose steps (`#repository-access`, `#repository-key`, `#repository-branches`) show one at a time, its methods in `.provider-presets` tiles, its public key in a read-only `textarea` in the mono face and its branches in a `.picker` of checkboxes; `table.model-tasks`, a task to a row that stacks into a block on a phone, `.provider-cards` holding `.provider`, and `#provider-setter` with its `.provider-presets`; the article watch's `form.article-watch`, `table.article-sources`, a source to a row, its `.source-state` a dot (read, failing, paused), stacking into a block on a phone, and `form.add-source` |
-| `glossary.html` | `.glossary-section`, `.glossary-term` |
-| `api.html` | `.docs`, `.docs-index`, `.docs-section`, `.code` with its `.copy` button, `.token-form` (an `.inventory-search` on the text's margin), `.token-once` on the warning tokens, `.tokens` scrolling inside its `.wrap`, `.routes` holding `.route` and `.method`, `.tool` with `.tool-kind` and `.params`, `.skill` |
+| `projects.html`, `access.html` | `.page-intro`, `section.project`, `section.group`, the parts of a card under an `.eyebrow`, the forms as `.form-inline`, the rows of `tr.role`, each named in a `.role-name` over what it is for, in `small.muted`; the take-backs and removals as `.btn.destructive`, a member's removal an `.icon-btn.small`; on the projects page `#icon-setter`, under [A project's mark](#a-projects-mark) |
+| `settings.html` | `.page-intro`; `table.manual-repositories`, a repository added by hand to a row, its address and keys wrapping anywhere, stacking into a block on a phone, and `#repository-setter`, whose steps (`#repository-access`, `#repository-key`, `#repository-branches`) show one at a time, its methods in `.provider-presets` tiles, its public key in a read-only `textarea` in the mono face and its branches in a `.picker` of checkboxes; `table.model-tasks`, a task to a row that stacks into a block on a phone, `.provider-cards` holding `.provider`, and `#provider-setter` with its `.provider-presets`; the article watch's `form.article-watch`, `table.article-sources`, a source to a row, its `.source-state` a dot (read, failing, paused), stacking into a block on a phone, and `form.add-source` |
+| `glossary.html` | `.glossary-section`, titled by `.list-title`, `.glossary-term`, and the index of the sections, a `.chip-nav` |
+| `api.html` | `.docs`, `.docs-index`, a `.chip-nav`, `.docs-section` titled by `.list-title`, `.code` with its `.btn.copy`, `.token-form` (a `.form-inline` on the text's margin), `.token-once` on the warning tokens, `.tokens` scrolling inside its `.wrap`, `.routes` holding `.route` and `.method`, `.tool` with `.tool-kind` and `.params`, `.skill` |
 | `login.html` | `.signin-split`, `.signin-about`, `.signin-brand`, `.signin-pitch`, and `.signin-art`, under [Sign-in drawing](#sign-in-drawing) |
 
 ### A project's mark
@@ -693,8 +760,7 @@ The pages this document does not take component by component build on the same t
 | Place | Size | Radius |
 |---|---|---|
 | sidebar, threats, a threat, one list on the repositories page | `18px` | `5px` |
-| `.tile-project` on a branch's dashboard | `22px` | `6px` |
-| `nav.branches`, the lane of a branch's dashboard | `24px` | `6px` |
+| `nav.branches`, the lane of a branch's dashboard and of its SBOM | `24px` | `6px` |
 | `.swatch.big`, the head of a card on the repositories and projects pages | `36px` | `9px` |
 
 A project with an icon has an `img` in the tile, over the letter: absolute, covering the tile with `object-fit: cover`, so a picture that is not square is cropped to its centre, and rounded and clipped as the tile is.  `var(--swatch)` goes under it, so that the letter does not show through a picture with transparent parts.  The tile's colour shows until the image has loaded.  An image that fails is removed, by one listener in `layout.js`, which leaves the letter, and the page needs no `onerror`, which the Content-Security-Policy would refuse.  The image's `alt` is empty where the name sits beside the mark.  The one place it does not, one list, gives the tile a `title` and the image an `alt` of the name.
@@ -734,7 +800,7 @@ File: `static/themes/light.css`.  Selector: `:root, :root[data-theme="light"]`. 
 |---|---|
 | `--accent` | `#286199` |
 | `--link` | `#2f72b5`: the accent's hue, brighter |
-| `--link-hover` | `#2b7fdc`: a saturated blue, for a link under the pointer |
+| `--link-hover` | `#2b7fdc`: a saturated blue, for a link under the pointer; set for light alone, apart from its main rule |
 | `--red-text` | `#d92534` |
 | `--failure` | `#a3002c` |
 | `--warning-bg` | `#ffe2c4` |
@@ -778,7 +844,7 @@ The selected ecosystem tab takes `var(--button-bg)`: the same as the other tabs.
 | `--button-border-width` | `1px` |
 | `--button-shadow` | `none` |
 | `--button-blur` | `none` |
-| `--button-hover-bg` | `var(--card)` |
+| `--button-hover-bg` | `#f1f1ee`: the card, a step darker |
 | `--button-radius` | `999px` |
 | `--page-image` | `none` |
 | `--result-image` | `none` |
@@ -974,7 +1040,7 @@ The inset shadow draws the light rim along the top edge.
 | `--button-border-width` | `1px` |
 | `--button-shadow` | `none` |
 | `--button-blur` | `none` |
-| `--button-hover-bg` | `var(--card)` |
+| `--button-hover-bg` | `#f2f2f2`: the card, a step darker |
 | `--button-radius` | `999px` |
 | `--page-image` | `none` |
 | `--result-image` | `none` |
@@ -1196,7 +1262,6 @@ Dark-green is a copy of [dark-blue](#dark-blue-theme): every token has the value
 | `--high` | `#ec6a6e`: lighter than dark-blue's `#e5484d` |
 | `--medium` | `#eda21a`: more orange than dark-blue's `#eaaf00` |
 | `--low` | `#a87a2a`: darker than dark-blue's `#bc892f` |
-| `--maturity-high` | unset, so `--high` |
 | `--tip-bg` | `color-mix(in srgb, var(--bg) 82%, white)`: 18% of white, as dark's |
 | `--float-bg` | `color-mix(in srgb, #185e69 85%, transparent)`: `--bg` a little lightened, in the tint of the page |
 | `--on-border` | `#4a8792`: the colour of the upper left of the area under the timeline, `--bg` under the light of `--result-image` (`#2f6972`), lightened |
@@ -1222,25 +1287,34 @@ The boxes (`.wrap`) are light grey, so dark-green gives them their own text toke
 | `--red-text` | `#b42318` |
 | `--placeholder` | `rgb(0 0 0 / .45)` |
 
+The band over a branch's tabs (`.branch-band`) is drawn as a box, and takes the same tokens, with `--medium-text` `#936410` and `--high-text` `#b15053`.
+
 A menu in a box (`.wrap .menu-items`) takes back the text of the page: `--fg` `#f0f0f0` and `--red-text` `#ffb0a0`.
 
 So does a score card (`.overview .tile`), which is a box on the page's own colours: `--fg` `#f0f0f0`, `--muted` `#dde3f0`, `--line` `rgb(255 255 255 / .18)`, `--accent` `#c4dcff`, `--link` `var(--accent)` and `--red-text` `#ffb0a0`, with `--box-border` `rgb(168 240 192 / .3)` and `--tile-hover-border` `rgb(168 240 192 / .7)`.
 
 ## Light-green theme
 
-File: `static/themes/light-green.css`.  Selector: `:root[data-theme="light-green"]`.  `color-scheme: dark`.
+File: `static/themes/light-green.css`.  Selector: `:root[data-theme="light-green"]`.  `color-scheme: dark`: lighter than dark-green, it is still a ground that light text stands on, so the browser's own controls, scroll bars and fields take their dark form.
 
-Light-green is a copy of [dark-green](#dark-green-theme): every token, and the tokens of the boxes and of their menus, have the value they have in dark-green, except `--tip-bg`, which it leaves unset, so that a tooltip takes `--float-bg`, the backgrounds in green and teal, 8% lighter (HSL lightness), and the page's gradient:
+Light-green is a copy of [dark-green](#dark-green-theme): every token, and the tokens of the boxes and of their menus, have the value they have in dark-green, except `--tip-bg`, which it leaves unset, so that a tooltip takes `--float-bg`, and these, which keep every text of the page at 4.5:1 or more where the page is lightest, at its upper left:
 
 | Token | Value |
 |---|---|
-| `--bg` | `#2b7d8b` |
-| `--float-bg` | `color-mix(in srgb, #207c8b 85%, transparent)` |
+| `--bg` | `#22646f`: lighter than dark-green's, and dark enough for its light text |
+| `--fg` | `#ffffff` |
+| `--muted` | `#eef2f8` |
+| `--accent`, so `--link` | `#e0edff` |
+| `--red-text` | `#ffdcd4`; `#ffdcd4` too in a menu in a box |
+| `--medium-text`, `--high-text` | `#ffe4a8`, `#ffdcdc` |
+| `--float-bg` | `color-mix(in srgb, #1a6370 85%, transparent)` |
 | `--header-bg` | `color-mix(in srgb, #1c6f8d 72%, transparent)` |
 | `--timeline-bg` | `color-mix(in srgb, var(--bg) 86%, black)`: opaque, so the page's gradient does not show through it |
-| `--page-image` | `linear-gradient(110deg, rgb(255 255 255 / .15), rgb(0 0 0 / .15) 60%)`: the page is `--bg` lightened by 15% of white at the upper left, darkened by 15% of black from 60% of the way to the lower right; the angle is near horizontal, so the shade changes mostly from left to right |
+| `--page-image` | `linear-gradient(110deg, rgb(255 255 255 / .05), rgb(0 0 0 / .15) 60%)`: the page is `--bg` lightened by 5% of white at the upper left, darkened by 15% of black from 60% of the way to the lower right; the angle is near horizontal, so the shade changes mostly from left to right |
 
-The header, the lane of the branches, the bar of the global dashboard and the area under the timeline show the page's gradient, fixed to the window, without `--header-bg` and with `--result-image: none`, so the gradient runs on from one to the other, under the opaque timeline.  It has no rule for the score cards, which keep the tokens of the boxes.
+Measured on the page at its lightest, `--fg` is 5.98:1, `--muted` 5.33:1, `--link` 5.05:1 and `--red-text` 4.69:1.
+
+The page's header (`.page > header`), the lane of the branches, the bar of the global dashboard and the area under the timeline show the page's gradient, fixed to the window, without `--header-bg` and with `--result-image: none`, so the gradient runs on from one to the other, under the opaque timeline.  It has no rule for the score cards, which keep the tokens of the boxes.
 
 <!-- Local Variables: -->
 <!-- eval: (rainbow-mode 1) -->

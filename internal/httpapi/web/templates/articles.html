@@ -1,5 +1,5 @@
 {{template "head" page "article watch" .Timezone .Warning}}
-<p class="advisory-filter">Security articles reporting a package a branch installs as affected, often before any database records it.
+<p class="page-intro">Security articles reporting a package a branch installs as affected, often before any database records it.
 {{- with .Repository}} Showing {{.}}{{with $.Branch}}/<span class="mono">{{.}}</span>{{end}} only: <a href="/articles">every branch</a>.{{end}}</p>
 <details class="about"><summary>How to read this page</summary>
 <p>{{with .Watch}}{{if .Enabled}}The sources {{range $i, $s := .Sources}}{{if $i}}, {{end}}{{$s}}{{end}} are read every {{every .Period}}.<br>
@@ -22,7 +22,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
     <div class="muted">{{.SourcePath}}</div>
   </td>
   <td class="advisory article">{{with .Article}}
-    <a class="article-title" href="{{.URL}}">{{or .Title .URL}}</a>
+    <a class="article-title external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
     {{- with .IDs}}<div class="article-ids">{{range .}}<span>{{.}}</span>{{end}}</div>{{end}}
     {{- with .Summary}}<p>{{.}}</p>{{end}}
     <div class="article-read">{{.Source}}, read by {{.Extractor}}{{with .Prompt}} under prompt <span class="mono">{{.}}</span>{{end}}</div>
@@ -33,8 +33,8 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 {{end}}
 </tbody>
 </table></div>
-<details class="feeds">
-<summary>Sources: {{len .Sources}}, judged by their record</summary>
+<details class="more-section">
+<summary class="list-title">Sources: {{len .Sources}}, judged by their record</summary>
 <div class="wrap inset scrolls wide"><table class="grid">
 <thead><tr><th>{{term "source" "Source"}}</th><th>{{term "quality" "Quality"}}</th><th>By its record</th></tr></thead>
 <tbody>
@@ -51,8 +51,8 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 </tbody>
 </table></div>
 </details>
-<section class="feeds">
-<h2>Articles read</h2>
+<section class="more-section">
+<h2 class="list-title">Articles read</h2>
 <div class="wrap inset scrolls wide"><table class="grid">
 <thead><tr><th>Seen</th><th>Source</th><th>Article</th><th>Outcome</th><th>Quality</th></tr></thead>
 <tbody>
@@ -60,7 +60,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 <tr>
   <td><time datetime="{{.SeenAt}}">{{.SeenAt}}</time></td>
   <td>{{.Source}}</td>
-  <td class="advisory"><a href="{{.URL}}">{{or .Title .URL}}</a>{{with .Summary}}<div>{{.}}</div>{{end}}</td>
+  <td class="advisory"><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{with .Summary}}<div>{{.}}</div>{{end}}</td>
   <td>{{if eq .State "extracted"}}{{if .Vulnerability}}{{len .Packages}} package{{if ne (len .Packages) 1}}s{{end}}{{range .Packages}}<div class="muted">{{.Ecosystem}} <span class="mono">{{.Name}}</span></div>{{end}}{{else}}<span class="muted">no affected package</span>{{end}}
     {{- else if eq .State "failed"}}<span class="failed" title="{{.Error}}">failed {{.Attempts}} times</span>
     {{- else}}<span class="progress" title="{{.Error}}">pending</span>{{end}}</td>

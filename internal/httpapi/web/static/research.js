@@ -1,10 +1,17 @@
 // The campaigns are read from the API and written into the table as text.
 (() => {
   const rows = document.getElementById("research-rows");
-  const cell = (tr, text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.append(td); return td; };
+  const cell = (tr, text, cls) => tr.appendChild(textEl("td", text, cls));
   async function list() {
-    const r = await fetch("/v1/research", {credentials: "same-origin"});
-    const answer = await r.json();
+    let answer;
+    try {
+      answer = await apiCall("GET", "/v1/research");
+    } catch (err) {
+      const tr = document.createElement("tr");
+      cell(tr, `The campaigns cannot be read: ${err.message}`, "failed").colSpan = 4;
+      rows.replaceChildren(tr);
+      return;
+    }
     rows.replaceChildren();
     for (const c of answer.campaigns || []) {
       const tr = document.createElement("tr");
@@ -42,9 +49,13 @@
         const notes = [res.stopped, (res.failures || []).length ? `${res.failures.length} failures` : ""].filter(Boolean);
         if (notes.length) found.append(Object.assign(document.createElement("div"), {className: "muted", textContent: notes.join("; ")}));
       }
-      const run = document.createElement("button"); run.type = "button"; run.className = "trigger"; run.textContent = "run again";
+      const run = document.createElement("button"); run.type = "button"; run.className = "btn"; run.textContent = "run again";
       run.disabled = c.state === "running" || c.state === "planned";
-      run.addEventListener("click", async () => { await fetch(`/v1/research/${c.id}/run`, {method: "POST", credentials: "same-origin"}); list(); });
+      run.addEventListener("click", async () => {
+        busy(run, "starting…");
+        try { await apiCall("POST", `/v1/research/${c.id}/run`); } catch (err) { notice(err.message); }
+        list();
+      });
       tr.lastChild.append(document.createElement("br"), run);
       rows.append(tr);
     }
@@ -53,8 +64,13 @@
     }
   }
   async function show(id) {
-    const r = await fetch(`/v1/research/${id}`, {credentials: "same-origin"});
-    const a = await r.json();
+    let a;
+    try {
+      a = await apiCall("GET", `/v1/research/${id}`);
+    } catch (err) {
+      notice(err.message);
+      return;
+    }
     document.getElementById("research-detail-name").textContent = a.campaign.name;
     const body = document.getElementById("research-found");
     body.replaceChildren();
@@ -84,9 +100,17 @@
     const body = {project, assets, window_days: Number(document.getElementById("research-window").value),
       budget: {queries: Number(document.getElementById("research-queries").value), articles: Number(document.getElementById("research-articles").value)},
       every: document.getElementById("research-every").value};
-    const r = await fetch("/v1/research", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-    const a = await r.json().catch(() => ({}));
-    state.textContent = r.ok ? `planned: ${(a.plan.packages || []).length} packages; it runs within a minute` : (a.error || r.status);
+    const back = busy(form, "planning…");
+    try {
+      const a = await apiCall("POST", "/v1/research", body);
+      state.className = "muted";
+      state.textContent = `planned: ${(a.plan.packages || []).length} packages; it runs within a minute`;
+    } catch (err) {
+      state.className = "failed";
+      state.textContent = err.message;
+    } finally {
+      back();
+    }
     list();
   });
   list();

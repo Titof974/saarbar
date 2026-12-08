@@ -101,6 +101,10 @@ type sbomPageView struct {
 	// beside a check's; Check is the check shown, zero for the uploaded one.
 	Uploaded bool
 	Check    int64
+	// Project is the project the branch is in, the zero value for none, whose mark leads the
+	// page's lane as it leads the branch dashboard's.
+	Project      store.Project
+	ProjectMarks map[string]ProjectMark
 }
 
 // handleSBOMDashboard serves the SBOM page of a branch: GET
@@ -114,7 +118,15 @@ func (s *Server) handleSBOMDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	base := "/v1/vulns/" + url.PathEscape(b.Repository) + "/" + url.PathEscape(b.Name)
 	view := sbomPageView{pageHead: s.pageHead(), Repository: b.Repository, Branch: b.Name,
-		Uploaded: b.Source == store.SourceSBOM}
+		Uploaded: b.Source == store.SourceSBOM, ProjectMarks: s.projectMarks()}
+	if b.ProjectID != store.Unassigned {
+		p, err := s.Store.ProjectByID(b.ProjectID)
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		view.Project = p
+	}
 	asked := r.URL.Query().Get("check")
 	if asked == "" && view.Uploaded {
 		view.What, view.Contents, view.Download = "the SBOM uploaded", base+"/sbom/contents", base+"/sbom"

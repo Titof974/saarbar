@@ -29,9 +29,9 @@
   const detail = (row) => details.get(row);
   function load(row) {
     const tr = document.createElement("tr");
-    tr.className = "threat-detail";
+    tr.className = "threat-row-detail";
     const cell = Object.assign(document.createElement("td"), {colSpan: 7});
-    cell.append(Object.assign(document.createElement("p"), {className: "muted", textContent: "loading…"}));
+    cell.append(Object.assign(document.createElement("p"), {className: "muted", textContent: "Loading…"}));
     tr.append(document.createElement("td"), cell);
     row.after(tr);
     details.set(row, tr);

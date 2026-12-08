@@ -1,5 +1,5 @@
 {{template "head" page "projects" .Timezone .Warning}}
-<p class="advisory-filter">A project groups repositories, a product or a client, and is what roles are given on.
+<p class="page-intro">A project groups repositories, a product or a client, and is what roles are given on.
 What someone may do in a project is what the roles given to them, and to their groups, allow there: the
 <a href="/access">roles</a> are sets of permissions the admins define.
 {{if .Admin}}As an admin you see every project and what is in none, create projects, and put repositories in them.{{end}}</p>
@@ -16,11 +16,11 @@ What someone may do in a project is what the roles given to them, and to their g
     {{if .Access}}<form class="describe-form" hidden>
       <input name="description" type="text" maxlength="280" autocomplete="off" value="{{.Description}}"
         placeholder="What the project is, in a sentence" aria-label="What {{.Name}} is">
-      <button type="submit">save</button> <button type="button" class="link cancel">cancel</button>
+      <button type="submit" class="btn">save</button> <button type="button" class="link cancel">cancel</button>
     </form>{{end}}</div>
   <span class="project-totals muted">{{len .Repositories}} repositor{{if eq (len .Repositories) 1}}y{{else}}ies{{end}} · <span title="given a role on it, themselves or through a group">{{.Members}} member{{if ne .Members 1}}s{{end}}</span> · {{len .Grants}} role{{if ne (len .Grants) 1}}s{{end}} given</span>
 </div>
-<h3 class="inset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 19a5 5 0 0 1-5-5v8"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><circle cx="20" cy="19" r="2"/></svg>Repositories</h3>
+<h3 class="inset eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 19a5 5 0 0 1-5-5v8"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><circle cx="20" cy="19" r="2"/></svg>Repositories</h3>
 {{if .Repositories}}
 <div class="project-table"><table class="grid">
 <thead><tr><th>Repository</th><th>Branches</th>{{if $admin}}<th class="action">Project</th>{{end}}</tr></thead>
@@ -39,9 +39,9 @@ What someone may do in a project is what the roles given to them, and to their g
 </table></div>
 {{else}}
 <p class="muted inset">No repository yet{{if $admin}}: put one in from those unassigned below, or delete the project{{end}}.</p>
-{{if $admin}}<button type="button" class="delete-project trigger inset">delete the project</button>{{end}}
+{{if $admin}}<p class="inset"><button type="button" class="delete-project btn destructive">delete the project</button></p>{{end}}
 {{end}}
-<h3 class="inset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>Roles given</h3>
+<h3 class="inset eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>Roles given</h3>
 <div class="project-table"><table class="grid users">
 <thead><tr><th>Who</th><th>Role</th><th>On</th><th>Given by</th><th class="action"></th></tr></thead>
 <tbody>
@@ -51,7 +51,7 @@ What someone may do in a project is what the roles given to them, and to their g
   <td>{{.Role}}</td>
   <td>{{with .Project}}this project{{else}}<span class="muted">every project</span>{{end}}</td>
   <td>{{.GrantedBy}}, <time datetime="{{.GrantedAt}}">{{.GrantedAt}}</time></td>
-  <td class="action">{{if and .Project $p.Access}}<button type="button" class="revoke trigger" data-grant="{{.ID}}">take back</button>{{end}}</td>
+  <td class="action">{{if and .Project $p.Access}}<button type="button" class="revoke btn destructive" data-grant="{{.ID}}">take back</button>{{end}}</td>
 </tr>
 {{else}}
 <tr><td colspan="5" class="muted">No role is given on it yet.</td></tr>
@@ -59,11 +59,11 @@ What someone may do in a project is what the roles given to them, and to their g
 </tbody>
 </table></div>
 {{if .Access}}
-<form class="add-grant inventory-search">
-  <label>Role <select name="role">{{range $roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
+<form class="add-grant form-inline">
+  <label>role <select name="role">{{range $roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
   <label>to <input name="login" type="text" autocomplete="off" placeholder="name@example.com"></label>
   {{if $groups}}<label>or group <select name="group"><option value="">—</option>{{range $groups}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>{{end}}
-  <button type="submit">give</button>
+  <button type="submit" class="btn">give</button>
 </form>
 {{end}}
 </section>
@@ -96,15 +96,15 @@ What someone may do in a project is what the roles given to them, and to their g
 <p class="muted inset">Every repository is in a project.</p>
 {{end}}
 </section>
-<form id="add-project" class="inventory-search new-project">
+<form id="add-project" class="form-inline new-project">
   <strong>A new project</strong>
-  <label>Slug <input name="slug" type="text" autocomplete="off" required pattern="[a-z0-9][a-z0-9\-]{0,39}" placeholder="databridge"></label>
+  <label>slug <input name="slug" type="text" autocomplete="off" required pattern="[a-z0-9][a-z0-9\-]{0,39}" placeholder="databridge"></label>
   <label>name <input name="name" type="text" autocomplete="off" placeholder="Databridge"></label>
-  <button type="submit">create</button>
+  <button type="submit" class="btn">create</button>
 </form>
 {{end}}
 {{if .SetsIcons}}
-<dialog id="icon-setter" aria-labelledby="icon-title">
+<dialog id="icon-setter" class="modal" aria-labelledby="icon-title">
   <h2 id="icon-title">The icon</h2>
   <p class="icon-now"><span id="icon-tile"></span><span id="icon-what"></span></p>
   <label class="field">Upload a file
@@ -118,9 +118,9 @@ What someone may do in a project is what the roles given to them, and to their g
   <p id="icon-both" class="muted" hidden>With both, the file is what is saved.</p>
   <p id="icon-error" class="failed" role="alert" hidden></p>
   <div class="actions">
-    <button id="icon-remove" type="button" hidden>Remove</button>
-    <button id="icon-cancel" type="button">Cancel</button>
-    <button id="icon-save" type="button" disabled>Save</button>
+    <button id="icon-remove" type="button" class="btn quiet destructive" hidden>Remove</button>
+    <button id="icon-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="icon-save" type="button" class="btn quiet" disabled>Save</button>
   </div>
 </dialog>
 {{end}}

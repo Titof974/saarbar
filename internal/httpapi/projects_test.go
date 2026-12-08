@@ -530,12 +530,12 @@ func TestTheLastPagesAreLaidOut(t *testing.T) {
 		"/ask": {`class="ask-page"`, `id="ask-history"`, `id="ask-card"`, `class="ask ask-composer wrap"`},
 		"/projects": {
 			fmt.Sprintf(`class="project wrap project-card p%d" data-slug="acme"`, projectColour("acme")),
-			`class="project unassigned-tray" data-slug=""`, `class="inventory-search new-project"`,
+			`class="project unassigned-tray" data-slug=""`, `class="form-inline new-project"`,
 		},
 		"/access": {`<a href="#users">users</a>`, `<section class="access-section" id="roles">`, `<span class="kind owner">owner</span>`,
-			// A role says what it is for in its tooltip, so that its permissions fit beside it.
-			`<td class="role-name" title="Reads the project, asks of it and follows its threats."><b>viewer</b></td>`},
-		"/glossary": {`class="glossary-index"`},
+			// A role says what it is for under its name, where a keyboard and a finger reach it too.
+			`<td class="role-name"><b>viewer</b><small class="muted">Reads the project, asks of it and follows its threats.</small></td>`},
+		"/glossary": {`class="glossary-index chip-nav"`},
 	} {
 		code, page := w.as(t, owner, "GET", path, nil)
 		for _, want := range wants {
@@ -590,7 +590,7 @@ func TestTheSidebarOpensTheProjectsBesideIt(t *testing.T) {
 		`<button type="button" id="projects-toggle" aria-expanded="false" aria-controls="projects-panel">`,
 		`<div id="projects-list" class="projects-list" hidden></div>`,
 		`<aside id="projects-panel" class="projects-panel" aria-label="your projects" hidden>`,
-		`<button type="button" id="projects-close" class="projects-close" aria-label="Close the projects" title="Close">`,
+		`<button type="button" id="projects-close" class="projects-close icon-btn" aria-label="Close the projects" title="Close">`,
 		`<div id="projects-items" class="projects-items"><div id="projects-scroll" class="projects-scroll"></div>`,
 		`<a href="/projects" id="projects-manage" hidden>`,
 	} {
@@ -629,7 +629,7 @@ func TestTheSidebarFootIsTheReadersMenu(t *testing.T) {
 func TestTheAPIPageConnectsAnAgent(t *testing.T) {
 	w := isolation(t)
 	_, page := w.as(t, owner, "GET", "/api", nil)
-	for _, want := range []string{`<form class="inventory-search token-form" id="token-form">`, `id="connect-claude"`,
+	for _, want := range []string{`<form class="form-inline token-form" id="token-form">`, `id="connect-claude"`,
 		`id="connect-codex"`, `<tbody id="tokens">`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("a person signed in is not offered %s", want)

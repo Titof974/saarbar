@@ -1,5 +1,5 @@
 {{template "head" page "advisory watch" .Timezone .Warning}}
-<p class="advisory-filter">{{term "advisory" "Advisories"}} published since a branch's last check that affect a package it installs, told without waiting for the next check.
+<p class="page-intro">{{term "advisory" "Advisories"}} published since a branch's last check that affect a package it installs, told without waiting for the next check.
 {{- with .Repository}} Showing {{.}}{{with $.Branch}}/<span class="mono">{{.}}</span>{{end}} only: <a href="/advisories">every branch</a>.{{end}}</p>
 <details class="about"><summary>How to read this page</summary>
 {{if .Watch.Enabled}}<p>The {{term "osv" "OSV"}} feeds of the ecosystems the branches install are read every {{every .Watch.Period}}.</p>
@@ -25,15 +25,15 @@ what CISA lists is marked exploited and notified first, and a branch is told whe
   <td>{{.Ecosystem}} <span class="mono">{{.Package}}</span><div class="muted">{{.SourcePath}}</div></td>
   <td class="version">{{.Version}}{{if .Undetermined}} <span class="undetermined" title="this version could not be compared with the advisory's ranges: check it by hand">?</span>{{end}}</td>
   <td class="version">{{or .FixedVersion "—"}}</td>
-  <td class="advisory"><a href="{{osvPage .OSVID}}">{{.OSVID}}</a>{{range .Aliases}} <span class="muted">{{.}}</span>{{end}}<div>{{.Summary}}</div></td>
+  <td class="advisory"><a class="external" href="{{osvPage .OSVID}}" target="_blank" rel="noopener">{{.OSVID}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{range .Aliases}} <span class="muted">{{.}}</span>{{end}}<div>{{.Summary}}</div></td>
 </tr>
 {{else}}
 <tr><td colspan="8" class="muted">No advisory has been matched{{if .Watch.Enabled}} since the watch started{{end}}.</td></tr>
 {{end}}
 </tbody>
 </table></div>
-<details class="feeds">
-<summary>Feeds: {{len .Feeds}} read{{range .Feeds}}{{if .Error}} · <span class="failed">{{.Name}} failing</span>{{end}}{{end}}</summary>
+<details class="more-section">
+<summary class="list-title">Feeds: {{len .Feeds}} read{{range .Feeds}}{{if .Error}} · <span class="failed">{{.Name}} failing</span>{{end}}{{end}}</summary>
 <div class="wrap inset scrolls wide"><table class="grid">
 <thead><tr><th>Feed</th><th>Last reading</th><th>Read up to</th><th>Outcome</th></tr></thead>
 <tbody>

@@ -1463,7 +1463,16 @@ not followed, and an answer other than 2xx fails the delivery.
 
 Every page, the sign-in page included, takes the small form of the icon as its favicon.
 
-A select at the foot of the sidebar chooses the theme among nine, or `system`, which follows
+Every action of a page that takes something away, or changes who sees what, asks first, in a
+dialog of the page's own that names what it acts on and says what goes with it, the safe
+answer holding the focus: deleting a branch, removing a person, a role, a group or one of its
+members, a grant, a project, a project's icon, a provider, an article source, a repository
+added by hand, a VEX, a conversation or a token; moving a repository to another project;
+making someone an admin or no longer one; making a new key for a repository and forgetting its
+host's keys.  A button that sends a change is greyed until the answer, so that it is not sent
+twice, and a refusal is said in the API's own words.
+
+A select in the reader's menu at the foot of the sidebar chooses the theme among nine, or `system`, which follows
 the browser's own preference for light or dark.  The choice is kept in the browser and
 applied before the page paints.
 

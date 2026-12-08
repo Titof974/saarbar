@@ -94,7 +94,8 @@ func TestOrganizationListings(t *testing.T) {
 }
 
 func TestWarningWithoutGitHubToken(t *testing.T) {
-	const banner = `class="warning"`
+	// The lane across the page, and the same warning inline in the dialog that adds a branch.
+	const banner = `class="warning`
 	// Without a token the global dashboard shows the warning under its header and in the
 	// dialog that adds a branch, and the branch dashboard under its header.
 	for _, c := range []struct {

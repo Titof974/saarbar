@@ -3,15 +3,15 @@
 <div class="segmented" role="group" aria-label="which branches are listed">{{range .Sources}}<a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
 <div class="segmented" role="group" aria-label="how they are listed">{{range .Groupings}}<a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
 <span class="bar-actions">
-{{if .Organization}}<button id="add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
-<button id="sbom-open" type="button" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
+{{if .Organization}}<button id="add" type="button" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
+<button id="sbom-open" type="button" class="btn" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
 </span>
 </div>
 {{if .Organization}}
-<dialog id="adder">
+<dialog id="adder" class="modal">
   <h2 id="adder-title">Add a branch</h2>
   <section id="adder-form">
-  {{with .Warning}}<p class="warning" role="alert">{{.}}</p>{{end}}
+  {{with .Warning}}<p class="warning inline" role="alert">{{codeSpans .}}</p>{{end}}
   <label class="field project-field" hidden>Project, for a repository not monitored yet
     <select id="adder-project" class="project-choice" data-permission="branches"></select>
   </label>
@@ -31,19 +31,19 @@
   </label>
   <p id="adder-error" class="failed" hidden></p>
   <div class="actions">
-    <button id="adder-cancel" type="button">Cancel</button>
-    <button id="adder-add" type="button" disabled>Add</button>
+    <button id="adder-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="adder-add" type="button" class="btn quiet" disabled>Add</button>
   </div>
   </section>
   <section id="adder-landed" hidden>
   <p id="adder-landed-what" role="status"></p>
   <div class="actions">
-    <button id="adder-landed-close" type="button">Close</button>
+    <button id="adder-landed-close" type="button" class="btn quiet">Close</button>
   </div>
   </section>
 </dialog>
 {{end}}
-<dialog id="sbom-uploader">
+<dialog id="sbom-uploader" class="modal">
   <h2 id="sbom-title">Upload an SBOM</h2>
   <section id="sbom-form">
   <p class="muted">CycloneDX or SPDX 2, in JSON.</p>
@@ -64,63 +64,55 @@
   </label>
   <p id="sbom-error" class="failed" hidden></p>
   <div class="actions">
-    <button id="sbom-cancel" type="button">Cancel</button>
-    <button id="sbom-send" type="button">Upload</button>
+    <button id="sbom-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="sbom-send" type="button" class="btn quiet">Upload</button>
   </div>
   </section>
   <section id="sbom-landed" hidden>
   <p id="sbom-landed-what" role="status"></p>
   <div class="actions">
-    <button id="sbom-landed-close" type="button">Close</button>
+    <button id="sbom-landed-close" type="button" class="btn quiet">Close</button>
   </div>
   </section>
 </dialog>
-<dialog id="notifier">
+<dialog id="notifier" class="modal wide">
   <h2 id="notifier-what"></h2>
-  <div id="notifier-tabs" class="tabs"></div>
+  <div id="notifier-tabs" class="segmented" role="group" aria-label="the means of notification"></div>
   <section id="email-section" class="notify-means">
-  <ul id="notify-list" class="picker"></ul>
+  <ul id="notify-list" class="picker targets"></ul>
   <p id="notify-none" class="muted">No address is notified.</p>
   <label class="field">Add e-mail addresses
     <textarea id="notify-add" rows="2" placeholder="one address per line"></textarea>
   </label>
   <div class="actions">
-    <button id="notifier-add" type="button">Add addresses</button>
+    <button id="notifier-add" type="button" class="btn quiet">Add addresses</button>
   </div>
   </section>
   <section id="chat-section" class="notify-means">
-  <ul id="chat-list" class="picker"></ul>
+  <ul id="chat-list" class="picker targets"></ul>
   <p id="chat-none" class="muted">No space is posted to.</p>
   <label class="field">Add a webhook URL
     <input id="chat-add" type="url" autocomplete="off" placeholder="https://chat.googleapis.com/v1/spaces/…">
   </label>
   <div class="actions">
-    <button id="chat-add-button" type="button">Add webhook</button>
+    <button id="chat-add-button" type="button" class="btn quiet">Add webhook</button>
   </div>
   </section>
   <section id="hook-section" class="notify-means" hidden>
   <p class="muted">Each message posted as a JSON event, on <span id="hook-hosts"></span>.</p>
-  <ul id="hook-list" class="picker"></ul>
+  <ul id="hook-list" class="picker targets"></ul>
   <p id="hook-none" class="muted">No webhook is posted to.</p>
   <label class="field">Add a webhook URL
     <input id="hook-add" type="url" autocomplete="off" placeholder="https://…">
   </label>
   <div class="actions">
-    <button id="hook-add-button" type="button">Add webhook</button>
+    <button id="hook-add-button" type="button" class="btn quiet">Add webhook</button>
   </div>
   </section>
   <div id="channel-sections"></div>
   <p id="notifier-error" class="failed" hidden></p>
   <div class="actions">
-    <button id="notifier-close" type="button">Close</button>
-  </div>
-</dialog>
-<dialog id="confirm">
-  <p id="confirm-what"></p>
-  <p class="muted">The whole check history of this branch goes with it.  This cannot be undone.</p>
-  <div class="actions">
-    <button id="confirm-cancel" type="button">Cancel</button>
-    <button id="confirm-delete" type="button" class="danger">Delete</button>
+    <button id="notifier-close" type="button" class="btn quiet">Close</button>
   </div>
 </dialog>
 {{with .Overview}}{{$p := .Project}}
@@ -141,15 +133,15 @@
 {{range .Groups}}
 <section class="wrap project-card{{if and $.Grouped .Project.ID}} p{{projectColour .Project.Slug}}{{end}}"{{if $.Grouped}} data-project="{{.Project.Slug}}" aria-label="{{.Project.Name}}"{{end}}>
 {{if $.Grouped}}<div class="project-head">
-  <button class="fold" type="button" aria-expanded="true" title="fold or unfold the branches of {{.Project.Name}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="fold icon-btn" type="button" aria-expanded="true" title="fold or unfold the branches of {{.Project.Name}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   {{template "projectMark" .Mark}}
   <div class="project-name">
     <a href="/dashboard?project={{.Project.Slug}}{{with $.Source}}&amp;source={{.}}{{end}}">{{.Project.Name}}</a>
     <small class="muted">{{if eq .Project.ID 0}}in no project: seen by the owners and admins alone{{else}}{{with .Project.Description}}{{.}}{{else}}{{.Project.Slug}}{{end}}{{end}}</small>
   </div>
   {{$branch := and .AddBranch $.Organization}}{{if or $branch .UploadSBOM}}{{$slug := ""}}{{$name := ""}}{{$label := "no project"}}{{if .Project.ID}}{{$slug = .Project.Slug}}{{$name = .Project.Name}}{{$label = .Project.Name}}{{end}}<div class="project-actions">
-    {{if $branch}}<button class="row-add" type="button" data-open="adder" data-project="{{$slug}}" data-name="{{$name}}" aria-label="add a branch to {{$label}}" title="add a branch to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg></button>{{end}}
-    {{if .UploadSBOM}}<button class="row-add" type="button" data-open="sbom" data-project="{{$slug}}" data-name="{{$name}}" aria-label="upload an SBOM to {{$label}}" title="upload an SBOM to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>{{end}}
+    {{if $branch}}<button class="row-add icon-btn" type="button" data-open="adder" data-project="{{$slug}}" data-name="{{$name}}" aria-label="add a branch to {{$label}}" title="add a branch to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg></button>{{end}}
+    {{if .UploadSBOM}}<button class="row-add icon-btn" type="button" data-open="sbom" data-project="{{$slug}}" data-name="{{$name}}" aria-label="upload an SBOM to {{$label}}" title="upload an SBOM to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>{{end}}
   </div>{{end}}
   <div class="project-totals">
     <span class="muted">{{len .Rows}} {{if eq (len .Rows) 1}}branch{{else}}branches{{end}}{{with .Project.Members}} · <span title="given a role on it, themselves or through a group">{{.}} member{{if ne . 1}}s{{end}}</span>{{end}}{{with .Failed}} · <span class="failed">{{.}} failed</span>{{end}}</span>
@@ -160,9 +152,9 @@
 <div class="project-body">
 <table class="grid">
 <thead><tr>
-  <th><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Branch</th>
-  <th><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Checked</th>
-  <th><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Result</th>
+  <th class="col-branch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Branch</th>
+  <th class="col-checked"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Checked</th>
+  <th class="col-result"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Result</th>
   <th class="action"></th></tr></thead>
 <tbody>
 {{range .Rows}}
@@ -185,21 +177,21 @@
     <td class="result"><a href="{{dashboardPath $b.Repository $b.Name}}#check={{$c.ID}}"><span class="sevbar" aria-hidden="true">{{range findingsBar $c.Counts}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}</span>{{template "counts" $c.Counts}}</a></td>
   {{end}}
   <td class="action">
-    <button class="trigger" type="button"
+    <button class="btn trigger" type="button"
       data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}"
       {{if $b.Disabled}}disabled title="the checks of this branch are disabled"
       {{else if inprogress $c}}disabled title="a check is already in progress"{{end}}>check now</button>
     <span class="menu">
-      <button class="more" type="button" aria-haspopup="menu" aria-expanded="false"
-        title="what else can be done to this branch">…</button>
-      <span class="menu-items" hidden>
-        <button class="toggle" type="button"
+      <button class="btn more" type="button" aria-haspopup="menu" aria-expanded="false"
+        aria-label="more for {{$b.Repository}}/{{$b.Name}}" title="what else can be done to this branch">…</button>
+      <span class="menu-items" role="menu" hidden>
+        <button class="toggle" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}"
           data-action="{{if $b.Disabled}}enable{{else}}disable{{end}}"
           >{{if $b.Disabled}}Enable{{else}}Disable{{end}}</button>
-        <button class="notify" type="button"
+        <button class="notify" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Notifications</button>
-        <button class="delete" type="button"
+        <button class="delete destructive" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
       </span>
     </span>

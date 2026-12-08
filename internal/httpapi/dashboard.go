@@ -38,6 +38,13 @@ func must[T any](v T, err error) T {
 	return v
 }
 
+// themeNames are the themes a reader may choose, each a file under static/themes, in the order
+// the picker offers them.  light comes first: its rule also holds a root that names no theme,
+// so every file after it overrides it.  The pages link the files and list the picker's options
+// from this one list, so that a theme is added in one place.
+var themeNames = []string{"light", "dark", "light-slate", "dark-slate", "light-liquid", "light-skill",
+	"dark-blue", "dark-green", "light-green"}
+
 var funcs = template.FuncMap{
 	"short": func(s *string) string {
 		if s == nil || len(*s) < 8 {
@@ -157,6 +164,7 @@ var funcs = template.FuncMap{
 		return t.Short, nil
 	},
 	"nav":         func() []navSection { return navSections },
+	"themes":      func() []string { return themeNames },
 	"navProjects": func() navItem { return navProjects },
 	"ignored":     func(c store.Counts) int { return c.Ignored },
 	// epssWidth and barWidth size a bar, as the percentage layout.js gives it from data-width:

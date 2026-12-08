@@ -63,6 +63,10 @@ the check.
 - Vanilla JavaScript, one file per page; one `app.css` built on the theme's tokens;
   `html/template` on the server; no front-end build.  Changes go by same-origin `fetch` to
   the JSON API, after which the page reads it again.
+- What every page does alike is in `ui.js`: `apiCall`, `busy`, `confirmAction` before taking
+  something away (never the browser's `confirm`), `tabs`, `make`.  A button is a `.btn`, a
+  dialog a `.modal`, and a colour, size, radius or layer a token, which
+  `design/design-system.md` names and `internal/httpapi/consistency_test.go` enforces.
 
 ## Writing
 

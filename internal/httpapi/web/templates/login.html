@@ -3,17 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in — saarbar</title>
 <link rel="icon" type="image/svg+xml" href="/static/appicon.svg">
-<link rel="stylesheet" href="/static/themes/light.css">
-<link rel="stylesheet" href="/static/themes/dark.css">
-<link rel="stylesheet" href="/static/themes/light-liquid.css">
-<link rel="stylesheet" href="/static/themes/light-skill.css">
-<link rel="stylesheet" href="/static/themes/dark-blue.css">
-<link rel="stylesheet" href="/static/themes/dark-green.css">
-<link rel="stylesheet" href="/static/themes/light-green.css">
-<link rel="stylesheet" href="/static/themes/light-slate.css">
-<link rel="stylesheet" href="/static/themes/dark-slate.css">
-<link rel="stylesheet" href="/static/app.css">
-<script src="/static/theme-init.js"></script>
+{{template "stylesheets"}}
 </head><body class="signin">
 <div class="signin-split">
 <section class="signin-about" aria-label="what sårbar does">
@@ -52,12 +42,12 @@
 </section>
 <main class="signin">
 <h1>Sign in<small>sårbar {{version}}</small></h1>
-{{with .Message}}<p class="warning" role="alert">{{.}}</p>{{end}}
+{{with .Message}}<p class="warning inline" role="alert">{{.}}</p>{{end}}
 <p class="muted">to see the vulnerabilities of your repositories.</p>
 <ul class="providers">
 {{- $next := .Next}}
 {{- range .Providers}}
-  <li><a class="trigger" href="/auth/{{.Name}}?next={{$next}}">Sign in with {{.Label}}</a></li>
+  <li><a class="btn" href="/auth/{{.Name}}?next={{$next}}">Sign in with {{.Label}}</a></li>
 {{- end}}
 </ul>
 </main>

@@ -436,7 +436,7 @@ func TestRepositoriesWithoutASecretKey(t *testing.T) {
 		t.Errorf("adding without a secret key = %d: %v", code, a)
 	}
 	res, raw := w.send(t, owner, "GET", "/settings", "")
-	if res.StatusCode != http.StatusOK || !strings.Contains(string(raw), `id="add-repository" class="trigger" disabled`) {
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(raw), `id="add-repository" class="btn" disabled`) {
 		t.Errorf("the page without a secret key = %d", res.StatusCode)
 	}
 }
