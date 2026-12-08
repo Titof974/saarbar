@@ -1,0 +1,5 @@
+# Every text file is checked out with LF, whatever core.autocrlf says.  The server embeds its
+# skills and templates from the checkout, reads their heads line by line and is tested
+# against their exact text, and the shell scripts run in a Linux image, so a Windows
+# checkout with CRLF built a server that failed and tests that did not pass.
+* text=auto eol=lf

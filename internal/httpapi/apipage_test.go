@@ -178,6 +178,19 @@ func TestTheRepositorySkillsDeclareThemselves(t *testing.T) {
 	}
 }
 
+// A SKILL.md checked out or saved with CRLF, as on Windows, declares what the same file
+// with LF does.
+func TestASkillWithCRLFIsRead(t *testing.T) {
+	skill, err := parseSkill("---\r\nname: one\r\ndescription: \"Does one thing.\"\r\n" +
+		"argument-hint: \"[branch]\"\r\n---\r\n\r\n# One\r\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skill.Description != "Does one thing." || skill.ArgumentHint != "[branch]" {
+		t.Errorf("description %q, argument-hint %q", skill.Description, skill.ArgumentHint)
+	}
+}
+
 func TestASkillWithoutAHeadIsRefused(t *testing.T) {
 	for _, text := range []string{"# One\n", "---\nname: one\n"} {
 		if _, err := parseSkill(text); err == nil {

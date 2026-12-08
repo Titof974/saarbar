@@ -6,6 +6,8 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 - A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
 - Every table of data sorts by any column from a button beside its heading, and filters by any column from a row under the headings.
+- The image carries the OCI labels naming it, its source, its licence and its version, so a registry or an image scanner can lead back to the repository.
+- A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
 
 ## 2026-12-04: first public release
 
