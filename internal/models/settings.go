@@ -254,6 +254,12 @@ func (r *Registry) SetTask(task string, in TaskInput, by string) error {
 	if len(o.Revision) > 200 {
 		return invalid("a revision is 200 characters at most")
 	}
+	if err := checkUpstream(task, p, o); err != nil {
+		return err
+	}
+	if err := checkKeepAlive(task, p, o); err != nil {
+		return err
+	}
 	if err := r.Store.SetModelTask(store.ModelTask{Task: task, Provider: p.ID, Model: in.Model,
 		Options: encode(o), UpdatedBy: by}); err != nil {
 		return err

@@ -320,6 +320,7 @@ func (s *Server) routeDashboards(mux *router) {
 	mux.HandleFunc("GET /inventory", s.handleInventoryDashboard)
 	mux.HandleFunc("GET /advisories", s.handleAdvisoriesDashboard)
 	mux.HandleFunc("GET /articles", s.handleArticlesDashboard)
+	mux.HandleFunc("GET /reports/weekly", s.handleWeeklyReportDashboard)
 	mux.HandleFunc("GET /threats", s.handleThreatsDashboard)
 	mux.HandleFunc("GET /threats/{id}", s.handleThreatDashboard)
 	mux.HandleFunc("GET /threats/{id}/detail", s.handleThreatDetail)

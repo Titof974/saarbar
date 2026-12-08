@@ -389,6 +389,8 @@ for (const s of document.querySelectorAll(".branch-filter select")) {
 // The arrows choose among them and Enter opens the one chosen.
 (() => {
   const dialog = document.getElementById("finder");
+  // A page the server could not render to its end has no finder: the rest of it still works.
+  if (!dialog) return;
   const input = document.getElementById("finder-q");
   const list = document.getElementById("finder-results");
   const hint = document.getElementById("finder-hint");

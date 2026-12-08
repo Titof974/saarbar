@@ -13,6 +13,8 @@ type Settings struct {
 	Period    time.Duration
 	Prefilter bool
 	Budget    Budget
+	// RatePerMinute bounds the requests a minute sent to the model; zero is none.
+	RatePerMinute int
 }
 
 // defaultPeriod is how often the sources are read when the settings give no period.
@@ -55,7 +57,8 @@ func (w *Watcher) wakeup() chan struct{} {
 // settings are what the watch reads now: Load's, or its fields when there is no Load or it
 // fails, which the log says.
 func (w *Watcher) settings() Settings {
-	fields := Settings{Sources: w.Sources, Period: w.Period, Prefilter: w.Prefilter, Budget: w.Budget}
+	fields := Settings{Sources: w.Sources, Period: w.Period, Prefilter: w.Prefilter, Budget: w.Budget,
+		RatePerMinute: w.RatePerMinute}
 	if w.Load != nil {
 		loaded, err := w.Load()
 		if err == nil {

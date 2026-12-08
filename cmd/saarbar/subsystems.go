@@ -353,6 +353,12 @@ func newArticleWatch(cfg *config.Config, db *store.Store, notifier *notify.Notif
 	for _, src := range cfg.Articles.Sources {
 		w.Sources = append(w.Sources, articles.Source{Name: src.Name, URL: src.URL})
 	}
+	if cfg.Articles.Browser != "" {
+		// The browser service is this deployment's own, on its network: it is reached
+		// directly, and refuses the inside itself for what it fetches.  A challenge to wait
+		// out and a page to load take longer than a plain request.
+		w.Browser = &fetch.Browser{URL: cfg.Articles.Browser, HTTP: &http.Client{Timeout: 3 * time.Minute}}
+	}
 	return w
 }
 

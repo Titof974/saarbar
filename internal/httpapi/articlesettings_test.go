@@ -25,6 +25,8 @@ func (n named) Name() string { return string(n) }
 type articleWorld struct {
 	settingsWorld
 	feed, page string
+	// watch is the server's, for a test to give it a Reader.
+	watch *ArticleWatch
 }
 
 func articleServer(t *testing.T) articleWorld {
@@ -48,12 +50,13 @@ func articleServer(t *testing.T) articleWorld {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	watch := &articles.Watcher{Store: s, HTTP: feeds.Client(), Log: log}
 	who := &signer{store: s}
+	aw := &ArticleWatch{Extractor: named("test:model"), Kept: articles.Kept{Store: s, Watch: watch},
+		Drift: []string{"config.yaml's articles.period is 1h0m0s, and the settings read every 30m0s: the settings apply"}}
 	srv := &Server{Store: s, Trigger: &trigger{}, DefaultPeriod: time.Hour, Timezone: "UTC",
-		Owners: []string{owner}, Log: log,
-		ArticleWatch: &ArticleWatch{Extractor: named("test:model"), Kept: articles.Kept{Store: s, Watch: watch},
-			Drift: []string{"config.yaml's articles.period is 1h0m0s, and the settings read every 30m0s: the settings apply"}}}
+		Owners: []string{owner}, Log: log, ArticleWatch: aw}
 	ts := who.serve(t, srv)
-	return articleWorld{settingsWorld: settingsWorld{ts: ts, who: who, store: s}, feed: feeds.URL + "/feed", page: feeds.URL + "/moved"}
+	return articleWorld{settingsWorld: settingsWorld{ts: ts, who: who, store: s}, feed: feeds.URL + "/feed",
+		page: feeds.URL + "/moved", watch: aw}
 }
 
 func TestAnAdminKeepsTheArticleSources(t *testing.T) {
@@ -124,9 +127,14 @@ func TestAnAdminKeepsTheArticleSources(t *testing.T) {
 	want("a period under a minute", res, raw, 400)
 	res, raw = w.send(t, owner, "PUT", "/v1/settings/articles", `{"period": "1h", "prefilter": true, "budget_articles": -1}`)
 	want("a bound below none", res, raw, 400)
-	res, raw = w.send(t, owner, "PUT", "/v1/settings/articles", `{"period": "2h", "prefilter": false, "budget_articles": 20}`)
+	res, raw = w.send(t, owner, "PUT", "/v1/settings/articles", `{"period": "1h", "prefilter": true, "rate_per_minute": -1}`)
+	want("a rate below none", res, raw, 400)
+	res, raw = w.send(t, owner, "PUT", "/v1/settings/articles", `{"period": "1h", "prefilter": true, "rate_per_minute": 601}`)
+	want("a rate past one a second", res, raw, 400)
+	res, raw = w.send(t, owner, "PUT", "/v1/settings/articles", `{"period": "2h", "prefilter": false, "budget_articles": 20, "rate_per_minute": 15}`)
 	want("the watch's settings", res, raw, 200)
-	if o := overview(raw); o.Period != "2h0m0s" || o.Settings.Prefilter || o.Settings.BudgetArticles != 20 || o.Settings.UpdatedBy != owner {
+	if o := overview(raw); o.Period != "2h0m0s" || o.Settings.Prefilter || o.Settings.BudgetArticles != 20 ||
+		o.Settings.RatePerMinute != 15 || o.Settings.UpdatedBy != owner {
 		t.Errorf("the settings changed = %+v", o)
 	}
 
@@ -135,6 +143,7 @@ func TestAnAdminKeepsTheArticleSources(t *testing.T) {
 	want("the settings page", res, raw, 200)
 	for _, part := range []string{`id="article-watch"`, `<option value="2h0m0s" selected>2h</option>`,
 		`<input name="budget_articles" type="number" min="0" step="1" value="20"`,
+		`<input name="rate_per_minute" type="number" min="0" max="600" step="1" value="15"`,
 		`data-name="feed" data-url="` + w.feed + `?v=2" data-paused="false"`, `id="add-source"`,
 		"config.yaml&#39;s articles.period is 1h0m0s"} {
 		if !strings.Contains(string(raw), part) {

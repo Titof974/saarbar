@@ -98,13 +98,19 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 }
 
 type askView struct {
-	Threat string
+	// Threat and Question are what the address gives, ?threat= and ?q=, for a link from
+	// another page to open the page on a question written for the reader to send.
+	Threat, Question string
 	pageHead
 }
 
 // handleAskDashboard is a page to ask from.
 func (s *Server) handleAskDashboard(w http.ResponseWriter, r *http.Request) {
-	view := askView{Threat: r.URL.Query().Get("threat"), pageHead: s.pageHead()}
+	q := r.URL.Query()
+	view := askView{Threat: q.Get("threat"), Question: q.Get("q"), pageHead: s.pageHead()}
+	if len(view.Question) > maxQuestion {
+		view.Question = ""
+	}
 	if s.Ask == nil {
 		view.Warning = "Questions are not answered here."
 	}

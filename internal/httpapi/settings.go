@@ -22,6 +22,7 @@ type ModelSettings interface {
 	SetTask(task string, in models.TaskInput, by string) error
 	ClearTask(task string) error
 	Catalog(ctx context.Context, id int64) ([]string, error)
+	Upstreams(ctx context.Context, id int64, model string) ([]models.Upstream, error)
 }
 
 var errNoSettings = errors.New("this server keeps no model settings")
@@ -167,6 +168,28 @@ func (s *Server) handleProviderModels(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleProviderUpstreams answers which upstream providers serve a model, as OpenRouter
+// lists them: GET /v1/settings/providers/{id}/upstreams?model=.  A provider that lists none
+// answers an empty list.
+func (s *Server) handleProviderUpstreams(w http.ResponseWriter, r *http.Request) {
+	if !s.settingsOnly(w, r) {
+		return
+	}
+	id, ok := s.providerID(w, r)
+	if !ok {
+		return
+	}
+	upstreams, err := s.Models.Upstreams(r.Context(), id, r.URL.Query().Get("model"))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.failSettings(w, err)
+	case err != nil:
+		s.fail(w, http.StatusBadGateway, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"upstreams": upstreams})
+	}
+}
+
 // handleSetTask gives a task its model: PUT /v1/settings/tasks/{task}.  It is used from
 // then on, without a restart.
 func (s *Server) handleSetTask(w http.ResponseWriter, r *http.Request) {
@@ -250,12 +273,14 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 	}
 	for _, t := range settings.Tasks {
 		v := taskView{Task: t, What: taskWhat[t.Task], Reads: t.Task == models.TaskRead,
-			Contexts: t.Task != models.TaskEmbeddings, Embeds: t.Task == models.TaskEmbeddings}
+			Contexts: t.Task != models.TaskEmbeddings, Embeds: t.Task == models.TaskEmbeddings,
+			Routes: t.Task != models.TaskEmbeddings, Upstream: strings.Join(t.Options.Upstream, ",")}
 		for _, p := range settings.Providers {
 			if t.Task == models.TaskEmbeddings && p.Kind == models.KindAnthropic {
 				continue
 			}
-			v.Choices = append(v.Choices, providerChoice{ID: p.ID, Name: p.Name, Selected: p.ID == t.Provider})
+			v.Choices = append(v.Choices, providerChoice{ID: p.ID, Name: p.Name, Selected: p.ID == t.Provider,
+				Routes: p.Kind == models.KindOpenAI, Unloads: p.Kind == models.KindOllama})
 		}
 		view.Tasks = append(view.Tasks, v)
 	}
@@ -287,13 +312,20 @@ type taskView struct {
 	models.Task
 	What                    string
 	Reads, Contexts, Embeds bool
-	Choices                 []providerChoice
+	// Routes offers the upstream providers OpenRouter sends the task's requests to, and
+	// Upstream is those chosen, by tag, comma-separated.
+	Routes   bool
+	Upstream string
+	Choices  []providerChoice
 }
 
 type providerChoice struct {
 	ID       int64
 	Name     string
 	Selected bool
+	// Routes is an OpenAI-compatible provider's, which may be OpenRouter, listing upstreams;
+	// Unloads an Ollama's, told how long to keep its model loaded.
+	Routes, Unloads bool
 }
 
 var kindTitles = map[string]string{models.KindOpenAI: "OpenAI-compatible", models.KindOllama: "Ollama",

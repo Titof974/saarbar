@@ -1,0 +1,31 @@
+# The browser service: Camoufox behind a small HTTP server, for Saarbar's article watch to
+# read the sites that turn a plain request away.  See server.py.
+FROM python:3.12-slim-bookworm
+
+# What Firefox needs to run, and a virtual display for it: a headless browser is easier to
+# tell from a person's.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libxtst6 libxt6 libasound2 libpci3 \
+      xvfb xauth fonts-liberation ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --uid 10002 browser
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# The browser and the model of the fingerprints it shows are downloaded once, into the
+# image, by root, which owns where Python keeps the model; the browser goes to a folder the
+# user that runs it reads and does not write.
+ENV XDG_CACHE_HOME=/opt/cache
+RUN python -m camoufox fetch && chmod -R a+rX /opt/cache     && mkdir -p /opt/cache/camoufox/fontconfig && chown browser /opt/cache/camoufox/fontconfig
+# The one thing it writes as it runs: the fonts' configuration, made at each start.
+USER browser
+
+COPY server.py test_server.py ./
+RUN python -m unittest -q test_server
+
+EXPOSE 8099
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/healthz', timeout=4)"
+CMD ["python", "server.py"]

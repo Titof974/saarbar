@@ -13,6 +13,8 @@ import (
 
 var errNoArticleWatch = errors.New("this server runs no article watch")
 
+var errNoArticle = errors.New("no such article")
+
 // articleSettingsOnly answers a request an admin did not make, or one to a server without
 // an article watch, and reports whether it may go on.
 func (s *Server) articleSettingsOnly(w http.ResponseWriter, r *http.Request) bool {
@@ -77,10 +79,11 @@ func (s *Server) handleSetArticleSettings(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.Log.Info("article watch changed", "period", in.Period, "prefilter", in.Prefilter,
-		"budget_articles", in.BudgetArticles, "budget_tokens", in.BudgetTokens, "by", s.who(r))
-	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("the article watch reads every %s, %s, at most %s and %s per reading",
+		"budget_articles", in.BudgetArticles, "budget_tokens", in.BudgetTokens,
+		"rate_per_minute", in.RatePerMinute, "by", s.who(r))
+	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("the article watch reads every %s, %s, at most %s and %s per reading, %s a minute",
 		in.Period, map[bool]string{true: "prefiltered", false: "not prefiltered"}[in.Prefilter],
-		bound(in.BudgetArticles, "articles"), bound(in.BudgetTokens, "tokens")))
+		bound(in.BudgetArticles, "articles"), bound(in.BudgetTokens, "tokens"), bound(in.RatePerMinute, "requests")))
 	s.answerArticleSettings(w, http.StatusOK)
 }
 
@@ -213,4 +216,44 @@ func (s *Server) articleSettings() (*articleSettingsView, error) {
 		view.Periods = append(view.Periods, periodChoice{Value: p.String(), Label: human(p), Selected: p == kept})
 	}
 	return view, nil
+}
+
+// handleReadArticle has the model read one article at once, a pending one or one whose
+// readings failed, rather than at the next reading of the sources: POST
+// /v1/articles/{id}/read.  Only an admin may, since it spends the model's requests outside
+// the budget.  It answers the article as it then stands, 409 when the model has already
+// read it or none is set, and 502 when its page or the model fails.
+func (s *Server) handleReadArticle(w http.ResponseWriter, r *http.Request) {
+	if !s.articleSettingsOnly(w, r) {
+		return
+	}
+	if s.ArticleWatch.Reader == nil {
+		s.fail(w, http.StatusNotFound, errNoArticleWatch)
+		return
+	}
+	id, ok := pathID(r)
+	if !ok {
+		s.fail(w, http.StatusNotFound, errNoArticle)
+		return
+	}
+	err := s.ArticleWatch.Reader.ReadArticle(r.Context(), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		s.fail(w, http.StatusNotFound, errNoArticle)
+		return
+	case errors.Is(err, articles.ErrAlreadyRead), errors.Is(err, articles.ErrNoModel):
+		s.fail(w, http.StatusConflict, err)
+		return
+	}
+	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("had the model read article %d at once", id))
+	if err != nil {
+		s.Log.Warn("reading an article at once", "article", id, "err", err, "by", s.who(r))
+		s.fail(w, http.StatusBadGateway, err)
+		return
+	}
+	a, err := s.Store.Article(id)
+	if !s.found(w, err, errNoArticle) {
+		return
+	}
+	writeJSON(w, http.StatusOK, a)
 }

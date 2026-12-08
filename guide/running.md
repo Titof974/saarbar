@@ -113,6 +113,47 @@ container is named after the checkout's directory, `saarbar` here, which `docker
    GitHub organization's from the dashboard, and a repository on any other host from the
    settings page (see [Repositories on any git host](access.md#repositories-on-any-git-host)).
 
+### A model server beside it
+
+`docker-compose.yml` carries Ollama as a profile, off unless asked for, so that reading
+articles, answering questions and search by meaning run on the same machine with nothing
+leaving it.  Turn it on in `.env`, then `make up`:
+
+```sh
+COMPOSE_PROFILES=ollama
+# SAARBAR_OLLAMA_MODELS="hf.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M hf.co/ggml-org/embeddinggemma-2-GGUF:Q8_0"
+# SAARBAR_OLLAMA_KEEP_ALIVE=10m
+```
+
+`ollama` serves the models from the volume `ollama-models`; `ollama-models` downloads those
+`SAARBAR_OLLAMA_MODELS` names, once Ollama answers, and stops.  The defaults are a small
+model to read articles, LFM2.5 1.2B, and EmbeddingGemma 2 for search by meaning, about 2 GB
+together; a larger reading model reads better.  Ollama publishes no port: on the settings
+page, add an Ollama provider at `http://ollama:11434`, give it the tasks, and set **unload
+after** on reading and answering.  `SAARBAR_OLLAMA_KEEP_ALIVE`, ten minutes unless set, is
+how long a model stays loaded once unused where a request does not say, as embeddings do
+not.  Ollama runs on the CPU; a GPU needs a compose override giving the service its device.
+
+### A browser for the sites that turn programs away
+
+Some sites answer a program with a 403, a cut connection or a challenge page, which a
+browser gets past.  The compose file's `browser` profile runs Camoufox, a Firefox built to
+look like a person's, behind a small service the article watch asks only when a plain
+request is turned away.  Turn it on beside Ollama, and name it in the configuration:
+
+```sh
+COMPOSE_PROFILES=ollama,browser
+```
+
+```yaml
+articles:
+  browser: http://browser:8099
+```
+
+It publishes no port, refuses the addresses of its own network for whatever a page leads
+it to, and reads one page at a time.  Its image is about 1.5 GB.  These sites turn
+programs away on purpose: read what they publish for everyone, at the pace a person would.
+
 To build an image without starting it:
 
 ```sh

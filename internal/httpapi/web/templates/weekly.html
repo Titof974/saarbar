@@ -1,0 +1,91 @@
+{{template "head" page "weekly report" .Timezone .Warning}}
+<p class="page-intro">What the article watch read in the week of {{.Days}}, Monday to Monday in UTC: what reached your
+branches, the vulnerabilities the most sources reported, and what each source gave.</p>
+<nav class="week-nav inset" aria-label="weeks">
+  <a class="btn" href="/reports/weekly?week={{.Previous}}" rel="prev">← {{.Previous}}</a>
+  <h2 class="sub-title">{{.Week}}</h2>
+  {{if .Next}}<a class="btn" href="/reports/weekly?week={{.Next}}" rel="next">{{.Next}} →</a>{{else}}<span class="muted">this week, so far</span>{{end}}
+</nav>
+{{with .Counts}}{{$b := $.Before}}
+<section class="overview" aria-label="the week in numbers">
+  <div class="tile wrap"><span class="tile-label">articles seen</span><b>{{.Seen}}</b><span class="tile-delta muted">{{$b.Seen}} the week before</span></div>
+  <div class="tile wrap"><span class="tile-label">read by the model</span><b>{{.Read}}</b><span class="tile-delta muted">{{if or .Pending .Failed}}{{.Pending}} waiting, {{.Failed}} given up{{else}}{{$b.Read}} the week before{{end}}</span></div>
+  <div class="tile wrap"><span class="tile-label">reporting a vulnerability</span><b>{{.Vulnerabilities}}</b><span class="tile-delta muted">{{$b.Vulnerabilities}} the week before</span></div>
+  <div class="tile wrap{{if .Matched}} alert{{end}}"><span class="tile-label">matched to your branches</span><b>{{.Matched}}</b><span class="tile-delta muted">{{$b.Matched}} the week before</span></div>
+</section>
+{{end}}
+
+<section class="more-section">
+<h2 class="list-title">Affecting your branches</h2>
+<div class="wrap inset scrolls wide"><table class="grid week-matches">
+<thead><tr><th>Package</th><th>Severity</th><th>Installed on</th><th>Fixed in</th><th>Reported by</th></tr></thead>
+<tbody>
+{{range .Matches}}
+<tr>
+  <td><span class="muted">{{.Ecosystem}}</span> <span class="mono">{{.Package}}</span></td>
+  <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{end}}</td>
+  <td>{{range .Branches}}<div class="mono">{{.}}</div>{{end}}</td>
+  <td class="mono">{{or .Fixed "—"}}</td>
+  <td>{{range .Articles}}<div><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a> <span class="muted">{{.Source}}</span></div>{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">No article this week reported a package your branches install.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+</section>
+
+<section class="more-section">
+<h2 class="list-title">Vulnerabilities reported</h2>
+<div class="wrap inset scrolls wide"><table class="grid week-vulnerabilities">
+<thead><tr><th>Vulnerability</th><th>Severity</th><th>{{term "lineage" "Sources"}}</th><th>Packages</th><th>Articles</th></tr></thead>
+<tbody>
+{{range .Vulnerabilities}}
+<tr{{if .Installed}} class="installed"{{end}}>
+  <td><b>{{if gt (len .IDs) 0}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
+    {{- if gt (len .IDs) 1}}{{with .ShownIDs}}<div class="article-ids">{{range .Items}}<span>{{.}}</span>{{end}}{{if .More}}<span>+{{.More}}</span>{{end}}</div>{{end}}{{end}}
+    {{- with .Summary}}<p class="muted">{{.}}</p>{{end}}</td>
+  <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{end}}
+    {{- if .EPSS}}<div class="epss">EPSS {{.EPSSPercent}}</div>{{end}}</td>
+  <td class="num">{{.Lineages}}</td>
+  <td>{{with .ShownPackages}}{{range .Items}}<div class="mono">{{.}}</div>{{else}}<span class="muted">none named</span>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}</td>
+  <td>{{with .ShownArticles}}{{range .Items}}<div><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a> <span class="muted">{{.Source}}</span></div>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}</td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">No article read this week reported a vulnerability.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+{{if .MoreVulnerabilities}}<p class="muted inset">And {{.MoreVulnerabilities}} more, fewer reported.  <code>GET /v1/reports/weekly?week={{.Week}}</code> answers them all.</p>{{end}}
+</section>
+
+<div class="week-columns">
+<section class="more-section">
+<h2 class="list-title">Packages most reported</h2>
+<div class="wrap inset scrolls"><table class="grid">
+<thead><tr><th>Package</th><th>Articles</th></tr></thead>
+<tbody>
+{{range .Packages}}
+<tr><td><span class="muted">{{.Ecosystem}}</span> <span class="mono">{{.Name}}</span>{{if .Matched}} <span class="tag-soft">on your branches</span>{{end}}</td><td class="num">{{.Articles}}</td></tr>
+{{else}}
+<tr><td colspan="2" class="muted">No package was reported.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+</section>
+
+<section class="more-section">
+<h2 class="list-title">By source</h2>
+<div class="wrap inset scrolls"><table class="grid">
+<thead><tr><th>{{term "source" "Source"}}</th><th>Seen</th><th>Vulnerabilities</th></tr></thead>
+<tbody>
+{{range .Sources}}
+<tr><td>{{.Source}}</td><td class="num">{{.Seen}}</td><td class="num">{{.Vulnerabilities}}</td></tr>
+{{else}}
+<tr><td colspan="3" class="muted">No source gave an article this week.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+</section>
+</div>
+{{template "foot"}}

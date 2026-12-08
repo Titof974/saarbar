@@ -98,7 +98,7 @@ func listing(ctx context.Context, address, key string, parse func([]byte) ([]str
 	}
 	if res.StatusCode != http.StatusOK {
 		// The body may echo what was sent; only the status is told.
-		return nil, fmt.Errorf("it answered %s", res.Status)
+		return nil, statusError{status: res.Status, code: res.StatusCode}
 	}
 	names, err := parse(raw)
 	if err != nil {
@@ -106,6 +106,14 @@ func listing(ctx context.Context, address, key string, parse func([]byte) ([]str
 	}
 	return names, nil
 }
+
+// statusError is a listing refused with a status other than 200.
+type statusError struct {
+	status string
+	code   int
+}
+
+func (e statusError) Error() string { return "it answered " + e.status }
 
 // anthropicModels lists the models of the Anthropic API, through its SDK.
 func anthropicModels(ctx context.Context, p store.ModelProvider, key string) ([]string, error) {

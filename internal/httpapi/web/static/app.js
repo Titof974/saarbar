@@ -744,6 +744,17 @@ const COLUMNS = [
   {key: 'summary', title: 'Summary', text: (f) => f.summary ?? ''},
 ];
 
+// askAbout is the lens beside a finding's advisory: it opens the Ask page on the advisory,
+// with a question about this finding on this branch written for the reader to change or send.
+function askAbout(f) {
+  const fix = f.fixed_version ? `, fixed in ${f.fixed_version}` : '';
+  const q = `What does ${f.osv_id} mean for ${f.package} ${f.version} (${f.ecosystem}${fix}) ` +
+    `on ${repository}/${branch}, and what should we do about it?`;
+  const label = `ask the model about ${f.osv_id} in ${f.package}`;
+  return el('a', {class: 'icon-btn small ask-about', 'aria-label': label, title: label,
+    href: `/ask?${new URLSearchParams({threat: f.osv_id, q})}`}, el('span', {class: 'glyph lens', 'aria-hidden': 'true'}));
+}
+
 function findingRow(f) {
   return el('tr', {class: f.ignored ? 'suppressed' : ''},
     el('td', {}, mark(f)),
@@ -752,7 +763,7 @@ function findingRow(f) {
     el('td', {class: 'ecosystem', text: f.ecosystem}),
     el('td', {class: 'version', text: f.version}),
     el('td', {class: 'version', text: f.fixed_version ?? '—'}),
-    el('td', {}, el('a', {href: `/threats/${encodeURIComponent(f.osv_id)}`}, f.osv_id),
+    el('td', {}, el('a', {href: `/threats/${encodeURIComponent(f.osv_id)}`}, f.osv_id), ' ', askAbout(f),
       ...(f.exploitation?.epss ? [el('div', {class: 'epss', title: describeExploitation(f.exploitation),
         text: `EPSS ${percent(f.exploitation.epss.score)}`})] : [])),
     el('td', {class: 'num', text: f.source_path ?? ''}),

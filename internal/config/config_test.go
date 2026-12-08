@@ -248,6 +248,14 @@ func TestArticleWatch(t *testing.T) {
 		c.Articles.Extractor.Context != DefaultContext {
 		t.Errorf("articles = %+v", c.Articles)
 	}
+	// A browser alone, the sources being the settings page's, is taken and checked.
+	c, err = Load(write(t, minimal+"articles:\n  browser: http://browser:8099\n"))
+	if err != nil || c.Articles.Browser != "http://browser:8099" {
+		t.Errorf("a browser = %+v, %v", c.Articles, err)
+	}
+	if _, err := Load(write(t, minimal+"articles:\n  browser: browser:8099\n")); err == nil {
+		t.Error("a browser that is no http address was taken")
+	}
 	// Sources without a model: the settings page gives the reading of articles one.
 	c, err = Load(write(t, minimal+"articles:\n  sources: [{name: a, url: \"https://a.example\"}]\n"))
 	if err != nil || c.Articles.Extractor.Kind != "" || !c.Articles.Enabled() {

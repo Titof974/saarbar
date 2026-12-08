@@ -39,6 +39,13 @@ func (s *Store) ArticleFailed(id int64, cause error, maxAttempts int) error {
 	return err
 }
 
+// ArticleRefused records why the model server would not read an article for now: it stays
+// pending, no attempt counted, to be read later.
+func (s *Store) ArticleRefused(id int64, cause error) error {
+	_, err := s.db.Exec(`UPDATE article SET error = ? WHERE id = ?`, cause.Error(), id)
+	return err
+}
+
 // ArticleExtracted records what a model read in an article.
 func (s *Store) ArticleExtracted(id int64, extractor, prompt string, e Extraction) error {
 	ids, err := toJSON(e.IDs)
@@ -185,9 +192,10 @@ func (s *Store) Article(id int64) (Article, error) {
 // ArticleQuery selects articles.
 type ArticleQuery struct {
 	// Read keeps the articles a model was asked to read: pending, extracted or failed.
-	Read  bool
-	Since string
-	Limit int
+	Read bool
+	// Since and Until bound when the articles were seen, Until excluded; empty, unbounded.
+	Since, Until string
+	Limit        int
 }
 
 // Articles returns articles, most recently seen first.
@@ -201,6 +209,10 @@ func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
 	if q.Since != "" {
 		query += ` AND a.seen_at >= ?`
 		args = append(args, q.Since)
+	}
+	if q.Until != "" {
+		query += ` AND a.seen_at < ?`
+		args = append(args, q.Until)
 	}
 	query += ` ORDER BY a.seen_at DESC, a.id DESC`
 	if q.Limit > 0 {
@@ -245,8 +257,9 @@ func (s *Store) RecordArticleMatch(m ArticleMatch) (int64, bool, error) {
 type ArticleMatchQuery struct {
 	BranchID  int64
 	ArticleID int64
-	Since     string
-	Limit     int
+	// Since and Until bound when the matches were made, Until excluded; empty, unbounded.
+	Since, Until string
+	Limit        int
 }
 
 // ArticleMatches returns the article matches of the scope's branches, most recent first,
@@ -272,6 +285,10 @@ func (s *Store) ArticleMatches(scope Scope, q ArticleMatchQuery) ([]ArticleMatch
 	if q.Since != "" {
 		query += ` AND m.matched_at >= ?`
 		args = append(args, q.Since)
+	}
+	if q.Until != "" {
+		query += ` AND m.matched_at < ?`
+		args = append(args, q.Until)
 	}
 	query += ` ORDER BY m.matched_at DESC, m.id DESC`
 	if q.Limit > 0 {

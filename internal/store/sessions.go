@@ -81,8 +81,8 @@ const (
 	AuditRole = "role"
 	// AuditModels is a model provider added, changed or removed, or a task given a model.
 	AuditModels = "models"
-	// AuditArticles is an article source added, changed, paused, resumed or removed, or a
-	// change of how the article watch reads them.
+	// AuditArticles is an article source added, changed, paused, resumed or removed, a
+	// change of how the article watch reads them, or an article it was asked to read at once.
 	AuditArticles = "articles"
 	// AuditRepositories is a repository added by hand, its key or credentials changed, or
 	// the repository removed.

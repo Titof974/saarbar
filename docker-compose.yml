@@ -34,6 +34,65 @@ services:
         max-file: "5"
     restart: unless-stopped
 
+  # A model server beside Saarbar, for reading articles, answering and search by meaning
+  # with nothing leaving the machine.  Off unless the profile is asked for: COMPOSE_PROFILES=ollama
+  # in .env, or --profile ollama.  It publishes no port: Saarbar reaches it on the compose
+  # network, as the provider http://ollama:11434 on its settings page.  Pinned, since a
+  # model's architecture needs an Ollama that knows it: EmbeddingGemma 2 needs 0.40 or later.
+  ollama:
+    image: ollama/ollama:0.40.21
+    profiles: ["ollama"]
+    environment:
+      # How long a model stays loaded once unused, where a request does not say: embeddings
+      # go through the OpenAI-compatible API, which cannot.  A task's "unload after" on the
+      # settings page says it for reading and answering.
+      OLLAMA_KEEP_ALIVE: ${SAARBAR_OLLAMA_KEEP_ALIVE:-10m}
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  # Downloads the models into the volume once Ollama answers, then stops: a model already
+  # there is only checked.  SAARBAR_OLLAMA_MODELS lists them, separated by spaces.
+  ollama-models:
+    image: ollama/ollama:0.40.21
+    profiles: ["ollama"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      SAARBAR_OLLAMA_MODELS: ${SAARBAR_OLLAMA_MODELS:-hf.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF:Q4_K_M hf.co/ggml-org/embeddinggemma-2-GGUF:Q8_0}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['for m in $$SAARBAR_OLLAMA_MODELS; do ollama pull "$$m" || exit 1; done']
+    restart: "no"
+
+  # A real browser, Camoufox, for the article watch to read the sites that turn a plain
+  # request away.  Off unless the profile is asked for: COMPOSE_PROFILES=browser, and
+  # articles.browser: http://browser:8099 in the configuration.  It publishes no port, and
+  # refuses the addresses of this network for whatever a page leads it to.
+  browser:
+    build: ./browser
+    profiles: ["browser"]
+    # Firefox shares memory between its processes through /dev/shm, which is 64 MB unless set.
+    shm_size: "1gb"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
 volumes:
   saarbar-data:
   saarbar-logs:
+  ollama-models:

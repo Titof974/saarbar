@@ -3,11 +3,15 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // model stands in for a model server: it keeps what it was asked and answers as told.
@@ -303,6 +307,80 @@ func TestClaudeFailures(t *testing.T) {
 			ts := m.serve(t, c.status, c.answer)
 			a, err := NewClaude("claude-test", "test-key", ts.URL).Complete(context.Background(), request)
 			wantFailure(t, a, err, c.says, c.input)
+		})
+	}
+}
+
+// A route names OpenRouter's upstream providers in order, with or without falling back to
+// others; with none, the request carries no provider object for another server to refuse.
+func TestOpenAIRoutesToTheUpstreamsNamed(t *testing.T) {
+	for name, c := range map[string]struct {
+		route Route
+		want  any
+	}{
+		"in order, falling back": {Route{Order: []string{"deepinfra", "together"}},
+			map[string]any{"order": []any{"deepinfra", "together"}, "allow_fallbacks": true}},
+		"only these": {Route{Order: []string{"google-ai-studio"}, Only: true},
+			map[string]any{"order": []any{"google-ai-studio"}, "allow_fallbacks": false}},
+		"none": {Route{Only: true}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var m model
+			ts := m.serve(t, http.StatusOK, `{"choices":[{"message":{"content":"x"}}]}`)
+			client := &OpenAI{URL: ts.URL, Model: "free", Route: c.route, HTTP: ts.Client()}
+			if _, err := client.Complete(context.Background(), Request{}); err != nil {
+				t.Fatal(err)
+			}
+			if got := m.body["provider"]; !reflect.DeepEqual(got, c.want) {
+				t.Errorf("provider = %#v, want %#v", got, c.want)
+			}
+		})
+	}
+}
+
+// A keep-alive tells Ollama, in seconds, how long to hold the model once unused; with none,
+// the request leaves Ollama's own default.
+func TestOllamaIsToldHowLongToKeepTheModel(t *testing.T) {
+	for name, c := range map[string]struct {
+		keep time.Duration
+		want any
+	}{
+		"ten minutes": {10 * time.Minute, float64(600)},
+		"none":        {0, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var m model
+			ts := m.serve(t, http.StatusOK, `{"model":"lfm","message":{"content":"{}"}}`)
+			client := &Ollama{URL: ts.URL, Model: "lfm", KeepAlive: c.keep, HTTP: ts.Client()}
+			if _, err := client.Complete(context.Background(), request); err != nil {
+				t.Fatal(err)
+			}
+			if got := m.body["keep_alive"]; got != c.want {
+				t.Errorf("keep_alive = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A 429 from any model server is a refusal for now, its message kept; another failure is not.
+func TestARefusalForNowIsMarked(t *testing.T) {
+	for name, c := range map[string]struct {
+		status  int
+		limited bool
+	}{"too many requests": {http.StatusTooManyRequests, true}, "a server error": {http.StatusInternalServerError, false}} {
+		t.Run(name, func(t *testing.T) {
+			var m model
+			ts := m.serve(t, c.status, `{"error": {"message": "Provider returned error"}}`)
+			for _, client := range []Client{
+				&OpenAI{URL: ts.URL, Model: "free", HTTP: ts.Client()},
+				&Ollama{URL: ts.URL, Model: "lfm", HTTP: ts.Client()},
+				NewClaude("claude-test", "test-key", ts.URL),
+			} {
+				_, err := client.Complete(context.Background(), request)
+				if err == nil || errors.Is(err, ErrRateLimited) != c.limited || !strings.Contains(err.Error(), strconv.Itoa(c.status)) {
+					t.Errorf("%s = %v, limited %v", client.Name(), err, errors.Is(err, ErrRateLimited))
+				}
+			}
 		})
 	}
 }

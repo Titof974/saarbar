@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -149,6 +150,16 @@ func TestAskPage(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "Questions are not answered here.") {
 		t.Error("the page warns on a server that answers")
+	}
+
+	// A link from a finding writes the question, escaped, for the reader to send; one past
+	// the bound is left out.
+	res, raw = send(t, "GET", ts.URL+"/ask?threat=GHSA-1&q="+url.QueryEscape("What does <b>GHSA-1</b> mean?"), token, "")
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(raw), `>What does &lt;b&gt;GHSA-1&lt;/b&gt; mean?</textarea>`) {
+		t.Errorf("= %d, without the question written in", res.StatusCode)
+	}
+	if _, raw := send(t, "GET", ts.URL+"/ask?q="+strings.Repeat("a", maxQuestion+1), token, ""); strings.Contains(string(raw), "aaaa</textarea>") {
+		t.Error("a question past the bound is written in")
 	}
 
 	ts = askServer(t, nil)

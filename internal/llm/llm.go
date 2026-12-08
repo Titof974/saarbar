@@ -11,6 +11,17 @@ import (
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
+// ErrRateLimited is in the error of a model server refusing to answer for now, 429 Too
+// Many Requests: the request may be sent again later, and nothing is wrong with it.
+var ErrRateLimited = errors.New("the model server refuses requests for now")
+
+// limited marks a refusal for now, its message kept as the server gave it.
+func limited(err error) error { return limitedError{err} }
+
+type limitedError struct{ error }
+
+func (e limitedError) Unwrap() []error { return []error{e.error, ErrRateLimited} }
+
 // ErrNoModel is answered by a client that stands in for a model and has none: no model
 // is set for the task.
 var ErrNoModel = errors.New("no model is set for this task")

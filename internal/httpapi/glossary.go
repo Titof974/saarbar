@@ -28,6 +28,7 @@ const (
 	iconResearch = "M9 3h6M10 3v6.5l-5.2 9.1A1.6 1.6 0 0 0 6.2 21h11.6a1.6 1.6 0 0 0 1.4-2.4L14 9.5V3M7.2 15h9.6"
 	iconAdvisory = "M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"
 	iconArticles = "M6 3h9l4 4v14H6zM9 12h7M9 16h7"
+	iconWeekly   = "M4 5h16v15H4zM4 9.5h16M8 3v4M16 3v4M8 13.5h3M8 16.5h7"
 	iconProjects = "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"
 	iconAccess   = "M5.5 8a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" +
 		"M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.6 3.5 5.2"
@@ -51,6 +52,7 @@ var navSections = []navSection{
 		{"/research", "research", "research", iconResearch},
 		{"/advisories", "advisories", "advisory watch", iconAdvisory},
 		{"/articles", "articles", "article watch", iconArticles},
+		{"/reports/weekly", "weekly report", "weekly report", iconWeekly},
 	}},
 	{"manage", []navItem{
 		{"/access", "access", "access", iconAccess},

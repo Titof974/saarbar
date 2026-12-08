@@ -30,8 +30,42 @@
         list.replaceChildren(...names.map((n) => Object.assign(document.createElement("option"), {value: n})));
       }).catch(() => {});
     };
-    provider.addEventListener("change", () => { model.value = ""; fill(); });
+    // An Ollama is told how long to keep the model loaded once unused.
+    const keepAlive = row.querySelector("input[name=keep_alive]");
+    const unloads = () => {
+      if (keepAlive) keepAlive.closest("label").hidden = !provider.selectedOptions[0]?.hasAttribute("data-unloads");
+    };
+    unloads();
+    provider.addEventListener("change", () => { model.value = ""; fill(); upstreams(true); unloads(); });
     model.addEventListener("focus", fill, {once: true});
+
+    // OpenRouter's upstream providers for the model: those chosen first, in their order,
+    // then the others it lists, each to tick.  A server that lists none hides the choice,
+    // unless some are chosen, which stay to be unticked.
+    const route = row.querySelector("fieldset.upstreams");
+    const upstreams = (reset) => {
+      if (!route) return;
+      const holder = route.querySelector(".upstream-list");
+      const chosen = reset ? [] : route.dataset.chosen.split(",").filter(Boolean);
+      if (reset) route.dataset.chosen = "";
+      const routes = provider.selectedOptions[0]?.hasAttribute("data-routes");
+      const name = model.value.trim();
+      const show = (listed) => {
+        const tags = [...chosen, ...listed.map((u) => u.tag).filter((t) => !chosen.includes(t))];
+        const by = new Map(listed.map((u) => [u.tag, u]));
+        holder.replaceChildren(...tags.map((tag) => {
+          const u = by.get(tag);
+          const label = u ? `${u.name}${u.uptime != null ? ` · ${Math.round(u.uptime)}% up` : ""}` : tag;
+          return make("label", {class: "check"}, make("input", {type: "checkbox", value: tag, checked: chosen.includes(tag)}), ` ${label}`);
+        }));
+        route.hidden = tags.length === 0;
+      };
+      if (!routes || !name) { show([]); return; }
+      call("GET", `/v1/settings/providers/${provider.value}/upstreams?model=${encodeURIComponent(name)}`)
+        .then((a) => show(a.upstreams), () => show([]));
+    };
+    model.addEventListener("change", () => { route && (route.dataset.chosen = ""); upstreams(false); });
+    upstreams(false);
     const save = row.querySelector(".save-task");
     save.addEventListener("click", () => {
       if (!provider.value) {
@@ -45,6 +79,15 @@
       if (context) options.context = context;
       const revision = row.querySelector("input[name=revision]")?.value.trim();
       if (revision) options.revision = revision;
+      const keep = keepAlive && !keepAlive.closest("label").hidden ? keepAlive.value.trim() : "";
+      if (keep) options.keep_alive = keep;
+      if (route && !route.hidden) {
+        const upstream = [...route.querySelectorAll(".upstream-list input:checked")].map((i) => i.value);
+        if (upstream.length) {
+          options.upstream = upstream;
+          options.upstream_only = route.querySelector("input[name=upstream_only]").checked;
+        }
+      }
       send(save, "PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options});
     });
   }
@@ -135,7 +178,8 @@
     e.preventDefault();
     const n = (input) => Number(watch.elements[input].value || 0);
     send(watch.querySelector("button[type=submit]"), "PUT", "/v1/settings/articles", {period: watch.elements.period.value,
-      prefilter: watch.elements.prefilter.checked, budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens")});
+      prefilter: watch.elements.prefilter.checked, budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens"),
+      rate_per_minute: n("rate_per_minute")});
   });
   const adding = field("add-source");
   adding?.addEventListener("submit", (e) => {

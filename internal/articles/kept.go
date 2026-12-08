@@ -52,12 +52,13 @@ type Overview struct {
 }
 
 // SettingsInput is a change of how the watch reads: Period as a duration ("30m"),
-// Prefilter, and the budget per reading, zero for none.
+// Prefilter, the budget per reading and the requests a minute, zero for none.
 type SettingsInput struct {
 	Period         string `json:"period"`
 	Prefilter      bool   `json:"prefilter"`
 	BudgetArticles int    `json:"budget_articles"`
 	BudgetTokens   int    `json:"budget_tokens"`
+	RatePerMinute  int    `json:"rate_per_minute"`
 }
 
 // SourceInput is a source added, or a change of one: its address, or whether it is paused.
@@ -79,7 +80,7 @@ func (k Kept) Load() (Settings, error) {
 		return Settings{}, err
 	}
 	out := Settings{Period: time.Duration(kept.PeriodS) * time.Second, Prefilter: kept.Prefilter,
-		Budget: Budget{Articles: kept.BudgetArticles, Tokens: kept.BudgetTokens}}
+		Budget: Budget{Articles: kept.BudgetArticles, Tokens: kept.BudgetTokens}, RatePerMinute: kept.RatePerMinute}
 	for _, s := range sources {
 		if s.PausedAt == "" {
 			out.Sources = append(out.Sources, Source{Name: s.Name, URL: s.URL})
@@ -115,11 +116,14 @@ func (k Kept) SetSettings(in SettingsInput, by string) error {
 	if err != nil || period < MinPeriod || period > MaxPeriod {
 		return refuse("the period is a duration from a minute to a week, such as 30m")
 	}
-	if in.BudgetArticles < 0 || in.BudgetTokens < 0 {
+	if in.BudgetArticles < 0 || in.BudgetTokens < 0 || in.RatePerMinute < 0 {
 		return refuse("a bound is a positive number, or 0 for none")
 	}
+	if in.RatePerMinute > MaxRatePerMinute {
+		return refuse("the requests a minute are at most %d, or 0 for no bound", MaxRatePerMinute)
+	}
 	return k.Store.SetArticleSettings(store.ArticleSettings{PeriodS: int64(period / time.Second), Prefilter: in.Prefilter,
-		BudgetArticles: in.BudgetArticles, BudgetTokens: in.BudgetTokens, UpdatedBy: by})
+		BudgetArticles: in.BudgetArticles, BudgetTokens: in.BudgetTokens, RatePerMinute: in.RatePerMinute, UpdatedBy: by})
 }
 
 // AddSource keeps a new source once its address answers a feed, and has the watch read it.
