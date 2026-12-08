@@ -6,6 +6,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Fixed
 
+- The image carries the OCI labels naming it, its source, its licence and its version, so a registry or an image scanner can lead back to the repository.
 - A checkout on Windows, where git turns line endings into CRLF, builds a server whose API page answers and passes the tests: the repository checks every text file out with LF, and a skill's head is read whatever its line endings.
 - An admin adds a repository on any git host, GitLab, Gitea, Forgejo, another GitHub account or a plain git server, from the settings page, so the server is no longer limited to one GitHub organization and runs with none.  It is reached with a deploy key the server makes, over SSH, or with a token or a password over HTTPS, sealed under the secret key; an SSH host's keys are trusted at the first contact and held to after.  New routes: `GET` and `POST /v1/settings/repositories`, `PATCH` and `DELETE /v1/settings/repositories/{name}`, `POST /v1/settings/repositories/{name}/connect`.  `POST /v1/branches` takes the branches of such a repository too.  New table: `repository_access`.  New audit kind: `repositories`.
 - A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.

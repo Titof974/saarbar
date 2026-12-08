@@ -58,6 +58,18 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM alpine:3.24 AS runtime
 
+# The labels let a registry and an image scanner name the image and lead back to its source.
+# The version is the build argument alone: a stage cannot read the .version the build stage
+# falls back on, so an image built without the argument carries an empty version label.
+ARG VERSION
+LABEL org.opencontainers.image.title="Saarbar" \
+      org.opencontainers.image.description="Checks the branches of repositories with osv-scanner and tells which threats reach them" \
+      org.opencontainers.image.source="https://github.com/canarytech-io/saarbar" \
+      org.opencontainers.image.url="https://github.com/canarytech-io/saarbar" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.vendor="CanaryTech" \
+      org.opencontainers.image.version="${VERSION}"
+
 # The tag is rebuilt some time after Alpine fixes a package, so what the base holds is
 # brought up to the repository's own versions here, rather than waiting for the tag.
 RUN apk upgrade --no-cache \
