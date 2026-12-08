@@ -177,6 +177,15 @@ func TestTheWeeklyReportIsServed(t *testing.T) {
 		report.Counts.Matched != 1 || len(report.Matches) != 1 || !report.Vulnerabilities[0].Installed {
 		t.Errorf("report = %+v", report)
 	}
+	if v := report.Vulnerabilities[0]; !v.Today || v.Found == "" {
+		t.Errorf("a vulnerability seen today = %+v, want it marked found today", v)
+	}
+	// The same, read a day later, is no longer today's.
+	now := time.Now()
+	from, _ := weekStart("", now)
+	if later, err := weeklyReport(s, store.Everywhere, from, now.Add(24*time.Hour)); err != nil || later.Vulnerabilities[0].Today {
+		t.Errorf("a day later = %+v, %v; want it no longer today's", later.Vulnerabilities, err)
+	}
 	res, raw = send(t, "GET", ts.URL+"/v1/reports/weekly?week="+report.Previous, token, "")
 	if json.Unmarshal(raw, &report) != nil || res.StatusCode != http.StatusOK || report.Counts.Seen != 0 || report.Next == "" {
 		t.Errorf("the week before = %d %s", res.StatusCode, raw)
@@ -187,7 +196,7 @@ func TestTheWeeklyReportIsServed(t *testing.T) {
 		}
 	}
 	res, raw = send(t, "GET", ts.URL+"/reports/weekly", token, "")
-	for _, part := range []string{`class="sev high"`, "CVE-2026-10007", "4.17.20", `href="/reports/weekly?week=` + report.Week} {
+	for _, part := range []string{`class="sev high"`, `class="glyph star filled found-today"`, `<th data-sorted="down">First reported</th>`, "CVE-2026-10007", "4.17.20", `href="/reports/weekly?week=` + report.Week} {
 		if res.StatusCode != http.StatusOK || !strings.Contains(string(raw), part) {
 			t.Errorf("the page lacks %s", part)
 		}

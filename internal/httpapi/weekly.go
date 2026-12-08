@@ -93,7 +93,11 @@ type WeekVulnerability struct {
 	Lineages  int      `json:"lineages"`
 	// Reported is when it was first told of: the earliest an article of it was published,
 	// or seen when it gives no date.
-	Reported string        `json:"reported"`
+	Reported string `json:"reported"`
+	// Found is when the server first saw an article of it, and Today whether that was
+	// today, in UTC as the weeks are.
+	Found    string        `json:"found"`
+	Today    bool          `json:"today,omitempty"`
 	Packages []string      `json:"packages,omitempty"`
 	Articles []WeekArticle `json:"articles"`
 	// Installed is set when it was matched to one of the caller's branches.
@@ -147,26 +151,6 @@ func validIDs(ids []string) []string {
 	}
 	return out
 }
-
-// Shown is what a line of the page lists of something: the first few Items, and how many
-// More are left out.
-type Shown[T any] struct {
-	Items []T
-	More  int
-}
-
-func shown[T any](list []T, n int) Shown[T] {
-	if len(list) <= n {
-		return Shown[T]{Items: list}
-	}
-	return Shown[T]{Items: list[:n], More: len(list) - n}
-}
-
-// ShownIDs, ShownPackages and ShownArticles are what the page lists of a vulnerability,
-// the rest counted; the API answers them all.
-func (v WeekVulnerability) ShownIDs() Shown[string]           { return shown(v.IDs, 6) }
-func (v WeekVulnerability) ShownPackages() Shown[string]      { return shown(v.Packages, 6) }
-func (v WeekVulnerability) ShownArticles() Shown[WeekArticle] { return shown(v.Articles, 5) }
 
 // weekStart is the Monday a week begins, from "2026-W49", or the current week's for "".
 func weekStart(week string, now time.Time) (time.Time, error) {
@@ -240,6 +224,10 @@ func weeklyReport(s *store.Store, scope store.Scope, from, now time.Time) (Weekl
 		}
 	}
 	r.Vulnerabilities = weekVulnerabilities(articles, installedIDs)
+	today := store.Day(store.Stamp(now))
+	for i := range r.Vulnerabilities {
+		r.Vulnerabilities[i].Today = store.Day(r.Vulnerabilities[i].Found) == today
+	}
 	if len(r.Vulnerabilities) > maxWeekVulnerabilities {
 		r.MoreVulnerabilities = len(r.Vulnerabilities) - maxWeekVulnerabilities
 		r.Vulnerabilities = r.Vulnerabilities[:maxWeekVulnerabilities]
@@ -385,6 +373,9 @@ func weekVulnerabilities(articles []store.Article, installed map[string]bool) []
 		v.Summary = cmp.Or(v.Summary, a.Summary)
 		if at := reportedAt(a); v.Reported == "" || at < v.Reported {
 			v.Reported = at
+		}
+		if v.Found == "" || a.SeenAt < v.Found {
+			v.Found = a.SeenAt
 		}
 		v.Severity = worse(v.Severity, a.Severity)
 		if e := a.Exploitation; e != nil {

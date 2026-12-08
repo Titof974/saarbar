@@ -160,6 +160,12 @@
       pending = requestAnimationFrame(() => { pending = 0; refresh(); });
     }).observe(body, {childList: true, subtree: true, characterData: true});
     refresh();
+    // A heading marked data-sorted, "up" or "down", is the order the table opens in.
+    const first = columns.find((c) => c.usable && c.th.dataset.sorted);
+    if (first) {
+      sorting = {i: first.i, down: first.th.dataset.sorted === "down"};
+      sort();
+    }
   }
 
   for (const table of document.querySelectorAll("table.grid")) tools(table);

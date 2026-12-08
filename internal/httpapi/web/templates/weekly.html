@@ -47,11 +47,11 @@
 <section class="more-section">
 <h2 class="list-title">Vulnerabilities reported</h2>
 <div class="wrap inset scrolls wide"><table class="grid week-vulnerabilities">
-<thead><tr><th>Vulnerability</th><th>First reported</th><th>Severity</th><th>{{if .Public}}Sources{{else}}{{term "lineage" "Sources"}}{{end}}</th><th>Packages</th><th>Articles</th></tr></thead>
+<thead><tr><th>Vulnerability</th><th data-sorted="down">First reported</th><th>Severity</th><th>{{if .Public}}Sources{{else}}{{term "lineage" "Sources"}}{{end}}</th><th>Packages</th><th>Articles</th></tr></thead>
 <tbody>
 {{range .Vulnerabilities}}
 <tr{{if .Installed}} class="installed"{{end}}>
-  <td><b>{{if gt (len .IDs) 0}}{{if $.Public}}<a class="external" href="https://osv.dev/vulnerability/{{.Name}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{end}}{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
+  <td>{{if .Today}}<span class="glyph star filled found-today" role="img" aria-label="found today" title="found today"></span> {{end}}<b>{{if gt (len .IDs) 0}}{{if $.Public}}<a class="external" href="https://osv.dev/vulnerability/{{.Name}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{end}}{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
     {{- if gt (len .IDs) 1}}{{with .ShownIDs}}<div class="article-ids">{{range .Items}}<span>{{.}}</span>{{end}}{{if .More}}<span>+{{.More}}</span>{{end}}</div>{{end}}{{end}}
     {{- with .Summary}}<p class="muted">{{.}}</p>{{end}}</td>
   <td><time datetime="{{.Reported}}">{{if $.Public}}{{day .Reported}}{{else}}{{.Reported}}{{end}}</time></td>
