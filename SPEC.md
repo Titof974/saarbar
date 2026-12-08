@@ -1413,7 +1413,8 @@ and version, the fix and the articles; the vulnerabilities reported, two article
 one when they share an identifier or a family, with the independent accounts counted as
 lineages; only an identifier a database gives counts, CVE, GHSA and the like, never what a
 model wrote in its place, and an article naming more than three joins none by them, so that
-a bulletin does not join every flaw it lists; installed ones first, then the exploited, then by severity and accounts, the
+a bulletin does not join every flaw it lists; each with when it was first reported, the
+earliest an article of it was published, or seen when it gives no date; installed ones first, then the exploited, then by severity and accounts, the
 first 100; the 25 packages most reported; and what each source gave.  The articles are
 everyone's, the matches the scope's.  The dashboard shows the same at `/reports/weekly`.
 
