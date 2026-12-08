@@ -249,8 +249,8 @@ func TestArticleWatch(t *testing.T) {
 		t.Errorf("articles = %+v", c.Articles)
 	}
 	// A browser alone, the sources being the settings page's, is taken and checked.
-	c, err = Load(write(t, minimal+"articles:\n  browser: http://browser:8099\n"))
-	if err != nil || c.Articles.Browser != "http://browser:8099" {
+	c, err = Load(write(t, minimal+"articles:\n  browser: http://browser:8099\n  public_report: true\n"))
+	if err != nil || c.Articles.Browser != "http://browser:8099" || !c.Articles.PublicReport {
 		t.Errorf("a browser = %+v, %v", c.Articles, err)
 	}
 	if _, err := Load(write(t, minimal+"articles:\n  browser: browser:8099\n")); err == nil {

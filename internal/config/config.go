@@ -286,6 +286,9 @@ type Articles struct {
 	// Browser is the address of the browser service, which reads a feed or an article's
 	// page through a real browser when the site refuses a plain request; empty, none is.
 	Browser string `yaml:"browser"`
+	// PublicReport opens the weekly report's page to anyone, signed in or not: a visitor
+	// sees the vulnerabilities reported, without the counts or what reached a branch.
+	PublicReport bool `yaml:"public_report"`
 }
 
 // Budget bounds what one reading of the sources asks of the model.  Past it, the articles

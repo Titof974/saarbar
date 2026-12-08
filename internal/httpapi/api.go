@@ -77,6 +77,12 @@ type Server struct {
 	ExploitationPeriod time.Duration
 	// ArticleWatch describes the article watch and keeps its sources, nil where it does not run.
 	ArticleWatch *ArticleWatch
+	// PublicReport opens the weekly report to anyone, signed in or not: a visitor sees the
+	// vulnerabilities the articles reported, without the counts or what reached a branch.
+	PublicReport bool
+	// publicReports keeps a visitor's reports a while, so that the public does not have one
+	// built for each request.
+	publicReports reportCache
 	// Gravatar fetches a project's icon from an address, nil where it is not fetched.
 	Gravatar GravatarFetcher
 	// Embeddings searches by meaning, nil when no embedding model is configured.
@@ -345,6 +351,10 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			return
 		}
 		token, fromQuery := tokenOf(r)
+		if !equal(token, s.Token) && s.openToAnyone(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if !equal(token, s.Token) {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			clearToken(w, r)

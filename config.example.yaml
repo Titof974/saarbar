@@ -206,6 +206,9 @@ exploitation:
 #   # when the site turns a plain request away: the compose file's browser profile, read
 #   # even when the sources are the settings page's.  Unset, none is asked.
 #   # browser: http://browser:8099
+#   # Opens the weekly report, /reports/weekly, to anyone, signed in or not: a visitor sees
+#   # the vulnerabilities the articles reported, without the counts or what reached a branch.
+#   # public_report: true
 #   # What the model reads per period, at most; past it, the rest waits, pending, for the
 #   # next period.  Unset, no bound.
 #   # budget:

@@ -140,7 +140,9 @@ pending or failed article has the model read it at once, rather than at the next
 how many were seen and read against the week before, the packages they reported that your
 branches install, the vulnerabilities the most independent sources reported, the packages
 most named, and what each source gave.  The arrows move from week to week;
-`GET /v1/reports/weekly?week=2026-W49` answers the same.
+`GET /v1/reports/weekly?week=2026-W49` answers the same.  With `articles.public_report:
+true` in the configuration, anyone may read the report without signing in, without the
+counts and what reached your branches; **as anyone sees it** shows you that version.
 
 The model is the one the **settings** page gives *reading articles*: an Ollama on this
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See

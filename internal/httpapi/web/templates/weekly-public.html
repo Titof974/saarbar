@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly report — saarbar</title>
+<link rel="icon" type="image/svg+xml" href="/static/appicon.svg">
+{{template "stylesheets"}}
+<script defer src="/static/ui.js"></script>
+<script defer src="/static/tables.js"></script>
+</head><body class="public-report">
+{{/* Anyone's page: no sidebar, no menu, and no script that asks what only those signed in may. */}}
+<header class="public-head">
+  <span class="brand"><img class="brand-mark" src="/static/appicon.svg" alt="" width="28" height="28">sårbar</span>
+  <h1>Weekly report</h1>
+</header>
+<main class="public-main">
+{{template "weekly-body" .}}
+</main>
+</body></html>
