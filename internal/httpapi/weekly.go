@@ -455,17 +455,30 @@ type weeklyView struct {
 	WeeklyReport
 	// Days is the week's span in words, "1 to 7 December 2026".
 	Days string
+	// Public is the report as anyone sees it: no counts, nothing of the branches, and the
+	// vulnerabilities linked to OSV rather than to the server's own pages.  Preview is
+	// someone signed in looking at it, whose links to other weeks stay on it.  Open says the
+	// configuration opens it to anyone, for the page of someone signed in to link to it.
+	Public, Preview, Open bool
 	pageHead
 }
 
 // handleWeeklyReportDashboard shows what GET /v1/reports/weekly answers, in a page.
 func (s *Server) handleWeeklyReportDashboard(w http.ResponseWriter, r *http.Request) {
+	switch c := callerOf(r); {
+	case c.anonymous():
+		s.handlePublicWeeklyReport(w, r, false)
+		return
+	case s.PublicReport && r.URL.Query().Get("view") == "public":
+		s.handlePublicWeeklyReport(w, r, true)
+		return
+	}
 	report, ok := s.report(w, r)
 	if !ok {
 		return
 	}
 	from, _ := store.ParseTime(report.From)
-	view := weeklyView{WeeklyReport: report, Days: weekDays(from), pageHead: s.pageHead()}
+	view := weeklyView{WeeklyReport: report, Days: weekDays(from), Open: s.PublicReport, pageHead: s.pageHead()}
 	if s.ArticleWatch == nil {
 		view.Warning = "The article watch is off: no source is read.  An admin adds one on the settings page."
 	}

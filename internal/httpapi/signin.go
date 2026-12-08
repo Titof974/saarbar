@@ -160,6 +160,10 @@ func (s *Server) authenticatePublic(next http.Handler) http.Handler {
 			s.fail(w, http.StatusUnauthorized, errors.New("invalid bearer token"))
 			return
 		}
+		if s.openToAnyone(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Method == http.MethodGet && !strings.HasPrefix(path, "/v1/") && path != "/mcp" {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
 			return

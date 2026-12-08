@@ -193,6 +193,7 @@ func (s *subsystems) buildAPI(watch string) error {
 		Token:           cfg.Auth.Token,
 		RequestToken:    cfg.Auth.RequestToken,
 		MetricsToken:    cfg.Auth.MetricsToken,
+		PublicReport:    cfg.Articles.PublicReport,
 		WebhookHosts:    cfg.Webhooks.Hosts,
 		Channels:        s.channels,
 		Notifier:        s.notifier,

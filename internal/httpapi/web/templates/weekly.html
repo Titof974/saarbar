@@ -1,12 +1,20 @@
 {{template "head" page "weekly report" .Timezone .Warning}}
-<p class="page-intro">What the article watch read in the week of {{.Days}}, Monday to Monday in UTC: what reached your
-branches, the vulnerabilities the most sources reported, and what each source gave.</p>
+{{template "weekly-body" .}}
+{{template "foot"}}
+
+{{/* The report itself, which the page of someone signed in and the public one share.  The
+   public one, .Public, shows no counts, nothing of the branches, and links the
+   vulnerabilities to OSV, the server's own pages being for those signed in. */}}
+{{define "weekly-body"}}
+<p class="page-intro">What the article watch read in the week of {{.Days}}, Monday to Monday in UTC.</p>
 <nav class="week-nav inset" aria-label="weeks">
-  <a class="btn" href="/reports/weekly?week={{.Previous}}" rel="prev">← {{.Previous}}</a>
+  <a class="btn" href="/reports/weekly?week={{.Previous}}{{if .Preview}}&amp;view=public{{end}}" rel="prev">← {{.Previous}}</a>
   <h2 class="sub-title">{{.Week}}</h2>
-  {{if .Next}}<a class="btn" href="/reports/weekly?week={{.Next}}" rel="next">{{.Next}} →</a>{{else}}<span class="muted">this week, so far</span>{{end}}
+  {{if .Next}}<a class="btn" href="/reports/weekly?week={{.Next}}{{if .Preview}}&amp;view=public{{end}}" rel="next">{{.Next}} →</a>{{else}}<span class="muted">this week, so far</span>{{end}}
+  {{if .Open}}<a class="btn quiet" href="/reports/weekly?week={{.Week}}&amp;view=public">as anyone sees it</a>{{end}}
+  {{if .Preview}}<a class="btn quiet" href="/reports/weekly?week={{.Week}}">as you see it</a>{{end}}
 </nav>
-{{with .Counts}}{{$b := $.Before}}
+{{if not .Public}}{{with .Counts}}{{$b := $.Before}}
 <section class="overview" aria-label="the week in numbers">
   <div class="tile wrap"><span class="tile-label">articles seen</span><b>{{.Seen}}</b><span class="tile-delta muted">{{$b.Seen}} the week before</span></div>
   <div class="tile wrap"><span class="tile-label">read by the model</span><b>{{.Read}}</b><span class="tile-delta muted">{{if or .Pending .Failed}}{{.Pending}} waiting, {{.Failed}} given up{{else}}{{$b.Read}} the week before{{end}}</span></div>
@@ -34,18 +42,19 @@ branches, the vulnerabilities the most sources reported, and what each source ga
 </tbody>
 </table></div>
 </section>
+{{end}}
 
 <section class="more-section">
 <h2 class="list-title">Vulnerabilities reported</h2>
 <div class="wrap inset scrolls wide"><table class="grid week-vulnerabilities">
-<thead><tr><th>Vulnerability</th><th>First reported</th><th>Severity</th><th>{{term "lineage" "Sources"}}</th><th>Packages</th><th>Articles</th></tr></thead>
+<thead><tr><th>Vulnerability</th><th>First reported</th><th>Severity</th><th>{{if .Public}}Sources{{else}}{{term "lineage" "Sources"}}{{end}}</th><th>Packages</th><th>Articles</th></tr></thead>
 <tbody>
 {{range .Vulnerabilities}}
 <tr{{if .Installed}} class="installed"{{end}}>
-  <td><b>{{if gt (len .IDs) 0}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
+  <td><b>{{if gt (len .IDs) 0}}{{if $.Public}}<a class="external" href="https://osv.dev/vulnerability/{{.Name}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}<a href="/threats/{{.Name}}">{{.Name}}</a>{{end}}{{else}}{{.Name}}{{end}}</b>{{if .Installed}} <span class="tag-soft">on your branches</span>{{end}}
     {{- if gt (len .IDs) 1}}{{with .ShownIDs}}<div class="article-ids">{{range .Items}}<span>{{.}}</span>{{end}}{{if .More}}<span>+{{.More}}</span>{{end}}</div>{{end}}{{end}}
     {{- with .Summary}}<p class="muted">{{.}}</p>{{end}}</td>
-  <td><time datetime="{{.Reported}}">{{.Reported}}</time></td>
+  <td><time datetime="{{.Reported}}">{{if $.Public}}{{day .Reported}}{{else}}{{.Reported}}{{end}}</time></td>
   <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{end}}
     {{- if .EPSS}}<div class="epss">EPSS {{.EPSSPercent}}</div>{{end}}</td>
   <td class="num">{{.Lineages}}</td>
@@ -57,7 +66,7 @@ branches, the vulnerabilities the most sources reported, and what each source ga
 {{end}}
 </tbody>
 </table></div>
-{{if .MoreVulnerabilities}}<p class="muted inset">And {{.MoreVulnerabilities}} more, fewer reported.  <code>GET /v1/reports/weekly?week={{.Week}}</code> answers them all.</p>{{end}}
+{{if .MoreVulnerabilities}}<p class="muted inset">And {{.MoreVulnerabilities}} more, fewer reported.{{if not .Public}}  <code>GET /v1/reports/weekly?week={{.Week}}</code> answers them all.{{end}}</p>{{end}}
 </section>
 
 <div class="week-columns">
@@ -78,7 +87,7 @@ branches, the vulnerabilities the most sources reported, and what each source ga
 <section class="more-section">
 <h2 class="list-title">By source</h2>
 <div class="wrap inset scrolls"><table class="grid">
-<thead><tr><th>{{term "source" "Source"}}</th><th>Seen</th><th>Vulnerabilities</th></tr></thead>
+<thead><tr><th>{{if .Public}}Source{{else}}{{term "source" "Source"}}{{end}}</th><th>Seen</th><th>Vulnerabilities</th></tr></thead>
 <tbody>
 {{range .Sources}}
 <tr><td>{{.Source}}</td><td class="num">{{.Seen}}</td><td class="num">{{.Vulnerabilities}}</td></tr>
@@ -89,4 +98,4 @@ branches, the vulnerabilities the most sources reported, and what each source ga
 </table></div>
 </section>
 </div>
-{{template "foot"}}
+{{end}}

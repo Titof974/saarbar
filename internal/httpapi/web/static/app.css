@@ -1984,6 +1984,12 @@ details.about p + p { padding-top: calc(1em - .2rem); }
 /* The weekly report: the weeks either side of the one shown, and two short tables side by side. */
 .week-nav { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-block: .75rem; }
 .week-nav .sub-title { margin: 0; }
+/* The public weekly report: the page alone, without the sidebar, under a plain header. */
+.public-head { display: flex; align-items: center; gap: 1rem; padding: .9rem var(--gutter);
+  border-bottom: 1px solid var(--line); }
+.public-head h1 { margin: 0; font-size: var(--text-lg); }
+.public-head .brand { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--fg); }
+.public-main { max-width: 90rem; margin: 0 auto; padding: 0 var(--gutter) 2rem; }
 .week-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0 1rem; }
 .week-vulnerabilities p { margin: .25rem 0 0; font-size: var(--text-sm); }
 .week-vulnerabilities td:first-child { min-width: 14rem; max-width: 26rem; }

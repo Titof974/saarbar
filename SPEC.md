@@ -1418,6 +1418,14 @@ earliest an article of it was published, or seen when it gives no date; installe
 first 100; the 25 packages most reported; and what each source gave.  The articles are
 everyone's, the matches the scope's.  The dashboard shows the same at `/reports/weekly`.
 
+With `articles.public_report` set, that page opens to anyone, on either listener: a visitor
+who brings no credentials reads the public report, the vulnerabilities reported and what
+each source gave, linked to OSV, without the counts, without what reached a branch, and in
+a page of its own, with no sidebar and no script that asks what only those signed in may.
+Its stylesheets and scripts open with it; nothing else does, the API included.  A visitor's
+report is built at most every five minutes a week.  Someone signed in sees the whole
+report, and the public one with `?view=public`, which the page links to.
+
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is
 given one more.  Its page is what is read.  The budget does not bound it, the rate does,
