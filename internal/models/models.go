@@ -64,6 +64,9 @@ type Options struct {
 	// duration ("10m"), so that a model on a small machine frees its memory between
 	// readings.  Empty, Ollama's own default, five minutes.
 	KeepAlive string `json:"keep_alive,omitempty"`
+	// Parallel is how many calls the task's models answer at once, from 1 to MaxParallel:
+	// a server that takes several reads several articles at once.  Unset, one.
+	Parallel int `json:"parallel,omitempty"`
 }
 
 // ErrNoKey is answered when a key is to be kept and the server was given no secret key.
@@ -90,6 +93,8 @@ type Registry struct {
 	embedder embed.Provider
 	// problems are why a task's model could not be built, by task.
 	problems map[string]string
+	// gates bound the calls to each task's models at once, by task.
+	gates map[string]gate
 }
 
 // Load builds every task's model from what is kept.  A task whose provider cannot be used,
@@ -125,13 +130,13 @@ func (r *Registry) Load() error {
 			var built []articles.Extractor
 			built, said = build(r, t.Task, links(t, opts, byID), newReader)
 			if len(built) > 0 {
-				reader = readChain{built, r.Log}
+				reader = gatedReader{readChain{built, r.Log}, r.gateFor(t.Task, parallelOf(opts))}
 			}
 		case TaskAnswer:
 			var built []llm.Client
 			built, said = build(r, t.Task, links(t, opts, byID), newAnswerer)
 			if len(built) > 0 {
-				answerer = answerChain{built, r.Log}
+				answerer = gatedAnswerer{answerChain{built, r.Log}, r.gateFor(t.Task, parallelOf(opts))}
 			}
 		case TaskEmbeddings:
 			// Embeddings fall back on no other model, whose vectors would not compare

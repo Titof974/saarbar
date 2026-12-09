@@ -50,6 +50,7 @@ then restart the server.</p>{{end}}
     {{if .Reads}}<select name="effort" aria-label="how long a thinking model thinks first">{{$e := .Options.Effort}}{{range $v := $.Efforts}}<option value="{{$v}}"{{if eq $v $e}} selected{{end}}>{{if $v}}effort {{$v}}{{else}}effort: default{{end}}</option>{{end}}</select>{{end}}
     {{if .Contexts}}<input name="context" type="number" min="8192" step="1024" placeholder="32768" value="{{if .Options.Context}}{{.Options.Context}}{{end}}" aria-label="the context, in tokens" title="the context, in tokens">{{end}}
     {{if .Embeds}}<input name="revision" value="{{.Options.Revision}}" placeholder="revision" autocomplete="off" aria-label="the model's revision" title="a change of it indexes everything anew">{{end}}
+    {{if .Parallels}}<label class="at-once"><input name="parallel" type="number" min="1" max="{{.MaxParallel}}" step="1" placeholder="1" value="{{if .Options.Parallel}}{{.Options.Parallel}}{{end}}" aria-label="calls to the model at once" title="how many calls the model answers at once: 1 unless its server takes several"> at once</label>{{end}}
     {{if .Routes}}<label class="keep-alive" hidden>unload after <input name="keep_alive" value="{{.Options.KeepAlive}}" placeholder="5m" autocomplete="off" spellcheck="false" title="unload the model once unused for this long: 10m, 1h"> unused</label>{{end}}
     {{if .Routes}}<fieldset class="upstreams" data-chosen="{{.Upstream}}" hidden><legend>upstream providers, in order</legend>
       <div class="upstream-list"></div>

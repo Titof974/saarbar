@@ -106,7 +106,11 @@ revision and the document and query prefixes for embeddings.  Reading and answer
 through an Ollama may say how long it keeps the model loaded once unused, `keep_alive`, a
 duration from a minute to a day, sent with each request in seconds: the model is unloaded,
 its memory freed, once that long has passed without a request.  Unset, Ollama's own
-default holds, five minutes.
+default holds, five minutes.  Reading and answering may also say how many calls their
+models answer at once, `parallel`, from 1 to 16, one unless set, since many a local server
+answers one at a time.  A call past that number waits its turn, or gives up when its caller
+does; the number holds the task as a whole, its fallbacks included, and a change of it
+applies to the calls made after.  Embeddings take none.
 
 Reading articles and answering questions may fall back on other models, five at most, in
 order, each a provider and a model: a request their own model refuses for now (429), fails
@@ -508,14 +512,21 @@ What the model is asked per period may be bounded: a number of articles, and of 
 and written as the model server reports them.  Once a period's budget is spent, the model
 is asked nothing more until the next; the articles left stay pending, untried, and are not
 dropped.  A pending article its feed no longer lists, seen in the last seven days, is read
-from its page at a later period, as one whose reading failed is.  The reading under way
-when the token bound is reached is finished, so a period may pass it by one article.
+from its page at a later period, as one whose reading failed is.  The readings under way
+when the token bound is reached are finished, so a period may pass it by as many articles
+as the model reads at once, less one.
+
+The watch reads as many articles at once as the model reading articles answers, its
+`parallel`, one unless set.  The readings under way count against the bound of articles,
+so that none starts past it.
 
 The requests sent to the model may also be bounded to a number a minute, up to 600, for a
 provider that refuses past a few a minute, as OpenRouter's free models do: each request
 then waits until a minute divided by that number has passed since the one before, a
-request of the previous reading or of a research campaign included.  An article left
-pending for want of a model asks nothing and waits for nothing.  None is no bound.
+request of the previous reading or of a research campaign included.  Readings at once start
+one after another, each that long after the last, so that a rate holds them too.  An
+article left pending for want of a model asks nothing and waits for nothing.  None is no
+bound.
 
 The model is the one the settings give reading articles (see [Models](#models)): Claude,
 through the Anthropic API, or a model an Ollama server or an OpenAI-compatible server (Chat
@@ -1451,7 +1462,8 @@ report, and the public one with `?view=public`, which the page links to.
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is
 given one more.  Its page is what is read.  The budget does not bound it, the rate does,
-and it goes on beside a reading under way rather than waiting for it.  Only an admin may, since it spends the model's
+and it goes on beside a reading under way rather than waiting for it to end, though its
+call to the model waits its turn among those the task answers at once.  Only an admin may, since it spends the model's
 requests; it is recorded in the audit log, kind `articles`.  It answers the article as it
 then stands, 404 for none, 409 when the model has already read it or no model is set, and
 502 when its page gives nothing, the model fails, which counts against its attempts as any

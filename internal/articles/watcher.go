@@ -47,28 +47,6 @@ type Budget struct {
 	Tokens   int
 }
 
-// cycle is what one reading of the sources has spent, and what it has handled, within the
-// budget and the prefilter it reads with.
-type cycle struct {
-	budget    Budget
-	prefilter bool
-	// gap is the least time between two requests to the model, from the rate.
-	gap time.Duration
-	// refused counts the readings the server refused for now.
-	refused                    int
-	articles, tokens, deferred int
-	// unread counts the articles left pending for want of a model.
-	unread  int
-	handled map[int64]bool
-}
-
-// spent reports whether the cycle has used its budget.
-func (c *cycle) spent() bool {
-	b := c.budget
-	return (b.Articles > 0 && c.articles >= b.Articles) || (b.Tokens > 0 && c.tokens >= b.Tokens) ||
-		c.refused >= maxRefusals
-}
-
 // Source is a feed of articles.
 type Source struct {
 	Name string
@@ -116,6 +94,9 @@ type Watcher struct {
 	backoff time.Duration
 	// wait holds a request back for the time given; nil waits on a timer.  A test replaces it.
 	wait func(context.Context, time.Duration) error
+	// turns lets the requests through pace one at a time, made at the first.
+	turns    chan struct{}
+	turnOnce sync.Once
 	// wake cuts a wait for the next reading short, made at the first Wake or Run.
 	wake     chan struct{}
 	wakeOnce sync.Once
@@ -134,8 +115,9 @@ func (w *Watcher) Poll(ctx context.Context) error {
 	settings := w.settings()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	c := &cycle{budget: settings.Budget, prefilter: settings.Prefilter, gap: gap(settings.RatePerMinute),
-		handled: map[int64]bool{}}
+	c := newCycle(settings.Budget, settings.Prefilter, settings.RatePerMinute, w.parallel())
+	// A reading under way is waited for whatever ends the cycle, the watch's lock with it.
+	defer c.done()
 	var failures []error
 	for _, src := range settings.Sources {
 		items, unread, err := w.read(ctx, src, m, c)
@@ -156,6 +138,12 @@ func (w *Watcher) Poll(ctx context.Context) error {
 			return ctx.Err()
 		}
 		failures = append(failures, fmt.Errorf("pending articles: %w", err))
+	}
+	if err := c.done(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		failures = append(failures, err)
 	}
 	if err := w.group(); err != nil {
 		failures = append(failures, fmt.Errorf("grouping the articles into families: %w", err))
@@ -180,12 +168,15 @@ func (w *Watcher) backlog(ctx context.Context, c *cycle) error {
 	if err != nil {
 		return err
 	}
-	var failures []error
 	for _, a := range pending {
 		if c.handled[a.ID] {
 			continue
 		}
+		if err := c.room(ctx); err != nil {
+			return err
+		}
 		if !w.afford(c, a.ID) {
+			c.free()
 			continue
 		}
 		item := Item{GUID: a.GUID, URL: a.URL, Title: a.Title}
@@ -195,33 +186,20 @@ func (w *Watcher) backlog(ctx context.Context, c *cycle) error {
 		text, links := w.text(ctx, item)
 		if strings.TrimSpace(text) == "" {
 			// Nothing to read until the page answers; it stays pending.
+			c.skip()
 			continue
 		}
 		if err := w.evidence(a.ID, text, links); err != nil {
+			c.skip()
 			return err
 		}
-		if err := w.extract(ctx, Source{Name: a.Source}, item, a.ID, text, c); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			failures = append(failures, err)
+		src := Source{Name: a.Source}
+		c.read(src.Name, func() error { return w.extract(ctx, src, item, a.ID, text, c) })
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 	}
-	return errors.Join(failures...)
-}
-
-// afford reports whether the cycle may still ask the model to read an article, and counts
-// the article left pending when it may not.
-func (w *Watcher) afford(c *cycle, id int64) bool {
-	c.handled[id] = true
-	if !c.spent() {
-		return true
-	}
-	c.deferred++
-	if w.Metrics != nil {
-		w.Metrics.LLMDeferred.Inc(task)
-	}
-	return false
+	return nil
 }
 
 // read reads one source, and answers how many items its feed held, what failed among its
@@ -253,7 +231,6 @@ func (w *Watcher) read(ctx context.Context, src Source, m mentions, c *cycle) (i
 // seen and not read, unless the baseline is zero.  It answers the articles it recorded or
 // found pending.
 func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentions, c *cycle, baseline time.Time) ([]int64, error) {
-	var failures []error
 	var ids []int64
 	for _, item := range items {
 		id, state, _, seen, err := w.Store.ArticleState(src.Name, item.GUID)
@@ -292,17 +269,19 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 		if err := w.evidence(id, text, links); err != nil {
 			return ids, err
 		}
+		if err := c.room(ctx); err != nil {
+			return ids, err
+		}
 		if !w.afford(c, id) {
+			c.free()
 			continue
 		}
-		if err := w.extract(ctx, src, item, id, text, c); err != nil {
-			if ctx.Err() != nil {
-				return ids, ctx.Err()
-			}
-			failures = append(failures, err)
+		c.read(src.Name, func() error { return w.extract(ctx, src, item, id, text, c) })
+		if ctx.Err() != nil {
+			return ids, ctx.Err()
 		}
 	}
-	return ids, errors.Join(failures...)
+	return ids, nil
 }
 
 // Ingested is what an ingestion of items did.
@@ -331,11 +310,11 @@ func (w *Watcher) Ingest(ctx context.Context, src Source, items []Item, budget B
 	}
 	slices.SortStableFunc(kept, func(a, b Item) int { return a.Published.Compare(b.Published) })
 	settings := w.settings()
-	c := &cycle{budget: budget, prefilter: settings.Prefilter, gap: gap(settings.RatePerMinute),
-		handled: map[int64]bool{}}
+	c := newCycle(budget, settings.Prefilter, settings.RatePerMinute, w.parallel())
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	ids, err := w.ingest(ctx, src, kept, newMentions(names), c, time.Time{})
+	err = errors.Join(err, c.done())
 	if gerr := w.group(); gerr != nil && err == nil {
 		err = gerr
 	}
@@ -434,7 +413,8 @@ func (w *Watcher) group() error {
 // extract has the model read an article, then matches what it read.  What the reading
 // cost counts against the cycle's budget whatever came of it.
 func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, text string, c *cycle) error {
-	if err := w.pace(ctx, c.gap); err != nil {
+	unasked, err := w.pace(ctx, c.gap)
+	if err != nil {
 		return err
 	}
 	started := time.Now()
@@ -442,7 +422,8 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 	if errors.Is(err, ErrNoModel) {
 		// Nothing was asked of a model, so nothing is counted against the budget, the
 		// article's attempts or the rate: it stays pending until the task is given a model.
-		c.unread++
+		unasked()
+		c.count(func() { c.unread++ })
 		return nil
 	}
 	refused := errors.Is(err, llm.ErrRateLimited)
@@ -450,13 +431,15 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 	if refused && ctx.Err() == nil {
 		// Nothing is wrong with the article: it stays pending, no attempt counted, and the
 		// next request waits longer.  The others go on.
-		c.refused++
+		c.count(func() { c.refused++ })
 		w.Log.Warn("the model server refused to read an article for now: it waits", "source", src.Name,
 			"url", item.URL, "extractor", w.Extractor.Name(), "err", err)
 		return w.Store.ArticleRefused(id, err)
 	}
-	c.articles++
-	c.tokens += e.Usage.Tokens()
+	c.count(func() {
+		c.articles++
+		c.tokens += e.Usage.Tokens()
+	})
 	// The model that read it, which is another than the task's own where that one could
 	// not answer and the task fell back.
 	by := cmp.Or(e.Usage.By, w.Extractor.Name())

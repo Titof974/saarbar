@@ -108,6 +108,9 @@
       if (context) options.context = context;
       const revision = row.querySelector("input[name=revision]")?.value.trim();
       if (revision) options.revision = revision;
+      // One call at once is the default, which the options leave unsaid.
+      const parallel = Number(row.querySelector("input[name=parallel]")?.value || 0);
+      if (parallel > 1) options.parallel = parallel;
       const keep = keepAlive && !keepAlive.closest("label").hidden ? keepAlive.value.trim() : "";
       if (keep) options.keep_alive = keep;
       if (route && !route.hidden) {

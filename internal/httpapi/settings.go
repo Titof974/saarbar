@@ -283,7 +283,8 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 	for _, t := range settings.Tasks {
 		v := taskView{Task: t, What: taskWhat[t.Task], Reads: t.Task == models.TaskRead,
 			Contexts: t.Task != models.TaskEmbeddings, Embeds: t.Task == models.TaskEmbeddings,
-			Routes: t.Task != models.TaskEmbeddings, Upstream: strings.Join(t.Options.Upstream, ",")}
+			Routes: t.Task != models.TaskEmbeddings, Upstream: strings.Join(t.Options.Upstream, ","),
+			Parallels: t.Task != models.TaskEmbeddings, MaxParallel: models.MaxParallel}
 		choices := func(selected int64) []providerChoice {
 			var out []providerChoice
 			for _, p := range settings.Providers {
@@ -336,7 +337,10 @@ type taskView struct {
 	// Upstream is those chosen, by tag, comma-separated.
 	Routes   bool
 	Upstream string
-	Choices  []providerChoice
+	// Parallels offers how many calls the task's models answer at once, up to MaxParallel.
+	Parallels   bool
+	MaxParallel int
+	Choices     []providerChoice
 	// Falls offers models to fall back on, FallbackRows those the task has, and Blank is the
 	// row of one added on the page.
 	Falls        bool

@@ -56,7 +56,7 @@ func TestATaskIsRoutedThroughOpenRoutersUpstreams(t *testing.T) {
 		t.Errorf("upstreams on an Ollama = %d %s", res.StatusCode, raw)
 	}
 	res, raw = w.send(t, owner, "PUT", "/v1/settings/tasks/read_articles",
-		`{"provider": `+itoa(open)+`, "model": "google/gemma:free", "options": {"upstream": ["deepinfra", "google-ai-studio"], "upstream_only": true}}`)
+		`{"provider": `+itoa(open)+`, "model": "google/gemma:free", "options": {"upstream": ["deepinfra", "google-ai-studio"], "upstream_only": true, "parallel": 4}}`)
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("routing the task = %d %s", res.StatusCode, raw)
 	}
@@ -66,6 +66,7 @@ func TestATaskIsRoutedThroughOpenRoutersUpstreams(t *testing.T) {
 		`<option value="` + itoa(local) + `" data-unloads>Local</option>`,
 		`<fieldset class="upstreams" data-chosen="deepinfra,google-ai-studio" hidden>`,
 		`<input type="checkbox" name="upstream_only" checked> only these`,
+		`<input name="parallel" type="number" min="1" max="16" step="1" placeholder="1" value="4"`,
 	} {
 		if !strings.Contains(string(raw), part) {
 			t.Errorf("the page lacks %s", part)
