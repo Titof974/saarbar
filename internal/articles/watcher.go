@@ -69,8 +69,11 @@ type Watcher struct {
 	// Prefilter hands the model only the articles that name an installed package.
 	Prefilter bool
 	Notifier  Notifier
-	HTTP      *http.Client
-	Period    time.Duration
+	// Matcher matches what is read with the inventories; nil, one made of the watch's own
+	// store, notifier, log and metrics.
+	Matcher *Matcher
+	HTTP    *http.Client
+	Period  time.Duration
 	// Budget bounds what each cycle asks of the model.
 	Budget Budget
 	// Browser reads a page through a real browser when a site refuses a plain request; nil
@@ -476,5 +479,5 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 	if !e.Vulnerability {
 		return nil
 	}
-	return w.match(ctx, id, e)
+	return w.matcher().MatchArticle(ctx, id, e)
 }

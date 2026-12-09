@@ -3,19 +3,60 @@ package articles
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
+	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/store"
 	"github.com/canarytech-io/saarbar/internal/versions"
 )
 
-// match records, per branch, the installed packages the article reports affected, and
-// notifies about them.
-func (w *Watcher) match(ctx context.Context, articleID int64, e store.Extraction) error {
-	found := map[int64][]store.ArticleMatch{}
-	var order []int64
+// Matcher matches the packages the articles read report affected with the packages the
+// branches install, in both directions: an article read against the current inventories,
+// and a new inventory against the articles already read.  Both decide alike, record alike
+// and notify alike.  Notifier nil notifies nothing.
+type Matcher struct {
+	Store    *store.Store
+	Notifier Notifier
+	Log      *slog.Logger
+	Metrics  *metrics.Set // nil counts nothing
+}
+
+// matcher is the watch's Matcher, or one made of its own fields.
+func (w *Watcher) matcher() *Matcher {
+	if w.Matcher != nil {
+		return w.Matcher
+	}
+	return &Matcher{Store: w.Store, Notifier: w.Notifier, Log: w.Log, Metrics: w.Metrics}
+}
+
+// pair names a group of matches told in one message: the packages one article reports
+// affected on one branch.
+type pair struct{ branch, article int64 }
+
+// found gathers the new matches to notify, in the order they were first made.
+type found struct {
+	order  []pair
+	groups map[pair][]store.ArticleMatch
+}
+
+func (f *found) add(m store.ArticleMatch) {
+	k := pair{m.BranchID, m.ArticleID}
+	if f.groups == nil {
+		f.groups = map[pair][]store.ArticleMatch{}
+	}
+	if _, ok := f.groups[k]; !ok {
+		f.order = append(f.order, k)
+	}
+	f.groups[k] = append(f.groups[k], m)
+}
+
+// MatchArticle records, per branch, the installed packages an article reports affected,
+// and notifies about them.
+func (m *Matcher) MatchArticle(ctx context.Context, articleID int64, e store.Extraction) error {
+	var news found
 	for _, p := range e.Packages {
-		usages, err := w.Store.Usages(store.Everywhere, store.PackageQuery{Name: p.Name, Source: store.Monitored})
+		usages, err := m.Store.Usages(store.Everywhere, store.PackageQuery{Name: p.Name, Source: store.Monitored})
 		if err != nil {
 			return err
 		}
@@ -23,74 +64,97 @@ func (w *Watcher) match(ctx context.Context, articleID int64, e store.Extraction
 			if u.Disabled {
 				continue
 			}
-			ecosystem, _, _ := strings.Cut(u.Ecosystem, ":")
-			if p.Ecosystem != "" && ecosystem != p.Ecosystem {
-				continue
-			}
-			hit, undetermined := affects(p, u)
-			if !hit {
-				continue
-			}
-			known, err := w.known(u, e.IDs)
+			match, tell, err := m.consider(articleID, e.IDs, p, u)
 			if err != nil {
 				return err
 			}
-			if known {
-				// A check or the advisory watch reports it: the branch heard of it.
-				continue
+			if tell {
+				news.add(match)
 			}
-			m := store.ArticleMatch{ArticleID: articleID, BranchID: u.BranchID,
-				Repository: u.Repository, Branch: u.Branch, CheckID: u.CheckID,
-				Ecosystem: u.Ecosystem, Package: u.Name, Version: u.Version,
-				SourcePath: u.SourcePath, FixedVersion: p.Fixed,
-				Undetermined: undetermined || p.Ecosystem == ""}
-			id, created, err := w.Store.RecordArticleMatch(m)
-			if err != nil {
-				return err
-			}
-			if !created {
-				continue
-			}
-			m.ID = id
-			w.Log.Info("article matched", "article", articleID, "repository", u.Repository,
-				"branch", u.Branch, "package", u.Name, "version", u.Version,
-				"undetermined", m.Undetermined)
-			repeated, err := w.repeated(u, articleID, e.IDs)
-			if err != nil {
-				return err
-			}
-			if repeated {
-				// Kept as further evidence of the threat; the branch heard of it from the
-				// earlier article.
-				w.Log.Info("article repeats an earlier one", "article", articleID,
-					"repository", u.Repository, "branch", u.Branch, "package", u.Name)
-				continue
-			}
-			if _, ok := found[u.BranchID]; !ok {
-				order = append(order, u.BranchID)
-			}
-			found[u.BranchID] = append(found[u.BranchID], m)
 		}
 	}
-	if w.Notifier == nil || len(order) == 0 {
+	return m.notify(ctx, news)
+}
+
+// consider decides whether an article's package is matched on an installed package, and
+// records the match.  It answers the match, and whether the branch is to be told of it: a
+// match made before, or one repeating what an earlier article reported, is not.
+func (m *Matcher) consider(articleID int64, ids []string, p store.ArticlePackage, u store.Usage) (store.ArticleMatch, bool, error) {
+	if !sameEcosystem(p.Ecosystem, u.Ecosystem) {
+		return store.ArticleMatch{}, false, nil
+	}
+	hit, undetermined := affects(p, u)
+	if !hit {
+		return store.ArticleMatch{}, false, nil
+	}
+	known, err := m.known(u, ids)
+	if err != nil || known {
+		// A check or the advisory watch reports it: the branch heard of it.
+		return store.ArticleMatch{}, false, err
+	}
+	match := store.ArticleMatch{ArticleID: articleID, BranchID: u.BranchID,
+		Repository: u.Repository, Branch: u.Branch, CheckID: u.CheckID,
+		Ecosystem: u.Ecosystem, Package: u.Name, Version: u.Version,
+		SourcePath: u.SourcePath, FixedVersion: p.Fixed,
+		Undetermined: undetermined || p.Ecosystem == ""}
+	id, created, err := m.Store.RecordArticleMatch(match)
+	if err != nil || !created {
+		return match, false, err
+	}
+	match.ID = id
+	m.Log.Info("article matched", "article", articleID, "repository", u.Repository,
+		"branch", u.Branch, "package", u.Name, "version", u.Version,
+		"undetermined", match.Undetermined)
+	repeated, err := m.repeated(u, articleID, ids)
+	if err != nil {
+		return match, false, err
+	}
+	if repeated {
+		// Kept as further evidence of the threat; the branch heard of it from the
+		// earlier article.
+		m.Log.Info("article repeats an earlier one", "article", articleID,
+			"repository", u.Repository, "branch", u.Branch, "package", u.Name)
+		return match, false, nil
+	}
+	return match, true, nil
+}
+
+// notify tells each branch of its new matches, one message per article.  A message that
+// fails is reported; the others are sent whatever it did.
+func (m *Matcher) notify(ctx context.Context, news found) error {
+	if m.Notifier == nil || len(news.order) == 0 {
 		return nil
 	}
-	article, err := w.Store.Article(articleID)
-	if err != nil {
-		return err
-	}
+	articles := map[int64]store.Article{}
 	var failures []error
-	for _, branchID := range order {
-		matches := found[branchID]
-		b, err := w.Store.FindBranch(matches[0].Repository, matches[0].Branch)
+	for _, k := range news.order {
+		matches := news.groups[k]
+		article, ok := articles[k.article]
+		if !ok {
+			read, err := m.Store.Article(k.article)
+			if err != nil {
+				failures = append(failures, err)
+				continue
+			}
+			article, articles[k.article] = read, read
+		}
+		b, err := m.Store.FindBranch(matches[0].Repository, matches[0].Branch)
 		if err == nil {
-			err = w.Notifier.NotifyArticleMatches(ctx, b, article, matches)
+			err = m.Notifier.NotifyArticleMatches(ctx, b, article, matches)
 		}
 		if err != nil {
 			failures = append(failures, err)
 		}
 	}
 	return errors.Join(failures...)
+}
+
+// sameEcosystem reports whether an article's ecosystem names the one a package is installed
+// from, which the scanner may qualify with a release, as Debian:12.  An article that gives
+// none names every ecosystem, which leaves the match undetermined.
+func sameEcosystem(article, installed string) bool {
+	ecosystem, _, _ := strings.Cut(installed, ":")
+	return article == "" || ecosystem == article
 }
 
 // affects says whether the installed version lies in the versions the article gives, and
@@ -124,16 +188,16 @@ func affects(p store.ArticlePackage, u store.Usage) (hit, undetermined bool) {
 
 // known says whether the branch's last check, or the advisory watch, already reports the
 // vulnerability on the package, under one of the ids the article gives it.
-func (w *Watcher) known(u store.Usage, ids []string) (bool, error) {
+func (m *Matcher) known(u store.Usage, ids []string) (bool, error) {
 	if len(ids) == 0 {
 		return false, nil
 	}
 	key := store.PackageKey{Ecosystem: u.Ecosystem, Package: u.Name}
-	reported, err := w.Store.ReportedNames(u.CheckID)
+	reported, err := m.Store.ReportedNames(u.CheckID)
 	if err != nil {
 		return false, err
 	}
-	matched, err := w.Store.MatchedNames(u.BranchID)
+	matched, err := m.Store.MatchedNames(u.BranchID)
 	if err != nil {
 		return false, err
 	}
@@ -147,11 +211,11 @@ func (w *Watcher) known(u store.Usage, ids []string) (bool, error) {
 
 // repeated reports whether an earlier article reported one of the ids for the same package
 // of the branch: the branch was told of it then, unconfirmed as it still is.
-func (w *Watcher) repeated(u store.Usage, articleID int64, ids []string) (bool, error) {
+func (m *Matcher) repeated(u store.Usage, articleID int64, ids []string) (bool, error) {
 	if len(ids) == 0 {
 		return false, nil
 	}
-	earlier, err := w.Store.ArticleNames(u.BranchID, articleID)
+	earlier, err := m.Store.ArticleNames(u.BranchID, articleID)
 	if err != nil {
 		return false, err
 	}
