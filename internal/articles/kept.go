@@ -19,6 +19,8 @@ type Kept struct {
 	// Watch checks a source's address before it is kept, and is woken to read a source
 	// added or resumed.  Nil checks nothing.
 	Watch *Watcher
+	// Sealer seals the engines' tokens; nil keeps none.
+	Sealer Sealer
 }
 
 // ErrInvalid is a change the settings refuse as it stands.  What refuses one says why, in
@@ -49,6 +51,8 @@ type Overview struct {
 	// Period is the settings' period in words, as the page and the configuration say it.
 	Period  string                `json:"period"`
 	Sources []store.ArticleSource `json:"sources"`
+	// Engines are the other servers whose article feed is taken, their tokens never given.
+	Engines []store.ArticleEngine `json:"engines"`
 }
 
 // SettingsInput is a change of how the watch reads: Period as a duration ("30m"),
@@ -86,7 +90,8 @@ func (k Kept) Load() (Settings, error) {
 			out.Sources = append(out.Sources, Source{Name: s.Name, URL: s.URL})
 		}
 	}
-	return out, nil
+	out.Engines, err = k.engines()
+	return out, err
 }
 
 // Overview answers the settings and every source, paused or not.
@@ -96,8 +101,15 @@ func (k Kept) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 	sources, err := k.Store.ArticleSources()
+	if err != nil {
+		return Overview{}, err
+	}
+	engines, err := k.Store.ArticleEngines()
+	if engines == nil {
+		engines = []store.ArticleEngine{}
+	}
 	return Overview{Settings: settings, Period: (time.Duration(settings.PeriodS) * time.Second).String(),
-		Sources: sources}, err
+		Sources: sources, Engines: engines}, err
 }
 
 // settings are how the watch reads: as kept, or, never kept, the defaults: every half hour,

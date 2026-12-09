@@ -303,6 +303,79 @@
     });
   }
 
+  // The engines: other servers whose article feed is taken.  A token typed is sent once and
+  // never shown again; editing one leaves the token kept unless another is typed.
+  const engines = field("add-engine");
+  engines?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const button = engines.querySelector("button");
+    button.disabled = true;
+    button.textContent = "reading its feed…";
+    const body = {name: engines.elements.name.value.trim(), url: engines.elements.url.value.trim()};
+    if (engines.elements.token.value) body.token = engines.elements.token.value;
+    call("POST", "/v1/settings/articles/engines", body).then(done, (err) => {
+      button.disabled = false;
+      button.textContent = "add an engine";
+      fail(err);
+    });
+  });
+  for (const row of document.querySelectorAll("tr.article-engine")) {
+    const path = `/v1/settings/articles/engines/${encodeURIComponent(row.dataset.engine)}`;
+    const pause = row.querySelector(".pause-engine");
+    pause.addEventListener("click", () => send(pause, "PATCH", path, {paused: row.dataset.paused !== "true"}));
+    const remove = row.querySelector(".remove-engine");
+    remove.addEventListener("click", async () => {
+      if (await confirmAction({title: ["Remove the engine ", {name: row.dataset.engine}, "?"],
+        detail: "The articles taken from it stay.", action: "Remove"})) {
+        send(remove, "DELETE", path);
+      }
+    });
+    const edit = row.querySelector(".edit-engine");
+    edit.addEventListener("click", () => {
+      const cell = row.querySelector(".engine-url");
+      const actions = row.querySelector("td.action");
+      const kept = [...actions.childNodes];
+      const address = Object.assign(document.createElement("input"), {type: "url", className: "mono", value: row.dataset.url,
+        spellcheck: false, autocomplete: "off"});
+      address.setAttribute("aria-label", `the address of ${row.dataset.engine}`);
+      const token = Object.assign(document.createElement("input"), {type: "password", placeholder: "the token kept",
+        spellcheck: false, autocomplete: "off"});
+      token.setAttribute("aria-label", `another token for ${row.dataset.engine}`);
+      cell.replaceChildren(address, token);
+      const cancel = make("button", {type: "button", class: "btn", text: "cancel"});
+      const save = make("button", {type: "button", class: "btn", text: "save"});
+      actions.replaceChildren(cancel, " ", save);
+      address.focus();
+      cancel.addEventListener("click", () => {
+        cell.replaceChildren(row.dataset.url);
+        actions.replaceChildren(...kept);
+      });
+      const change = () => {
+        const body = {};
+        if (address.value.trim() !== row.dataset.url) body.url = address.value.trim();
+        if (token.value) body.token = token.value;
+        if (!Object.keys(body).length) {
+          cancel.click();
+          return;
+        }
+        save.disabled = true;
+        save.textContent = "reading its feed…";
+        call("PATCH", path, body).then(done, (err) => {
+          save.disabled = false;
+          save.textContent = "save";
+          fail(err);
+        });
+      };
+      save.addEventListener("click", change);
+      for (const input of [address, token]) {
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") change();
+          if (e.key === "Escape") cancel.click();
+        });
+      }
+    });
+  }
+
   repositories();
   // The repositories added by hand.  One dialog walks through adding one: how it is reached,
   // then, over SSH, the public key to give the host, then the branches to watch, read from the

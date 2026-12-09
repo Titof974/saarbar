@@ -148,6 +148,9 @@ var apiRoutes = []RouteGroup{
 		{"POST /v1/settings/articles/sources", "Adds a source, {\"name\", \"url\"}, once its address answers RSS or Atom.  Answers 201."},
 		{"PATCH /v1/settings/articles/sources/{name}", "Changes its address, {\"url\"}, or pauses or resumes it, {\"paused\"}."},
 		{"DELETE /v1/settings/articles/sources/{name}", "Removes a source; the articles read from it, and its record, stay."},
+		{"POST /v1/settings/articles/engines", "Adds an engine, another saarbar whose article feed is taken, {\"name\", \"url\", \"token\"}, once its feed answers to the token.  Answers 201."},
+		{"PATCH /v1/settings/articles/engines/{name}", "Changes its address or token, {\"url\", \"token\"}, or pauses or resumes it, {\"paused\"}."},
+		{"DELETE /v1/settings/articles/engines/{name}", "Removes an engine; the articles taken from it stay."},
 	}},
 	{"Repositories added by hand", []Route{
 		{"GET /v1/settings/repositories", "The repositories added by hand, on any git host, with their public keys and host keys, never a secret: an admin's."},

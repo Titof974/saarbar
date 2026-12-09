@@ -2121,3 +2121,4 @@ a.unread { font-weight: 650; }
 @media (max-width: 700px) {
   .sbom-chart { grid-template-columns: 1fr; }
 }
+.article-engines .engine-url input + input { margin-top: .3rem; }

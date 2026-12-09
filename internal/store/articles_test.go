@@ -196,3 +196,78 @@ func TestArticleMatchesKeepToTheScope(t *testing.T) {
 		t.Errorf("the zero scope sees %d matches", len(none))
 	}
 }
+
+// An article another server read is recorded once, keeping its id and when it was seen.
+func TestArticlesTakenFromAnEngine(t *testing.T) {
+	s := open(t)
+	a := Article{Source: "oss", GUID: "g1", URL: "https://example.org/1", Title: "first", SeenAt: "2026-12-01T10:00:00Z"}
+	id, err := s.TakeArticle(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Title, a.SeenAt = "renamed", "2026-12-08T10:00:00Z"
+	again, err := s.TakeArticle(a)
+	if err != nil || again != id {
+		t.Fatalf("taken again = %d, %v; want %d", again, err, id)
+	}
+	if got, _ := s.Article(id); got.Title != "renamed" || got.SeenAt != "2026-12-01T10:00:00Z" || got.State != ArticlePending {
+		t.Errorf("the article = %+v", got)
+	}
+}
+
+// An engine is kept, changed, paused and removed; its number goes on with each taking, and
+// starts again when its address changes, the numbers being another server's.
+func TestAnArticleEngineIsKept(t *testing.T) {
+	s := open(t)
+	e := ArticleEngine{Name: "central", URL: "https://a.example.org", Token: "v1:k:sealed", TokenHint: "…abcd", AddedBy: "ana@example.org"}
+	if err := s.AddArticleEngine(e); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddArticleEngine(e); !errors.Is(err, ErrExists) {
+		t.Errorf("added twice = %v", err)
+	}
+	if err := s.RecordEngineTaking("central", 12, 3, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordEngineTaking("central", 5, 0, errors.New("it answered 502")); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.ArticleEngines()
+	if len(got) != 1 || got[0].After != 12 || got[0].TakenError != "it answered 502" || got[0].TakenOKAt == "" ||
+		got[0].Token != "v1:k:sealed" || got[0].TokenHint != "…abcd" {
+		t.Fatalf("engines = %+v", got)
+	}
+	if err := s.ChangeArticleEngine("central", "", "v1:k:other", "…wxyz"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ArticleEngines(); got[0].After != 12 || got[0].Token != "v1:k:other" || got[0].URL != "https://a.example.org" {
+		t.Errorf("a token changed = %+v", got[0])
+	}
+	if err := s.ChangeArticleEngine("central", "https://a.example.org", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ArticleEngines(); got[0].After != 12 {
+		t.Errorf("the same address = %+v, want the number kept", got[0])
+	}
+	if err := s.ChangeArticleEngine("central", "https://b.example.org", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ArticleEngines(); got[0].After != 0 || got[0].URL != "https://b.example.org" || got[0].Token != "v1:k:other" {
+		t.Errorf("another address = %+v, want the number from none", got[0])
+	}
+	if err := s.PauseArticleEngine("central", "ana@example.org"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.ArticleEngines(); got[0].PausedAt == "" || got[0].PausedBy != "ana@example.org" {
+		t.Errorf("paused = %+v", got[0])
+	}
+	if err := s.ResumeArticleEngine("central"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveArticleEngine("central"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RemoveArticleEngine("central"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removed twice = %v", err)
+	}
+}

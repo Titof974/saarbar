@@ -180,6 +180,14 @@ unconfirmed, since a model read it in prose.  An integration reading them names 
 `articles.public_report: true`, the Atom feed and the OSV records open to anyone, as the
 report does.
 
+To have one server read the articles for several, add it to each of the others as an
+**engine**, on the **settings** page under *the article watch*: a name, its address, and the
+token of its integration.  An engine is checked when added.  A server takes what each of its
+engines read at every reading, beside what its own model reads from its sources, matches it
+to its own branches and notifies as if it had read it.  An engine added notifies only of
+what it saw in the last seven days, so that you are not told its whole history.  To read
+with engines alone, pause or remove the sources.
+
 The model is the one the **settings** page gives *reading articles*: an Ollama on this
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See
 [Models](models.md).  Until one is set, the articles wait, pending.

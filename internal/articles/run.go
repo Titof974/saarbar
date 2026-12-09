@@ -15,6 +15,8 @@ type Settings struct {
 	Budget    Budget
 	// RatePerMinute bounds the requests a minute sent to the model; zero is none.
 	RatePerMinute int
+	// Engines are the other servers whose article feed is taken, a paused one left out.
+	Engines []Engine
 }
 
 // defaultPeriod is how often the sources are read when the settings give no period.

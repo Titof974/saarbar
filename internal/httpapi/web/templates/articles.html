@@ -2,9 +2,10 @@
 <p class="page-intro">Security articles reporting a package a branch installs as affected, often before any database records it.
 {{- with .Repository}} Showing {{.}}{{with $.Branch}}/<span class="mono">{{.}}</span>{{end}} only: <a href="/articles">every branch</a>.{{end}}</p>
 <details class="about"><summary>How to read this page</summary>
-<p>{{with .Watch}}{{if .Enabled}}The sources {{range $i, $s := .Sources}}{{if $i}}, {{end}}{{$s}}{{end}} are read every {{every .Period}}.<br>
+<p>{{with .Watch}}{{if .Enabled}}{{if .Sources}}The sources {{range $i, $s := .Sources}}{{if $i}}, {{end}}{{$s}}{{end}} are read every {{every .Period}}.<br>
 {{if .Prefilter}}An article that names a package some branch installs{{else}}Every new article{{end}} is read by {{.Extractor}}, and the packages it reports
-affected are matched against each branch's last check.<br>
+affected are matched against each branch's last check.<br>{{end}}
+{{- with .Engines}}What the {{if gt (len .) 1}}engines{{else}}engine{{end}} {{range $i, $e := .}}{{if $i}}, {{end}}{{$e}}{{end}} read is taken every {{every $.Watch.Period}}, and matched as if read here.<br>{{end}}
 Each check also matches what it installs against the articles already read: a package installed after its article was read is marked {{term "historical-intelligence" "historical intelligence"}}, and one since removed or upgraded is kept as no longer installed.<br>
 A match is {{term "confirmed" "unconfirmed"}}: no vulnerability database records it yet.<br>
 Each {{term "source" "source"}} is judged by its record, and articles telling one story count once, as one {{term "lineage" "lineage"}}.{{else}}The article watch is off.{{end}}{{end}}</p>
