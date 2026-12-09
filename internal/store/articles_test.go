@@ -131,3 +131,31 @@ func TestARefusedArticleStaysPending(t *testing.T) {
 		t.Errorf("refused article = %+v, %v", a, err)
 	}
 }
+
+func TestArticleMatchesKeepToTheScope(t *testing.T) {
+	s := open(t)
+	shop, err := s.AddProject("shop", "Shop", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, _ := s.EnsureRepository(shop.ID, "web", "https://git.example.org/web")
+	s.AddBranch(mine, "main", nil)
+	seed(t, s, "other", "main")
+	article, _ := s.AddArticle(Article{Source: "oss", GUID: "g", State: ArticlePending})
+	for _, repo := range []string{"web", "other"} {
+		b, _ := s.FindBranch(repo, "main")
+		if _, _, err := s.RecordArticleMatch(ArticleMatch{ArticleID: article, BranchID: b.ID,
+			Ecosystem: "npm", Package: "lodash", Version: "1.0.0"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A person holding a role on the shop project alone sees its match, and nobody's
+	// forgotten scope sees any.
+	seen, err := s.ArticleMatches(Within(shop.ID), ArticleMatchQuery{})
+	if err != nil || len(seen) != 1 || seen[0].Repository != "web" {
+		t.Errorf("matches within the project = %+v, %v", seen, err)
+	}
+	if none, _ := s.ArticleMatches(Scope{}, ArticleMatchQuery{}); len(none) != 0 {
+		t.Errorf("the zero scope sees %d matches", len(none))
+	}
+}
