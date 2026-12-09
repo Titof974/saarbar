@@ -743,7 +743,8 @@ form.new-project strong { margin-right: .5rem; }
 .model-tasks input[name="context"] { width: 7rem; }
 .model-tasks input[name="revision"] { width: 9rem; }
 .model-tasks input[name="keep_alive"] { width: 6rem; }
-.model-tasks .keep-alive { display: flex; align-items: center; gap: .3rem; font-size: var(--text-sm); color: var(--muted); }
+.model-tasks input[name="parallel"] { width: 4rem; }
+.model-tasks .keep-alive, .model-tasks .at-once { display: flex; align-items: center; gap: .3rem; font-size: var(--text-sm); color: var(--muted); }
 .model-tasks .keep-alive[hidden] { display: none; }
 /* OpenRouter's upstream providers: a list to tick under the other options, one a line. */
 .model-tasks fieldset.upstreams { flex-basis: 100%; margin: 0; padding: 0; border: 0; min-width: 0; font-size: var(--text-sm); }

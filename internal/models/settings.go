@@ -272,6 +272,9 @@ func (r *Registry) SetTask(task string, in TaskInput, by string) error {
 	if err := checkKeepAlive(task, p, o); err != nil {
 		return err
 	}
+	if err := checkParallel(task, o); err != nil {
+		return err
+	}
 	fallbacks, err := checkFallbacks(task, in.Fallbacks)
 	if err != nil {
 		return err

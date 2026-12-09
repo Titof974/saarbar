@@ -41,6 +41,16 @@ func (x *Reader) Extract(ctx context.Context, article string) (store.Extraction,
 	return m.Extract(ctx, article)
 }
 
+// Parallel is how many articles the current model reads at once: one without a model.
+func (x *Reader) Parallel() int {
+	if m, ok := x.current().(interface{ Parallel() int }); ok {
+		return m.Parallel()
+	}
+	return 1
+}
+
+func (x *Reader) current() articles.Extractor { m, _, _ := x.r.current(); return m }
+
 // Answerer stands in for the model that answers questions.
 type Answerer struct{ r *Registry }
 

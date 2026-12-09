@@ -60,6 +60,14 @@ A provider is a server that runs models.  **add a provider** opens a dialog with
   only one provider serves, as many free ones are, has nothing to choose between.  Another
   server, LM Studio, vLLM or llama-server, has no upstream providers, and lists none.
 
+Reading articles and answering questions show **at once**: how many calls the task's model
+answers at the same time, 1 unless set.  A server that runs several requests together, such
+as vLLM, llama-server started with `--parallel`, LM Studio with parallel requests on,
+Ollama with `OLLAMA_NUM_PARALLEL`, or a cloud API, reads that many articles at once; one
+that answers a single request at a time only queues the others, so leave it at 1.  The
+number holds the task's fallbacks too.  The rate a minute on the article watch still spaces
+the requests out.
+
 **test** asks the provider which models it serves, which shows that it answers and that its
 key is taken.  A provider some task uses, or falls back on, cannot be removed until the task
 is given another.

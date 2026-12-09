@@ -30,9 +30,18 @@ const (
 // pace holds a request to the model back until the gap since the last one has passed, so
 // that a provider bounding the requests a minute, as a free model's does, is not refused,
 // and longer after a refusal.  The last request is kept across cycles, ingestions and the
-// readings asked for at once, which may run beside a cycle, so that none bursts.  It
-// answers the context's error when the context ends first.
-func (w *Watcher) pace(ctx context.Context, gap time.Duration) error {
+// readings asked for at once, which may run beside a cycle, so that none bursts.  Requests
+// pass it one after another, each the last once let go, so that readings at once start no
+// closer together than the rate allows.  It answers what takes its place back when nothing
+// was asked after all, for want of a model, or the context's error when it ends first.
+func (w *Watcher) pace(ctx context.Context, gap time.Duration) (unasked func(), err error) {
+	turn := w.turn()
+	select {
+	case turn <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-turn }()
 	w.paceMu.Lock()
 	gap = max(gap, w.backoff)
 	var d time.Duration
@@ -41,21 +50,42 @@ func (w *Watcher) pace(ctx context.Context, gap time.Duration) error {
 	}
 	wait := w.wait
 	w.paceMu.Unlock()
-	if d <= 0 {
-		return nil
+	if d > 0 {
+		if wait == nil {
+			wait = sleep
+		}
+		if err := wait(ctx, d); err != nil {
+			return nil, err
+		}
 	}
-	if wait == nil {
-		wait = sleep
-	}
-	return wait(ctx, d)
+	w.paceMu.Lock()
+	defer w.paceMu.Unlock()
+	before, at := w.asked, time.Now()
+	w.asked = at
+	return func() {
+		w.paceMu.Lock()
+		defer w.paceMu.Unlock()
+		if w.asked.Equal(at) {
+			w.asked = before
+		}
+	}, nil
+}
+
+// turn is what requests pass pace through one at a time, made at the first.
+func (w *Watcher) turn() chan struct{} {
+	w.turnOnce.Do(func() { w.turns = make(chan struct{}, 1) })
+	return w.turns
 }
 
 // sent records a request to the model, and whether the server refused it for now, which
-// lengthens the wait before the next.
+// lengthens the wait before the next.  A reading that ends after a later one began leaves
+// the later one the last.
 func (w *Watcher) sent(at time.Time, refused bool) {
 	w.paceMu.Lock()
 	defer w.paceMu.Unlock()
-	w.asked = at
+	if at.After(w.asked) {
+		w.asked = at
+	}
 	switch {
 	case !refused:
 		w.backoff = 0
