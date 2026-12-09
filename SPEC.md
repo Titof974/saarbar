@@ -293,7 +293,7 @@ embedded by kind of object; the searches by meaning, by result, and how long the
 the messages sent, by kind (check, advisory, article, exploited, change, digest, escalation,
 test), medium and result;
 the feed readings, by family and result; the matchings of inventories against the articles
-already read, by trigger (check, reconcile) and result, how long they took, the packages
+already read, by trigger (check, start, period, manual) and result, how long they took, the packages
 they matched and the matches they found by origin; and the requests answered, by status
 code.
 
@@ -591,6 +591,20 @@ so that they stay current; a match whose package was removed, or changed to a ve
 of the range, stays as history, `current: false`, and is no longer notified.  The message
 of a match found in the articles already read says so, with the article's publication date
 and the detection date.
+
+A reconciliation matches, branch by branch, every inventory not yet matched against the
+whole index: never matched, matched as an earlier check's, or against fewer packages than
+the index now holds.  It recovers what a failed or interrupted matching, or an article read
+while its own matching failed, left behind, and rebuilds the index first where it lacks an
+article read.  It runs as the server starts, unless
+`articles.retrospective.reconcile_on_startup` is false, then every day, or the period set,
+from an hour to a week.  The first reconciliation to complete records its matches without
+notifying them, and so do the checks until it has: an upgrade records the history the
+articles already read hold rather than sending it at once.  Interrupted, it goes on from the
+branches it had yet to match.  `articles.retrospective.enabled: false` turns the matching of
+inventories and the reconciliation off, `notify: false` records their matches without
+notifying them, and `batch_size` bounds the packages, or branches, read at once, 500 unless
+set.
 
 ## Source families
 

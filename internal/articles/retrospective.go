@@ -49,7 +49,12 @@ func (m *Matcher) MatchInventory(ctx context.Context, checkID int64, b store.Bra
 		return nil
 	}
 	started := time.Now()
-	err := m.matchBranch(ctx, b.ID, checkID, store.OriginInventory, !settings.Notify)
+	// Until a reconciliation has completed, what a check finds is part of the history it
+	// records quietly.
+	silent, err := m.quiet(settings)
+	if err == nil {
+		err = m.matchBranch(ctx, b.ID, checkID, store.OriginInventory, silent)
+	}
 	m.ran("check", started, err)
 	return err
 }

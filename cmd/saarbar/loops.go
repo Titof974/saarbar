@@ -19,6 +19,7 @@ func (s *subsystems) loops() []func(context.Context) {
 		s.watchAdvisories,
 		s.watchExploitation,
 		s.watchArticles,
+		s.reconcileArticles,
 		s.runResearch,
 		s.buildThreatGraph,
 		s.recorder.Run,
@@ -73,6 +74,15 @@ func (s *subsystems) watchArticles(ctx context.Context) {
 	}
 	s.log.Info("watching articles, as the settings page keeps them", "extractor", s.articleWatch.Extractor.Name())
 	s.articleWatch.Run(ctx)
+}
+
+// reconcileArticles matches, on a period, the inventories a failed or interrupted matching
+// left behind against the articles already read, and on the first start all of them.
+func (s *subsystems) reconcileArticles(ctx context.Context) {
+	r := s.cfg.Articles.Retrospective
+	s.log.Info("reconciling the inventories with the articles read", "on_startup", r.OnStartup(),
+		"batch_size", s.matcher.BatchSize)
+	s.matcher.Run(ctx)
 }
 
 func (s *subsystems) runResearch(ctx context.Context) {

@@ -129,3 +129,68 @@ func (s *Store) RefreshArticleMatches(branchID, checkID int64) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// Stale is a branch whose inventory has yet to be matched against the articles already
+// read, and the check whose inventory it is.
+type Stale struct {
+	BranchID, CheckID int64
+}
+
+// StaleBranches returns, by branch, at most limit of the branches checked on a period and
+// not disabled whose last succeeded check's inventory was not matched against the index up
+// to the mark: never matched, matched as another check's, or against fewer packages.  Only
+// the branches after the one given are answered.
+func (s *Store) StaleBranches(mark, after int64, limit int) ([]Stale, error) {
+	where, args := sourceFilter(Monitored)
+	return queryAll(s.db, func(row rowScanner) (Stale, error) {
+		var st Stale
+		err := row.Scan(&st.BranchID, &st.CheckID)
+		return st, err
+	}, `SELECT b.id, c.id FROM branch b
+		JOIN repository p ON p.id = b.repository_id
+		JOIN check_run c ON c.id = `+latestSucceeded+`
+		LEFT JOIN branch_reconciliation r ON r.branch_id = b.id
+		WHERE b.id > ? AND b.disabled_at IS NULL AND p.disabled_at IS NULL AND c.inventory_id IS NOT NULL
+			AND (r.branch_id IS NULL OR r.check_run_id != c.id OR r.package_mark < ?)`+where+`
+		ORDER BY b.id LIMIT ?`, append(append([]any{after, mark}, args...), limit)...)
+}
+
+// RetrospectiveState is how the reconciliation of the inventories with the articles already
+// read last went.
+type RetrospectiveState struct {
+	BootstrappedAt string `json:"bootstrapped_at,omitempty"`
+	LastSuccessAt  string `json:"last_success_at,omitempty"`
+	LastRunAt      string `json:"last_run_at,omitempty"`
+	LastError      string `json:"last_error,omitempty"`
+}
+
+// Retrospective returns how the reconciliation last went, the zero value before any.
+func (s *Store) Retrospective() (RetrospectiveState, error) {
+	var st RetrospectiveState
+	var boot, success, run sql.NullString
+	err := s.db.QueryRow(`SELECT bootstrapped_at, last_success_at, last_run_at, last_error
+		FROM retrospective_state WHERE id = 1`).Scan(&boot, &success, &run, &st.LastError)
+	if errors.Is(err, sql.ErrNoRows) {
+		return RetrospectiveState{}, nil
+	}
+	st.BootstrappedAt, st.LastSuccessAt, st.LastRunAt = boot.String, success.String, run.String
+	return st, err
+}
+
+// RecordReconciliation records a reconciliation that ended: one that completed is the
+// first, when none did before, and the last success; one that failed says why.
+func (s *Store) RecordReconciliation(cause error) error {
+	now := Now()
+	if cause != nil {
+		_, err := s.db.Exec(`INSERT INTO retrospective_state (id, last_run_at, last_error) VALUES (1, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET last_run_at = excluded.last_run_at, last_error = excluded.last_error`,
+			now, cause.Error())
+		return err
+	}
+	_, err := s.db.Exec(`INSERT INTO retrospective_state (id, bootstrapped_at, last_success_at, last_run_at, last_error)
+		VALUES (1, ?, ?, ?, '')
+		ON CONFLICT (id) DO UPDATE SET bootstrapped_at = coalesce(bootstrapped_at, excluded.bootstrapped_at),
+			last_success_at = excluded.last_success_at, last_run_at = excluded.last_run_at, last_error = ''`,
+		now, now, now)
+	return err
+}

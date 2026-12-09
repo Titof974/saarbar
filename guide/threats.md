@@ -141,7 +141,10 @@ installed against the articles already read, without asking the model anything: 
 added or changed after its article was read is reported then, marked **historical
 intelligence** on the page and in the message, with the date the article was published and
 the date it was found.  A match whose package was removed or upgraded out of the range is
-kept as history, no longer current, and no longer notified.
+kept as history, no longer current, and no longer notified.  A reconciliation, as the
+server starts and then every day, finds what a failed matching missed; the first one after
+an upgrade records the history the articles hold without notifying it.  See
+`articles.retrospective` in `config.example.yaml`.
 
 **weekly report**, `/reports/weekly`, sums up a week of articles, Monday to Monday in UTC:
 how many were seen and read against the week before, the packages they reported that your

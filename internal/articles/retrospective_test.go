@@ -40,9 +40,13 @@ func npm(name, version string) store.Package {
 	return store.Package{Ecosystem: "npm", Name: name, Version: version, SourcePath: "package-lock.json"}
 }
 
+// retrospective is a matcher of the setup's branch, past its first reconciliation.
 func retrospective(t *testing.T) (*Matcher, *store.Store, *recorder) {
 	t.Helper()
 	w, s, _, _, rec := setup(t)
+	if err := s.RecordReconciliation(nil); err != nil {
+		t.Fatal(err)
+	}
 	return &Matcher{Store: s, Notifier: rec, Log: w.Log}, s, rec
 }
 

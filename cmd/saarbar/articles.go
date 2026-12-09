@@ -2,11 +2,14 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/config"
 	"github.com/canarytech-io/saarbar/internal/httpapi"
+	"github.com/canarytech-io/saarbar/internal/metrics"
+	"github.com/canarytech-io/saarbar/internal/notify"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -58,6 +61,18 @@ func articleDrift(cfg *config.Config, kept articles.Settings, sources []store.Ar
 			a.Period, kept.Period))
 	}
 	return out
+}
+
+// newMatcher builds what matches the articles read with the inventories, both ways, as
+// articles.retrospective configures it.
+func newMatcher(cfg *config.Config, db *store.Store, notifier *notify.Notifier, counted *metrics.Set,
+	log *slog.Logger) *articles.Matcher {
+	r := cfg.Articles.Retrospective
+	m := &articles.Matcher{Store: db, Notifier: notifier, BatchSize: r.BatchSize,
+		ReconcileOnStart: r.OnStartup(), Log: log, Metrics: counted}
+	configured := articles.Retrospective{Enabled: r.On(), Notify: r.Notified(), Period: r.Period()}
+	m.Settings = func() articles.Retrospective { return configured }
+	return m
 }
 
 // buildArticleWatch builds the article watch, which reads what the settings keep at each
