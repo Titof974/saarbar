@@ -481,8 +481,17 @@ the rate, `rate_per_minute`.
 `POST /v1/settings/articles/sources` adds a source, answering 201, 400 for a name or an
 address refused and 409 for a name already kept; `PATCH` and `DELETE
 /v1/settings/articles/sources/{name}` change one, by its `url` or `paused`, and remove it.
-Every change is recorded in the audit log, kind `articles`.  An address makes the server
-call any host, a private one included, which is why only an admin may give one.
+`POST /v1/settings/articles/engines` adds an engine, `name`, `url` and `token`, once its
+feed answers to the token, answering 201, 400 for a name, an address or a token refused and
+409 for a name already kept; a token where the server has no secret key is refused.
+`PATCH` and `DELETE /v1/settings/articles/engines/{name}` change one, by its `url`, its
+`token`, checked again with what is kept, or `paused`, and remove it, the articles taken
+from it staying; another address starts again from the first reading, the numbers being
+another server's.  The settings answer each engine with the last four characters of its
+token, when it is at least sixteen long, and how its last taking went.
+Every change is recorded in the audit log, kind `articles`, never with a token.  An address
+makes the server call any host, a private one included, which is why only an admin may
+give one.
 
 An article is recorded when first seen and is read by the model once.  The first reading of
 a source reads the articles published in the last three days and records the older ones as
@@ -1562,6 +1571,23 @@ of the 50 records most recently modified, newest first, each entry identified an
 its OSV record's address, titled by its identifier, or `Unnamed vulnerability` when its
 articles give none, and the packages it affects, categorised by its severity, summarised by
 its summary, and linking to its articles.
+
+Beside its own model reading the sources, a server takes what other servers' models read:
+its *engines*, each another saarbar named on the settings page by a name, its address and
+the token of an integration it accepts on `GET /v1/feed/articles`, sealed under the secret
+key as a model's key is, and never answered.  At each reading, after the sources, it asks
+each engine not paused for the readings after the last number it took from it, page after
+page while more wait, and keeps the number after each page, so that a page failing costs
+only itself and the next reading asks again from there; an engine failing leaves the others
+be.  Each article is recorded under its source and guid, once, keeping when it was first
+seen there, as read by the model that read it there and with the evidence that joins it to
+others, and is then grouped into families as one read here is.  An article reporting a
+vulnerability that the engine saw within the last seven days is matched to this server's
+branches and notified as one read here is; an older one is kept without, so that an engine
+added does not notify of its whole history.  An article read there again is taken again.
+Each engine records when it was last taken from, how many articles that took, and why it
+failed, as a source does.  A server reading with engines alone pauses or removes its
+sources.  Migration `0039` adds `article_engine`.
 
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is

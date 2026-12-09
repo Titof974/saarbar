@@ -86,6 +86,9 @@ type Watcher struct {
 	// Similar tells how alike two articles' accounts are, by their embeddings; nil when
 	// none are made, and families are grouped without it.
 	Similar func(a, b int64) (float64, bool)
+	// EngineHTTP reaches the engines, the other servers whose article feed is taken; nil,
+	// the default client.
+	EngineHTTP *http.Client
 
 	// mu keeps a cycle and an ingestion from running at once, the budget being theirs.
 	mu sync.Mutex
@@ -147,6 +150,14 @@ func (w *Watcher) Poll(ctx context.Context) error {
 			return ctx.Err()
 		}
 		failures = append(failures, err)
+	}
+	for _, e := range settings.Engines {
+		if err := w.follow(ctx, e); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			failures = append(failures, fmt.Errorf("engine %s: %w", e.Name, err))
+		}
 	}
 	if err := w.group(); err != nil {
 		failures = append(failures, fmt.Errorf("grouping the articles into families: %w", err))

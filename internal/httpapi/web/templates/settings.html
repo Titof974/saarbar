@@ -147,7 +147,7 @@ reads them is the one reading articles uses, above.</p>
     <button type="button" class="remove-source btn destructive">remove</button></td>
 </tr>
 {{else}}
-<tr><td colspan="6" class="muted">The article watch is off: no source is read.  Add one below to start it, without a restart.</td></tr>
+<tr><td colspan="6" class="muted">{{if $.Articles.Engines}}No source: only the engines below read for this server.{{else}}The article watch is off: no source is read.  Add one below, or an engine, to start it, without a restart.{{end}}</td></tr>
 {{end}}
 </tbody>
 </table></div>
@@ -159,6 +159,44 @@ reads them is the one reading articles uses, above.</p>
 <p class="muted inset">Adding reads the feed once, and refuses an address that answers no RSS or Atom.  A source's name keys
 its record, so it is fixed once added.  Removing keeps the articles read and the record: adding the name again carries on
 with them.  Every change is in the audit log, with who made it.</p>
+<h3 class="sub-title">Engines <span class="muted">other saarbar servers whose articles are taken; a change applies at the next reading</span></h3>
+<div class="wrap inset scrolls wide"><table class="grid article-sources article-engines">
+<thead><tr><th>Engine</th><th>Address</th><th>State</th><th>Last taken</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Engines}}
+<tr class="article-engine{{if .PausedAt}} paused{{end}}" data-engine="{{.Name}}" data-url="{{.URL}}" data-paused="{{if .PausedAt}}true{{else}}false{{end}}">
+  <td><b>{{.Name}}</b>
+    <div class="muted">{{with .TokenHint}}token …{{.}}{{else}}{{if .Token}}a token{{else}}no token{{end}}{{end}}, reading {{.After}}</div></td>
+  <td class="mono source-url engine-url">{{.URL}}</td>
+  <td>{{if .PausedAt}}<span class="source-state paused">paused</span><div class="muted">by {{.PausedBy}}, <time datetime="{{.PausedAt}}">{{.PausedAt}}</time></div>
+    {{- else if .TakenError}}<span class="source-state failing">failing</span>
+    {{- else if .TakenAt}}<span class="source-state reading">taken</span>
+    {{- else}}<span class="source-state">not taken yet</span>{{end}}</td>
+  <td class="source-read">{{if .TakenError}}<span class="failed">{{.TakenError}}</span>
+    <div class="muted">{{with .TakenOKAt}}last taken well <time datetime="{{.}}">{{.}}</time>{{else}}never taken well{{end}}</div>
+    {{- else if .TakenAt}}<time datetime="{{.TakenAt}}">{{.TakenAt}}</time><div class="muted">{{.TakenItems}} article{{if ne .TakenItems 1}}s{{end}} taken</div>
+    {{- else}}<span class="muted">—</span>{{end}}</td>
+  <td class="action"><button type="button" class="pause-engine btn">{{if .PausedAt}}resume{{else}}pause{{end}}</button>
+    <button type="button" class="edit-engine btn">edit</button>
+    <button type="button" class="remove-engine btn destructive">remove</button></td>
+</tr>
+{{else}}
+<tr><td colspan="5" class="muted">No engine: only this server's own model reads, the sources above.</td></tr>
+{{end}}
+</tbody>
+</table></div>
+<form id="add-engine" class="form-inline add-source">
+  <label>name <input name="name" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autocomplete="off" spellcheck="false" required placeholder="central"></label>
+  <label class="grow">address <input name="url" class="mono" type="url" autocomplete="off" spellcheck="false" required placeholder="https://articles.example.org"></label>
+  <label>token <input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="its integration's"></label>
+  <button type="submit" class="btn">add an engine</button>
+</form>
+<p class="muted inset">An engine is another saarbar whose model reads articles: what it read is taken at each reading,
+beside the sources above, and matched to this server's branches as if read here, with no model asked.  It gives this
+server an integration's token accepted on <code>GET /v1/feed/articles</code>, which is checked when added and kept
+sealed{{if not $.Encryption}}, once the server has a secret key: until then, only an engine asking for no token can be
+added{{end}}.  An engine added notifies of what it saw in the last seven days only.  To have only engines read, pause
+or remove the sources.</p>
 </section>
 {{end}}
 <dialog id="provider-setter" class="modal" aria-labelledby="provider-title" data-encryption="{{.Encryption}}">

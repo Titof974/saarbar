@@ -34,6 +34,9 @@ type ArticleKeeper interface {
 	AddSource(ctx context.Context, in articles.SourceInput, by string) error
 	ChangeSource(ctx context.Context, name string, in articles.SourceInput, by string) error
 	RemoveSource(name string) error
+	AddEngine(ctx context.Context, in articles.EngineInput, by string) error
+	ChangeEngine(ctx context.Context, name string, in articles.EngineInput, by string) error
+	RemoveEngine(name string) error
 }
 
 // ArticlesAnswer is what the article watch read and matched.
@@ -47,9 +50,11 @@ type ArticlesAnswer struct {
 
 // ArticleWatchState says whether the article watch runs, and how.
 type ArticleWatchState struct {
-	Enabled   bool     `json:"enabled"`
-	Period    string   `json:"period,omitempty"`
-	Sources   []string `json:"sources,omitempty"`
+	Enabled bool     `json:"enabled"`
+	Period  string   `json:"period,omitempty"`
+	Sources []string `json:"sources,omitempty"`
+	// Engines are the other servers whose articles are taken, a paused one left out.
+	Engines   []string `json:"engines,omitempty"`
 	Extractor string   `json:"extractor,omitempty"`
 	Prefilter bool     `json:"prefilter,omitempty"`
 }
@@ -108,11 +113,14 @@ func (s *Server) articles(w http.ResponseWriter, r *http.Request) (ArticlesAnswe
 			s.fail(w, http.StatusInternalServerError, err)
 			return ArticlesAnswer{}, false
 		}
-		if len(kept.Sources) > 0 {
+		if len(kept.Sources) > 0 || len(kept.Engines) > 0 {
 			answer.Watch = ArticleWatchState{Enabled: true, Period: kept.Period.String(),
 				Extractor: a.Extractor.Name(), Prefilter: kept.Prefilter}
 			for _, src := range kept.Sources {
 				answer.Watch.Sources = append(answer.Watch.Sources, src.Name)
+			}
+			for _, e := range kept.Engines {
+				answer.Watch.Engines = append(answer.Watch.Engines, e.Name)
 			}
 		}
 	}
@@ -146,7 +154,7 @@ func (s *Server) handleArticlesDashboard(w http.ResponseWriter, r *http.Request)
 		Branch: r.URL.Query().Get("branch"), pageHead: s.pageHead(),
 		CanRead: callerOf(r).admin && s.ArticleWatch != nil && s.ArticleWatch.Reader != nil}
 	if !answer.Watch.Enabled {
-		view.Warning = "The article watch is off: no source is read.  An admin adds one on the settings page."
+		view.Warning = "The article watch is off: no source is read and no engine taken from.  An admin adds one on the settings page."
 	}
 	s.render(w, r, "articles.html", view)
 }

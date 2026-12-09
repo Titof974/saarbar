@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/articles"
 )
 
 // feedLimit and maxFeedLimit bound how many articles one request of the feed answers.
@@ -14,33 +14,12 @@ const (
 	maxFeedLimit = 500
 )
 
-// FeedArticle is an article as the feed gives it: where it was found, what the model read
-// in it, and what tells it derived from another, so that the server that takes it joins it
-// to the others as this one does.  Its text is not given.
-type FeedArticle struct {
-	// Seq numbers the reading: the feed is followed by the last one taken.
-	Seq       int64  `json:"seq"`
-	Source    string `json:"source"`
-	GUID      string `json:"guid"`
-	URL       string `json:"url,omitempty"`
-	Title     string `json:"title,omitempty"`
-	Published string `json:"published,omitempty"`
-	SeenAt    string `json:"seen_at"`
-	Extractor string `json:"extractor,omitempty"`
-	Prompt    string `json:"prompt,omitempty"`
-	store.Extraction
-	Fingerprint string   `json:"fingerprint,omitempty"`
-	Sketch      []uint32 `json:"sketch,omitempty"`
-	Links       []string `json:"links,omitempty"`
-}
-
-// ArticleFeed is one page of the feed: the articles read after the number asked, Next the
-// number to ask for next, and More whether more were read already.
-type ArticleFeed struct {
-	Articles []FeedArticle `json:"articles"`
-	Next     int64         `json:"next"`
-	More     bool          `json:"more"`
-}
+// FeedArticle and ArticleFeed are the feed's article and page, as the server following
+// it reads them.
+type (
+	FeedArticle = articles.FeedArticle
+	ArticleFeed = articles.FeedPage
+)
 
 // feedNumber reads a whole number of the query, def when it is not given.
 func feedNumber(r *http.Request, name string, def, least, most int64) (int64, error) {

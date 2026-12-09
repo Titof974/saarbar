@@ -80,27 +80,27 @@ func addArticleSource(db interface {
 
 // ChangeArticleSource gives a source another address.
 func (s *Store) ChangeArticleSource(name, url string) error {
-	return s.oneSource(`UPDATE article_source SET url = ? WHERE name = ?`, url, name)
+	return s.oneChange(`UPDATE article_source SET url = ? WHERE name = ?`, url, name)
 }
 
 // PauseArticleSource stops reading a source, recording by whom.
 func (s *Store) PauseArticleSource(name, by string) error {
-	return s.oneSource(`UPDATE article_source SET paused_by = ?, paused_at = ? WHERE name = ?`, by, Now(), name)
+	return s.oneChange(`UPDATE article_source SET paused_by = ?, paused_at = ? WHERE name = ?`, by, Now(), name)
 }
 
 // ResumeArticleSource reads a paused source again.
 func (s *Store) ResumeArticleSource(name string) error {
-	return s.oneSource(`UPDATE article_source SET paused_by = '', paused_at = '' WHERE name = ?`, name)
+	return s.oneChange(`UPDATE article_source SET paused_by = '', paused_at = '' WHERE name = ?`, name)
 }
 
 // RemoveArticleSource stops keeping a source.  The articles read from it stay, with its
 // record: a source added again under the name carries on with them.
 func (s *Store) RemoveArticleSource(name string) error {
-	return s.oneSource(`DELETE FROM article_source WHERE name = ?`, name)
+	return s.oneChange(`DELETE FROM article_source WHERE name = ?`, name)
 }
 
-// oneSource runs a change of one source, ErrNotFound when it names none.
-func (s *Store) oneSource(query string, args ...any) error {
+// oneChange runs a change of one row, ErrNotFound when it names none.
+func (s *Store) oneChange(query string, args ...any) error {
 	res, err := s.db.Exec(query, args...)
 	if err != nil {
 		return err

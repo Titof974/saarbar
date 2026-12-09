@@ -164,3 +164,23 @@ func TestTheSettingsPageRulesHowInventoriesAreMatched(t *testing.T) {
 		t.Errorf("the matcher reads %+v, not the page's", got)
 	}
 }
+
+// The engines' tokens are sealed under the server's secret key, and none is kept without one.
+func TestTheEnginesTokensTakeTheSecretKey(t *testing.T) {
+	for _, key := range []string{"", "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="} {
+		db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		cfg := &config.Config{}
+		cfg.Secrets.Key = key
+		s, err := watchBuilt(t, cfg, db, &bytes.Buffer{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sealer := s.api.ArticleWatch.Kept.(articles.Kept).Sealer; (sealer != nil) != (key != "") {
+			t.Errorf("with the key %q, the sealer = %v", key, sealer)
+		}
+	}
+}

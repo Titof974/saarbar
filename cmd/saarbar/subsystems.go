@@ -359,6 +359,9 @@ func newArticleWatch(cfg *config.Config, db *store.Store, notifier *notify.Notif
 	for _, src := range cfg.Articles.Sources {
 		w.Sources = append(w.Sources, articles.Source{Name: src.Name, URL: src.URL})
 	}
+	// An engine is another saarbar an admin names on the settings page, usually on the same
+	// network, as a model's provider is: it is reached directly.
+	w.EngineHTTP = &http.Client{Timeout: 2 * time.Minute}
 	if cfg.Articles.Browser != "" {
 		// The browser service is this deployment's own, on its network: it is reached
 		// directly, and refuses the inside itself for what it fetches.  A challenge to wait
