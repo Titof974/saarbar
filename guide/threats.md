@@ -136,6 +136,13 @@ articles read; `GET /v1/articles` answers the same.  An admin's **read** button 
 pending or failed article has the model read it at once, rather than at the next reading,
 `POST /v1/articles/{id}/read` by the API.
 
+An article goes on being matched after it is read.  Each check matches what it found
+installed against the articles already read, without asking the model anything: a package
+added or changed after its article was read is reported then, marked **historical
+intelligence** on the page and in the message, with the date the article was published and
+the date it was found.  A match whose package was removed or upgraded out of the range is
+kept as history, no longer current, and no longer notified.
+
 **weekly report**, `/reports/weekly`, sums up a week of articles, Monday to Monday in UTC:
 how many were seen and read against the week before, the packages they reported that your
 branches install, the vulnerabilities the most independent sources reported, the packages

@@ -243,17 +243,21 @@ func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
 }
 
 // RecordArticleMatch stores a package an article reports affected on a branch, and reports
-// whether it is new.
+// whether it is new.  A match made before keeps how and when it was first made.
 func (s *Store) RecordArticleMatch(m ArticleMatch) (int64, bool, error) {
 	var check any
 	if m.CheckID != 0 {
 		check = m.CheckID
 	}
+	origin := m.Origin
+	if origin == "" {
+		origin = OriginArticle
+	}
 	res, err := s.db.Exec(`INSERT INTO article_match (article_id, branch_id, check_run_id,
-		ecosystem, package, version, source_path, fixed_version, undetermined, matched_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+		ecosystem, package, version, source_path, fixed_version, undetermined, matched_at, origin)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 		m.ArticleID, m.BranchID, check, m.Ecosystem, m.Package, m.Version, m.SourcePath,
-		nullable(m.FixedVersion), m.Undetermined, Now())
+		nullable(m.FixedVersion), m.Undetermined, Now(), origin)
 	if err != nil {
 		return 0, false, err
 	}
@@ -275,11 +279,11 @@ type ArticleMatchQuery struct {
 }
 
 // ArticleMatches returns the article matches of the scope's branches, most recent first,
-// each with its article.
+// each with its article, and whether the branch's last succeeded check still installs it.
 func (s *Store) ArticleMatches(scope Scope, q ArticleMatchQuery) ([]ArticleMatch, error) {
 	query := `SELECT m.id, m.article_id, m.branch_id, p.name, b.name, coalesce(m.check_run_id, 0),
 		m.ecosystem, m.package, m.version, m.source_path, coalesce(m.fixed_version, ''),
-		m.undetermined, m.matched_at
+		m.undetermined, m.matched_at, m.origin, coalesce(m.check_run_id = ` + latestSucceeded + `, 0)
 		FROM article_match m
 		JOIN branch b ON b.id = m.branch_id
 		JOIN repository p ON p.id = b.repository_id
@@ -311,7 +315,7 @@ func (s *Store) ArticleMatches(scope Scope, q ArticleMatchQuery) ([]ArticleMatch
 		var m ArticleMatch
 		err := row.Scan(&m.ID, &m.ArticleID, &m.BranchID, &m.Repository, &m.Branch,
 			&m.CheckID, &m.Ecosystem, &m.Package, &m.Version, &m.SourcePath, &m.FixedVersion,
-			&m.Undetermined, &m.MatchedAt)
+			&m.Undetermined, &m.MatchedAt, &m.Origin, &m.Current)
 		return m, err
 	}, query, args...)
 	if err != nil {

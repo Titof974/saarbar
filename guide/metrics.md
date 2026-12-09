@@ -11,7 +11,8 @@ threat graph's size and freshness; and, counted since the start, the
 checks, the requests to a model (by task) with how long they took and the tokens they used,
 what a spent budget deferred, the questions retrieved for, the research campaigns, the
 embedding requests and the searches by meaning, the messages sent and
-their failures, the feed readings and the requests.  Labels
+their failures, the feed readings, the matchings of inventories against the articles
+already read and the requests.  Labels
 name a branch, a feed or a status, never an advisory or a user.
 
 Give a Prometheus server `auth.metrics_token`, accepted by

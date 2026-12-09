@@ -82,6 +82,11 @@ type articleView struct {
 	Article store.Article
 	Matches []store.ArticleMatch
 	URL     string
+	// Historical is set when the matches were found in the articles already read: the
+	// package was installed, or changed to an affected version, after the article was read.
+	Historical bool
+	// Detected is when the exposure was found, the day of the first match.
+	Detected string
 }
 
 const articleTextTemplate = `Unconfirmed: an article from {{.Article.Source}} reports a vulnerability in a package {{.Branch.Repository}} ({{.Branch.Name}}) installs.
@@ -92,7 +97,10 @@ No vulnerability database that Saarbar reads records it for this package yet. Th
 {{end}}{{with .Article.Summary}}{{.}}
 {{end}}Severity: {{or .Article.Severity "unknown"}}{{with .Article.IDs}} ({{range $i, $id := .}}{{if $i}}, {{end}}{{$id}}{{end}}){{end}}
 {{with exploitation .Article.Exploitation}}{{if kev $.Article.Exploitation}}Known exploited: {{end}}{{.}}
-{{end}}
+{{end}}{{if .Historical}}Detection: historical intelligence. The package was installed after the article was read.
+{{with day .Article.Published}}Published: {{.}}
+{{end}}{{with day .Detected}}Detected: {{.}}
+{{end}}{{end}}
 {{range .Matches}}  {{.Ecosystem}} {{.Package}} {{.Version}}{{with .SourcePath}} ({{.}}){{end}}{{with .FixedVersion}}; fixed in {{.}}{{end}}
 {{- if .Undetermined}}
     The article does not say clearly whether this version is affected: check it by hand.
@@ -106,7 +114,9 @@ const articleCardTemplate = `<b>Unconfirmed</b>: an article from {{.Article.Sour
 {{- with .Article.URL}}<br><a href="{{.}}">{{or $.Article.Title .}}</a>{{else}}{{with .Article.Title}}<br>{{.}}{{end}}{{end}}
 {{- with .Article.Summary}}<br>{{.}}{{end}}
 {{- "" }}<br>Severity: <font color="{{severityColor (or .Article.Severity "unknown")}}"><b>{{or .Article.Severity "unknown"}}</b></font>{{with .Article.IDs}} ({{range $i, $id := .}}{{if $i}}, {{end}}{{$id}}{{end}}){{end}}
-{{- with exploitation .Article.Exploitation}}<br>{{if kev $.Article.Exploitation}}<font color="{{kevColor}}"><b>Known exploited</b></font>: {{end}}{{.}}{{end}}<br>
+{{- with exploitation .Article.Exploitation}}<br>{{if kev $.Article.Exploitation}}<font color="{{kevColor}}"><b>Known exploited</b></font>: {{end}}{{.}}{{end}}
+{{- if .Historical}}<br><b>Detection</b>: historical intelligence. The package was installed after the article was read.
+{{- with day .Article.Published}}<br>Published: {{.}}{{end}}{{with day .Detected}}<br>Detected: {{.}}{{end}}{{end}}<br>
 {{- range .Matches}}<br>&nbsp;&nbsp;{{.Ecosystem}} {{.Package}} {{.Version}}{{with .SourcePath}} ({{.}}){{end}}{{with .FixedVersion}}; fixed in {{.}}{{end}}
 {{- if .Undetermined}}<br>&nbsp;&nbsp;&nbsp;&nbsp;The article does not say clearly whether this version is affected: check it by hand.{{end}}
 {{- end}}
@@ -119,6 +129,14 @@ var (
 
 func (n *Notifier) renderArticle(branch store.Branch, article store.Article, matches []store.ArticleMatch) Message {
 	v := articleView{Branch: branch, Article: article, Matches: matches}
+	for _, m := range matches {
+		if m.Historical() {
+			v.Historical = true
+		}
+		if v.Detected == "" || (m.MatchedAt != "" && m.MatchedAt < v.Detected) {
+			v.Detected = m.MatchedAt
+		}
+	}
 	if n.BaseURL != "" {
 		v.URL = strings.TrimRight(n.BaseURL, "/") + "/articles"
 	}
@@ -126,8 +144,12 @@ func (n *Notifier) renderArticle(branch store.Branch, article store.Article, mat
 	if r := []rune(title); len(r) > 80 {
 		title = string(r[:79]) + "…"
 	}
-	m := Message{Subject: fmt.Sprintf("[saarbar] %s/%s: unconfirmed, %s%s", branch.Repository, branch.Name,
-		exploitedSubject(article.Exploitation), cmp.Or(title, article.Source)),
+	historical := ""
+	if v.Historical {
+		historical = "historical, "
+	}
+	m := Message{Subject: fmt.Sprintf("[saarbar] %s/%s: unconfirmed, %s%s%s", branch.Repository, branch.Name,
+		historical, exploitedSubject(article.Exploitation), cmp.Or(title, article.Source)),
 		Event: Event{Kind: "article", Repository: branch.Repository, Branch: branch.Name, URL: v.URL,
 			Article: &article, ArticleMatches: matches}}
 	bare := fmt.Sprintf("An article from %s reports a vulnerability in a package %s (%s) installs.",

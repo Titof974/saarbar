@@ -59,6 +59,14 @@ type Checker struct {
 	// its product, and suppress.
 	VEXIssuers             []string
 	UntrustedRepositoryVEX bool
+	// Inventoried is given each inventory a check stored, to match it against the articles
+	// already read; nil, none is.
+	Inventoried Inventoried
+}
+
+// Inventoried matches the inventory a succeeded check stored.
+type Inventoried interface {
+	MatchInventory(ctx context.Context, checkID int64, b store.Branch) error
 }
 
 // trust says whose statements are authoritative, for a checkout or for an SBOM subject,
@@ -126,6 +134,14 @@ func (c *Checker) RunAt(ctx context.Context, checkID int64, b store.Branch, comm
 	c.Log.Info("check succeeded", "repository", b.Repository, "branch", b.Name, "check", checkID,
 		"findings", len(result.Findings), "packages", len(result.Packages), "revision", result.Revision)
 
+	if c.Inventoried != nil {
+		// The check stands whatever comes of it: what this matching misses, the next
+		// reconciliation finds.
+		if err := c.Inventoried.MatchInventory(ctx, checkID, b); err != nil {
+			c.Log.Error("matching the inventory against the articles read", "repository", b.Repository,
+				"branch", b.Name, "check", checkID, "err", err)
+		}
+	}
 	return c.notify(ctx, checkID, b)
 }
 

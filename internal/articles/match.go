@@ -18,8 +18,13 @@ import (
 type Matcher struct {
 	Store    *store.Store
 	Notifier Notifier
-	Log      *slog.Logger
-	Metrics  *metrics.Set // nil counts nothing
+	// Settings gives how inventories are matched against the articles already read, at
+	// each matching; nil, DefaultRetrospective.
+	Settings func() Retrospective
+	// BatchSize bounds how many packages of an inventory are matched at once; zero, 500.
+	BatchSize int
+	Log       *slog.Logger
+	Metrics   *metrics.Set // nil counts nothing
 }
 
 // matcher is the watch's Matcher, or one made of its own fields.
@@ -64,7 +69,7 @@ func (m *Matcher) MatchArticle(ctx context.Context, articleID int64, e store.Ext
 			if u.Disabled {
 				continue
 			}
-			match, tell, err := m.consider(articleID, e.IDs, p, u)
+			match, tell, err := m.consider(articleID, e.IDs, p, u, store.OriginArticle)
 			if err != nil {
 				return err
 			}
@@ -77,9 +82,10 @@ func (m *Matcher) MatchArticle(ctx context.Context, articleID int64, e store.Ext
 }
 
 // consider decides whether an article's package is matched on an installed package, and
-// records the match.  It answers the match, and whether the branch is to be told of it: a
-// match made before, or one repeating what an earlier article reported, is not.
-func (m *Matcher) consider(articleID int64, ids []string, p store.ArticlePackage, u store.Usage) (store.ArticleMatch, bool, error) {
+// records the match as made the way origin says.  It answers the match, its ID set when it
+// is new, and whether the branch is to be told of it: a match made before, or one repeating
+// what an earlier article reported, is not.
+func (m *Matcher) consider(articleID int64, ids []string, p store.ArticlePackage, u store.Usage, origin string) (store.ArticleMatch, bool, error) {
 	if !sameEcosystem(p.Ecosystem, u.Ecosystem) {
 		return store.ArticleMatch{}, false, nil
 	}
@@ -96,15 +102,18 @@ func (m *Matcher) consider(articleID int64, ids []string, p store.ArticlePackage
 		Repository: u.Repository, Branch: u.Branch, CheckID: u.CheckID,
 		Ecosystem: u.Ecosystem, Package: u.Name, Version: u.Version,
 		SourcePath: u.SourcePath, FixedVersion: p.Fixed,
-		Undetermined: undetermined || p.Ecosystem == ""}
+		Undetermined: undetermined || p.Ecosystem == "", Origin: origin, Current: true}
 	id, created, err := m.Store.RecordArticleMatch(match)
 	if err != nil || !created {
 		return match, false, err
 	}
-	match.ID = id
+	match.ID, match.MatchedAt = id, store.Now()
+	if origin != store.OriginArticle && m.Metrics != nil {
+		m.Metrics.RetrospectiveMatches.Inc(origin)
+	}
 	m.Log.Info("article matched", "article", articleID, "repository", u.Repository,
 		"branch", u.Branch, "package", u.Name, "version", u.Version,
-		"undetermined", match.Undetermined)
+		"undetermined", match.Undetermined, "origin", origin)
 	repeated, err := m.repeated(u, articleID, ids)
 	if err != nil {
 		return match, false, err
