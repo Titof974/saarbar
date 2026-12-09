@@ -70,7 +70,7 @@ func TestTheWeeklyReportOpensToAnyoneWhenConfigured(t *testing.T) {
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
-	for _, path := range []string{"/reports/weekly", "/static/app.css"} {
+	for _, path := range []string{"/reports/weekly", "/static/app.css", "/v1/feed/atom", "/v1/feed/osv/all.zip"} {
 		if res, _ := send(t, "GET", ts.URL+path, "", ""); res.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s closed = %d, want 401", path, res.StatusCode)
 		}
@@ -82,10 +82,15 @@ func TestTheWeeklyReportOpensToAnyoneWhenConfigured(t *testing.T) {
 		t.Fatalf("the public report = %d %s", res.StatusCode, raw)
 	}
 	publicOnly(t, "the public report", raw)
-	if res, _ := send(t, "GET", ts.URL+"/static/app.css", "", ""); res.StatusCode != http.StatusOK {
-		t.Errorf("its stylesheet = %d", res.StatusCode)
+	// What it lists comes as a feed and as OSV records, which a reader and a scanner ask
+	// for without a token; what the model read in each article does not.
+	for _, path := range []string{"/static/app.css", "/v1/feed/atom", "/v1/feed/osv/all.zip", "/v1/feed/osv/CVE-2026-10007"} {
+		if res, _ := send(t, "GET", ts.URL+path, "", ""); res.StatusCode != http.StatusOK {
+			t.Errorf("%s to a visitor = %d", path, res.StatusCode)
+		}
 	}
 	for _, c := range []struct{ method, path string }{{"GET", "/v1/reports/weekly"}, {"GET", "/dashboard"},
+		{"GET", "/v1/feed/articles"},
 		{"GET", "/articles"}, {"POST", "/reports/weekly"}} {
 		if res, _ := send(t, c.method, ts.URL+c.path, "", ""); res.StatusCode != http.StatusUnauthorized &&
 			res.StatusCode != http.StatusMethodNotAllowed {

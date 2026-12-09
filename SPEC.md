@@ -1427,6 +1427,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
 | `GET /v1/feed/articles`                             | The articles read, in turn, for another server.    |
 | `GET /v1/feed/osv/all.zip`, `/v1/feed/osv/<id>`     | The vulnerabilities reported, as OSV records.      |
+| `GET /v1/feed/atom`                                 | The same, as an Atom feed.                         |
 | `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
 | `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
 | `GET /v1/sources`                                   | The quality of each article source.  See below.    |
@@ -1512,7 +1513,9 @@ With `articles.public_report` set, that page opens to anyone, on either listener
 who brings no credentials reads the public report, the vulnerabilities reported and what
 each source gave, linked to OSV, without the counts, without what reached a branch, and in
 a page of its own, with no sidebar and no script that asks what only those signed in may.
-Its stylesheets and scripts open with it; nothing else does, the API included.  A visitor's
+Its stylesheets and scripts open with it, and so do the Atom feed and the OSV records of the
+vulnerabilities it lists, which a feed reader or a scanner asks for without a token; nothing
+else does, the rest of the API included, the article feed among it.  A visitor's
 report is built at most every five minutes a week.  Someone signed in sees the whole
 report, and the public one with `?view=public`, which the page links to.
 
@@ -1553,6 +1556,12 @@ whose ecosystem the article leaves unclear is left out.  Each article is a refer
 `ARTICLE`.  `database_specific` says it is `unconfirmed`, from `saarbar`, with the worst
 severity the articles give, the independent accounts as `lineages`, and whether CISA lists
 it exploited and its EPSS score.
+
+`GET /v1/feed/atom` gives the same for a feed reader or a chat's integration: an Atom feed
+of the 50 records most recently modified, newest first, each entry identified and linked by
+its OSV record's address, titled by its identifier, or `Unnamed vulnerability` when its
+articles give none, and the packages it affects, categorised by its severity, summarised by
+its summary, and linking to its articles.
 
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is

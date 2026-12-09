@@ -195,6 +195,7 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("POST /v1/articles/reconcile", s.handleReconcile)
 	mux.HandleFunc("GET /v1/reports/weekly", s.handleWeeklyReport)
 	mux.HandleFunc("GET /v1/feed/articles", s.handleArticleFeed)
+	mux.HandleFunc("GET /v1/feed/atom", s.handleAtomFeed)
 	mux.HandleFunc("GET /v1/feed/osv/all.zip", s.handleOSVArchive)
 	mux.HandleFunc("GET /v1/feed/osv/{ecosystem}/all.zip", s.handleOSVArchive)
 	mux.HandleFunc("GET /v1/feed/osv/{id}", s.handleOSVRecord)
