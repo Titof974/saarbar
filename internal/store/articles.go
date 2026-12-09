@@ -65,7 +65,8 @@ func (s *Store) ArticleExtracted(id int64, extractor, prompt string, e Extractio
 	defer tx.Rollback()
 	if _, err := tx.Exec(`UPDATE article SET state = ?, attempts = attempts + 1, error = NULL,
 		extractor = ?, prompt = ?, vulnerability = ?, summary = ?, severity = ?, ids = ?, packages = ?,
-		model = ?, input_tokens = ?, output_tokens = ?
+		model = ?, input_tokens = ?, output_tokens = ?,
+		read_seq = (SELECT coalesce(max(read_seq), 0) + 1 FROM article)
 		WHERE id = ?`, ArticleExtracted, extractor, nullable(prompt), e.Vulnerability, nullable(e.Summary),
 		nullable(e.Severity), ids, packages,
 		nullable(e.Usage.Model), e.Usage.InputTokens, e.Usage.OutputTokens, id); err != nil {
@@ -84,7 +85,7 @@ const articleCols = `a.id, a.source, a.guid, coalesce(a.url, ''), coalesce(a.tit
 	coalesce(a.model, ''), coalesce(a.input_tokens, 0), coalesce(a.output_tokens, 0),
 	coalesce(a.fingerprint, ''), a.sketch, a.links,
 	coalesce((SELECT f.family FROM article_family f WHERE f.article_id = a.id), 0),
-	(SELECT f.signals FROM article_family f WHERE f.article_id = a.id)`
+	(SELECT f.signals FROM article_family f WHERE f.article_id = a.id), coalesce(a.read_seq, 0)`
 
 func scanArticle(sc interface{ Scan(...any) error }) (Article, error) {
 	var a Article
@@ -92,7 +93,7 @@ func scanArticle(sc interface{ Scan(...any) error }) (Article, error) {
 	if err := sc.Scan(&a.ID, &a.Source, &a.GUID, &a.URL, &a.Title, &a.Published, &a.SeenAt,
 		&a.State, &a.Attempts, &a.Error, &a.Extractor, &a.Vulnerability, &a.Summary,
 		&a.Severity, &ids, &packages, &a.Prompt,
-		&a.Model, &a.InputTokens, &a.OutputTokens, &a.Fingerprint, &sketch, &links, &a.Family, &signals); err != nil {
+		&a.Model, &a.InputTokens, &a.OutputTokens, &a.Fingerprint, &sketch, &links, &a.Family, &signals, &a.ReadSeq); err != nil {
 		return Article{}, err
 	}
 	FromJSON(ids.String, &a.IDs)
@@ -240,6 +241,14 @@ func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
 		all[i] = &out[i]
 	}
 	return out, s.AnnotateArticles(all...)
+}
+
+// ReadArticles returns at most limit articles the model read after the reading numbered
+// after, in the order it read them: the article feed, which another server follows by the
+// last number it took.  An article read again comes again, under its new number.
+func (s *Store) ReadArticles(after int64, limit int) ([]Article, error) {
+	return queryAll(s.db, scanArticle, `SELECT `+articleCols+` FROM article a
+		WHERE a.state = ? AND a.read_seq > ? ORDER BY a.read_seq LIMIT ?`, ArticleExtracted, after, limit)
 }
 
 // RecordArticleMatch stores a package an article reports affected on a branch, and reports

@@ -69,6 +69,43 @@ func TestArticleLifecycle(t *testing.T) {
 	}
 }
 
+// The feed gives the articles read in the order the model read them, from the number
+// given; one read again comes again, under a new number, and one not read never.
+func TestReadArticlesFollowTheReadings(t *testing.T) {
+	s := open(t)
+	add := func(guid string) int64 {
+		id, err := s.AddArticle(Article{Source: "oss", GUID: guid, State: ArticlePending})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	first, second := add("g1"), add("g2")
+	add("g3") // never read
+	readNow := func(id int64, summary string) {
+		if err := s.ArticleExtracted(id, "test:model", "p1", Extraction{Vulnerability: true, Summary: summary}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readNow(second, "read first")
+	readNow(first, "read second")
+	got, err := s.ReadArticles(0, 10)
+	if err != nil || len(got) != 2 || got[0].ID != second || got[1].ID != first || got[0].ReadSeq >= got[1].ReadSeq {
+		t.Fatalf("read articles = %+v, %v", got, err)
+	}
+	if more, _ := s.ReadArticles(got[0].ReadSeq, 10); len(more) != 1 || more[0].ID != first {
+		t.Errorf("after the first = %+v, want the second alone", more)
+	}
+	if one, _ := s.ReadArticles(0, 1); len(one) != 1 || one[0].ID != second {
+		t.Errorf("limited to one = %+v", one)
+	}
+	readNow(second, "read again")
+	again, _ := s.ReadArticles(got[1].ReadSeq, 10)
+	if len(again) != 1 || again[0].ID != second || again[0].Summary != "read again" {
+		t.Errorf("after a second reading = %+v, want it again", again)
+	}
+}
+
 func TestAnArticlesSketchIsKept(t *testing.T) {
 	s := open(t)
 	id, _ := s.AddArticle(Article{Source: "news", GUID: "g", URL: "https://news.example/a", State: ArticlePending})

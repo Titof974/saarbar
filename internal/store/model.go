@@ -310,6 +310,9 @@ type Article struct {
 	Fingerprint string   `json:"-"`
 	Sketch      []uint32 `json:"-"`
 	Links       []string `json:"-"`
+	// ReadSeq numbers the readings in the order the model made them, the article feed's
+	// cursor; zero for an article not read.
+	ReadSeq int64 `json:"-"`
 	Extraction
 	// Exploitation is what is known of the vulnerability the article reports being
 	// exploited, when an id it gives is a CVE that CISA lists or FIRST scores.

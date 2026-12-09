@@ -156,6 +156,22 @@ most named, and what each source gave.  The arrows move from week to week;
 true` in the configuration, anyone may read the report without signing in, without the
 counts and what reached your branches; **as anyone sees it** shows you that version.
 
+What the model read can be taken by another server or tool instead of read again by its
+own model.  `GET /v1/feed/articles` gives the articles read, in the order they were read, a
+page at a time: ask again with `?after=` the `next` it answered.  Give the other side an
+integration's token accepted on that route alone:
+
+```yaml
+auth:
+  integrations:
+    - name: follower
+      token_file: /run/secrets/follower-token
+      routes: ["GET /v1/feed/articles"]
+```
+
+A server that reads articles only to share them has no branches to name a package, so it
+reads them with `prefilter: false`.
+
 The model is the one the **settings** page gives *reading articles*: an Ollama on this
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See
 [Models](models.md).  Until one is set, the articles wait, pending.
