@@ -167,8 +167,10 @@ tests it; a refusal answers its status and nothing the provider said, which may 
 was sent.  `GET /v1/settings/providers/{id}/upstreams?model=` asks an OpenAI-compatible
 provider which upstream providers serve a model, as OpenRouter lists them at
 `/models/{model}/endpoints`, each by its tag, its name and the share of requests it served
-in the last half hour; another server, which lists none, answers an empty list.  `PUT` and
-`DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.  `PUT` takes
+in the last half hour; another server, which lists none, answers an empty list.  Such a server
+refuses the route as it refuses any unknown one, with a 404, a 400 as LM Studio does, a 405
+or a 501, and each is taken for "none"; a refused key, a limit or a 5xx is still an error,
+502.  `PUT` and `DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.  `PUT` takes
 `fallbacks`, a list of `{provider, model}` in the order they are asked, which replaces those
 the task had: a request without it leaves the task falling back on none.  `GET` answers them
 under each task, with each provider's name.  The models a task falls back on are kept in the

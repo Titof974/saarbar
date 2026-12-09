@@ -26,6 +26,8 @@ func TestTheUpstreamsOfAModelAreListed(t *testing.T) {
 				{"tag": "not a tag", "provider_name": "Broken"}]}}`))
 		case "/broken/models/any/endpoints":
 			w.WriteHeader(http.StatusInternalServerError)
+		case "/lmstudio/models/inkling-2-mini/endpoints":
+			http.Error(w, `{"error": "Unexpected endpoint or method."}`, http.StatusBadRequest)
 		default:
 			http.NotFound(w, r)
 		}
@@ -57,6 +59,7 @@ func TestTheUpstreamsOfAModelAreListed(t *testing.T) {
 		model string
 	}{
 		"a server listing none": {router, "unknown/model"},
+		"an LM Studio":          {add(ProviderInput{Name: "PC", Kind: KindOpenAI, URL: server.URL + "/lmstudio"}), "inkling-2-mini"},
 		"no model":              {router, " "},
 		"an Ollama":             {add(ProviderInput{Name: "Local", Kind: KindOllama, URL: server.URL}), "qwen3"},
 	} {
