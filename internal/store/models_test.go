@@ -146,7 +146,8 @@ func TestATaskKeepsItsFallbacksInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := ModelTask{Task: "read_articles", Provider: local.ID, Model: "gpt-oss:20b", UpdatedBy: "ana",
-		Fallbacks: []ModelFallback{{Provider: cloud.ID, Model: "big"}, {Provider: local.ID, Model: "small"}}}
+		Fallbacks: []ModelFallback{{Provider: cloud.ID, Model: "big", Options: `{"context":131072,"parallel":8}`},
+			{Provider: local.ID, Model: "small"}}}
 	if err := s.SetModelTask(task); err != nil {
 		t.Fatal(err)
 	}
@@ -157,6 +158,10 @@ func TestATaskKeepsItsFallbacksInOrder(t *testing.T) {
 	if f := tasks[0].Fallbacks; len(f) != 2 || f[0].ProviderName != "Cloud" || f[0].Model != "big" ||
 		f[1].ProviderName != "Local" || f[1].Model != "small" {
 		t.Errorf("fallbacks = %+v, want Cloud's big then Local's small", f)
+	}
+	// Each keeps its own options, none kept as none.
+	if f := tasks[0].Fallbacks; f[0].Options != `{"context":131072,"parallel":8}` || f[1].Options != "{}" {
+		t.Errorf("fallback options = %q and %q", f[0].Options, f[1].Options)
 	}
 
 	// A provider a task only falls back on is in use all the same.

@@ -298,10 +298,14 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		}
 		v.Choices = choices(t.Provider)
 		v.Falls, v.MaxFallbacks = t.Task != models.TaskEmbeddings, models.MaxFallbacks
-		v.Blank = fallbackView{Task: t.Task, Title: t.Title, Choices: choices(0)}
+		row := fallbackView{Task: t.Task, Title: t.Title, Reads: t.Task == models.TaskRead,
+			Efforts: view.Efforts, MaxParallel: models.MaxParallel}
+		v.Blank = row
+		v.Blank.Choices = choices(0)
 		for _, f := range t.Fallbacks {
-			v.FallbackRows = append(v.FallbackRows, fallbackView{Task: t.Task, Title: t.Title, Model: f.Model,
-				Choices: choices(f.Provider)})
+			fallback := row
+			fallback.Model, fallback.Options, fallback.Choices = f.Model, f.Options, choices(f.Provider)
+			v.FallbackRows = append(v.FallbackRows, fallback)
 		}
 		view.Tasks = append(view.Tasks, v)
 	}
@@ -349,9 +353,14 @@ type taskView struct {
 	MaxFallbacks int
 }
 
-// fallbackView is a row of a model the task falls back on.
+// fallbackView is a row of a model the task falls back on, with its own options: an empty
+// one is the task's.  Reads offers an effort, among Efforts.
 type fallbackView struct {
 	Task, Title, Model string
+	Options            models.Options
+	Reads              bool
+	Efforts            []string
+	MaxParallel        int
 	Choices            []providerChoice
 }
 

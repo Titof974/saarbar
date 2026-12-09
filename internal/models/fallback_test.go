@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,8 +22,10 @@ type ollama struct {
 	status  int
 	content string
 	asked   atomic.Int32
-	// keepAlive is the keep-alive the last request named, 0 for none.
+	// keepAlive is the keep-alive the last request named, 0 for none, and context its
+	// context.
 	keepAlive atomic.Int64
+	context   atomic.Int64
 }
 
 func (o *ollama) serve(t *testing.T) string {
@@ -31,10 +34,14 @@ func (o *ollama) serve(t *testing.T) string {
 		o.asked.Add(1)
 		var body struct {
 			KeepAlive int64 `json:"keep_alive"`
+			Options   struct {
+				Context int64 `json:"num_ctx"`
+			} `json:"options"`
 		}
 		raw, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(raw, &body)
 		o.keepAlive.Store(body.KeepAlive)
+		o.context.Store(body.Options.Context)
 		w.WriteHeader(o.status)
 		if o.status != http.StatusOK {
 			io.WriteString(w, `{"error":"no"}`)
@@ -185,8 +192,8 @@ func TestTheSettingsKeepATasksFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []store.ModelFallback{{Provider: other.ID, ProviderName: "Other", Model: "claude-opus-5-5"}}
-	if f := settings.Tasks[0].Fallbacks; len(f) != 1 || f[0] != want[0] {
+	want := []Fallback{{Provider: other.ID, ProviderName: "Other", Model: "claude-opus-5-5"}}
+	if f := settings.Tasks[0].Fallbacks; len(f) != 1 || !reflect.DeepEqual(f[0], want[0]) {
 		t.Errorf("fallbacks = %+v, want %+v", f, want)
 	}
 	for _, p := range settings.Providers {
@@ -211,5 +218,68 @@ func TestTheSettingsKeepATasksFallbacks(t *testing.T) {
 	if err := r.SetTask(TaskAnswer, TaskInput{Provider: local.ID, Model: "own",
 		Fallbacks: []FallbackInput{{Provider: 99, Model: "m"}}}, "ana"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("a fallback on a provider that is not = %v, want ErrNotFound", err)
+	}
+}
+
+// A fallback reads with its own context, keep-alive and effort where it gives them, and the
+// task's where it does not; it takes no option but those, and each is checked against its
+// own provider.  The settings show what it keeps.
+func TestAFallbackKeepsItsOwnOptions(t *testing.T) {
+	r := registry(t, openStore(t), testSealer(t), nil)
+	own, next := &ollama{status: http.StatusServiceUnavailable}, &ollama{status: http.StatusOK, content: `{"answer":"yes"}`}
+	small, err := r.AddProvider(ProviderInput{Name: "Small", Kind: KindOllama, URL: own.serve(t)}, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	big, err := r.AddProvider(ProviderInput{Name: "Big", Kind: KindOllama, URL: next.serve(t)}, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloud, err := r.AddProvider(ProviderInput{Name: "Cloud", Kind: KindOpenAI, URL: "https://example.org/v1"}, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := func(fallback FallbackInput) TaskInput {
+		return TaskInput{Provider: small.ID, Model: "own", Options: Options{Context: 8192, KeepAlive: "10m"},
+			Fallbacks: []FallbackInput{fallback}}
+	}
+	for name, f := range map[string]FallbackInput{
+		"upstream providers":         {Provider: cloud.ID, Model: "m", Options: Options{Upstream: []string{"deepinfra"}}},
+		"a revision":                 {Provider: big.ID, Model: "m", Options: Options{Revision: "2"}},
+		"a keep-alive off an Ollama": {Provider: cloud.ID, Model: "m", Options: Options{KeepAlive: "10m"}},
+		"too many at once":           {Provider: big.ID, Model: "m", Options: Options{Parallel: MaxParallel + 1}},
+		"too small a context":        {Provider: big.ID, Model: "m", Options: Options{Context: 1024}},
+	} {
+		if err := r.SetTask(TaskAnswer, task(f), "ana"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("a fallback with %s = %v, want ErrInvalid", name, err)
+		}
+	}
+	if err := r.SetTask(TaskAnswer, task(FallbackInput{Provider: 99, Model: "m"}), "ana"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a fallback on no provider = %v, want ErrNotFound", err)
+	}
+
+	if err := r.SetTask(TaskAnswer, task(FallbackInput{Provider: big.ID, Model: "big",
+		Options: Options{Context: 131072, Parallel: 4}}), "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Answerer().Complete(context.Background(), llm.Request{User: "?"}); err != nil {
+		t.Fatal(err)
+	}
+	if own.context.Load() != 8192 || next.context.Load() != 131072 || next.keepAlive.Load() != 600 {
+		t.Errorf("contexts %d and %d, the fallback's keep-alive %d; want 8192, its own 131072, the task's 600",
+			own.context.Load(), next.context.Load(), next.keepAlive.Load())
+	}
+	settings, err := r.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tk := range settings.Tasks {
+		if tk.Task != TaskAnswer {
+			continue
+		}
+		if len(tk.Fallbacks) != 1 || tk.Fallbacks[0].ProviderName != "Big" || tk.Fallbacks[0].Options.Context != 131072 ||
+			tk.Fallbacks[0].Options.Parallel != 4 || tk.Fallbacks[0].Options.KeepAlive != "" {
+			t.Errorf("the settings show the fallbacks %+v", tk.Fallbacks)
+		}
 	}
 }

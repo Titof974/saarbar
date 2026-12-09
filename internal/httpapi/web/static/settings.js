@@ -28,6 +28,20 @@
   };
   let lists = 0;
 
+  // A fallback's own options; one left empty is the task's, and is left unsaid.
+  const fallbackOptions = (tr) => {
+    const options = {};
+    const effort = tr.querySelector("select[name=effort]")?.value;
+    if (effort) options.effort = effort;
+    const context = Number(tr.querySelector("input[name=context]").value || 0);
+    if (context) options.context = context;
+    const parallel = Number(tr.querySelector("input[name=parallel]").value || 0);
+    if (parallel) options.parallel = parallel;
+    const keep = tr.querySelector("input[name=keep_alive]");
+    if (!keep.closest("label").hidden && keep.value.trim()) options.keep_alive = keep.value.trim();
+    return options;
+  };
+
   for (const row of document.querySelectorAll("tr.model-task")) {
     const task = row.dataset.task;
     const provider = row.querySelector("select[name=provider]");
@@ -81,7 +95,11 @@
       menu.id = `models-${task}-fallback-${++lists}`;
       named.setAttribute("list", menu.id);
       const refill = filler(from, menu);
-      from.addEventListener("change", () => { named.value = ""; refill(); });
+      // A fallback on an Ollama is told how long to keep its model loaded.
+      const keep = tr.querySelector("input[name=keep_alive]");
+      const unloads = () => { keep.closest("label").hidden = !from.selectedOptions[0]?.hasAttribute("data-unloads"); };
+      unloads();
+      from.addEventListener("change", () => { named.value = ""; refill(); unloads(); });
       named.addEventListener("focus", refill, {once: true});
       tr.querySelector(".remove-fallback").addEventListener("click", () => { tr.remove(); limit(); add?.focus(); });
     };
@@ -122,7 +140,7 @@
       }
       // A row left without a provider falls back on nothing.
       const chain = fallbacks().map((tr) => ({provider: Number(tr.querySelector("select[name=provider]").value),
-        model: tr.querySelector("input[name=model]").value.trim()})).filter((f) => f.provider);
+        model: tr.querySelector("input[name=model]").value.trim(), options: fallbackOptions(tr)})).filter((f) => f.provider);
       send(save, "PUT", `/v1/settings/tasks/${task}`, {provider: Number(provider.value), model: model.value.trim(), options, fallbacks: chain});
     });
   }

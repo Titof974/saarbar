@@ -64,9 +64,15 @@ Reading articles and answering questions show **at once**: how many calls the ta
 answers at the same time, 1 unless set.  A server that runs several requests together, such
 as vLLM, llama-server started with `--parallel`, LM Studio with parallel requests on,
 Ollama with `OLLAMA_NUM_PARALLEL`, or a cloud API, reads that many articles at once; one
-that answers a single request at a time only queues the others, so leave it at 1.  The
-number holds the task's fallbacks too.  The rate a minute on the article watch still spaces
-the requests out.
+that answers a single request at a time only queues the others, so leave it at 1.  The rate
+a minute on the article watch still spaces the requests out.
+
+A fallback has its own context, **at once** and, on an Ollama, **unload after**, and its own
+effort for reading: a fallback is usually another server, with another context and another
+number of requests it takes at once.  Left empty, each is the task's.  An LM Studio with an
+8k context reading one article at a time may fall back on a cloud model with a long context
+that reads eight: the articles the first refuses go on to the second, eight at most at once,
+while the first still takes one.
 
 **test** asks the provider which models it serves, which shows that it answers and that its
 key is taken.  A provider some task uses, or falls back on, cannot be removed until the task

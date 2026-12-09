@@ -64,7 +64,8 @@ then restart the server.</p>{{end}}
 </tbody>
 </table></div>
 <p class="muted inset">A task falls back on the models under it, in order, when its own refuses for now or cannot be
-reached, and takes the first that answers; a fallback reads with the task's effort and context.  Embeddings fall back on
+reached, and takes the first that answers.  A fallback reads with its own effort, context, calls at once and keep-alive
+where it gives them, and with the task's where they are left empty.  Embeddings fall back on
 none: another model's vectors would not compare with those the index holds.</p>
 <p class="muted inset">Anthropic serves no embedding model, so it is not offered for embeddings.  An Ollama or OpenAI-compatible
 provider with one, such as <code>nomic-embed-text</code>, turns search by meaning on.  A model's menu fills from what its
@@ -212,8 +213,13 @@ with them.  Every change is in the audit log, with who made it.</p>
 {{template "foot"}}
 {{define "fallback-row"}}<tr class="model-fallback" data-task="{{.Task}}">
   <td class="fallback-when muted">then, when the one above cannot answer</td>
-  <td><select name="provider" aria-label="a provider {{.Title}} falls back on"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></td>
+  <td><select name="provider" aria-label="a provider {{.Title}} falls back on"><option value="">none</option>{{range .Choices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}{{if .Unloads}} data-unloads{{end}}>{{.Name}}</option>{{end}}</select></td>
   <td><input name="model" class="mono" value="{{.Model}}" autocomplete="off" spellcheck="false" aria-label="a model {{.Title}} falls back on"><datalist></datalist></td>
-  <td></td>
+  <td class="model-options">
+    {{if .Reads}}<select name="effort" aria-label="how long the fallback thinks first">{{$e := .Options.Effort}}{{range $v := .Efforts}}<option value="{{$v}}"{{if eq $v $e}} selected{{end}}>{{if $v}}effort {{$v}}{{else}}effort: the task's{{end}}</option>{{end}}</select>{{end}}
+    <input name="context" type="number" min="8192" step="1024" placeholder="the task's" value="{{if .Options.Context}}{{.Options.Context}}{{end}}" aria-label="the fallback's context, in tokens" title="the fallback's context, in tokens; empty, the task's">
+    <label class="at-once"><input name="parallel" type="number" min="1" max="{{.MaxParallel}}" step="1" placeholder="same" value="{{if .Options.Parallel}}{{.Options.Parallel}}{{end}}" aria-label="calls to the fallback at once" title="how many calls the fallback answers at once; empty, the task's number"> at once</label>
+    <label class="keep-alive" hidden>unload after <input name="keep_alive" value="{{.Options.KeepAlive}}" placeholder="the task's" autocomplete="off" spellcheck="false" title="unload the fallback's model once unused for this long: 10m, 1h"> unused</label>
+  </td>
   <td class="action"><button type="button" class="remove-fallback btn">remove</button></td>
 </tr>{{end}}

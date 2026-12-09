@@ -109,16 +109,19 @@ its memory freed, once that long has passed without a request.  Unset, Ollama's 
 default holds, five minutes.  Reading and answering may also say how many calls their
 models answer at once, `parallel`, from 1 to 16, one unless set, since many a local server
 answers one at a time.  A call past that number waits its turn, or gives up when its caller
-does; the number holds the task as a whole, its fallbacks included, and a change of it
-applies to the calls made after.  Embeddings take none.
+does.  The number holds each model of the task on its own: a call holds a place at one
+model at a time, and one its model refuses gives that place back before it waits its turn
+at the next.  A change of it applies to the calls made after.  Embeddings take none.
 
 Reading articles and answering questions may fall back on other models, five at most, in
 order, each a provider and a model: a request their own model refuses for now (429), fails
 (a 5xx), or that does not reach it, in time or at all, goes to the next, and the first that
 answers is taken.  A model that answers wrongly, or a request refused for its own sake, a
-4xx, goes to no other, and neither does one its caller gave up.  A fallback takes the task's
-reasoning effort, context and keep-alive; the upstream providers stay with the task's own
-model.  What every model asked cost is counted, and an article read, or an answer given, by
+4xx, goes to no other, and neither does one its caller gave up.  A fallback has options of
+its own, its reasoning effort, context, keep-alive and calls at once, each checked against
+its own provider, since a fallback is usually another server, with another context and
+another number of requests it takes at once.  One it leaves unset is the task's.  The
+upstream providers stay with the task's own model, and a fallback takes no other option.  What every model asked cost is counted, and an article read, or an answer given, by
 a fallback names it, as `kind:model`, rather than the task's own.  When none answers, the
 error names each model and is the last one's: a refusal for now keeps an article pending,
 as it does without fallbacks.  A fallback whose key will not open is left out, and the
@@ -175,10 +178,11 @@ in the last half hour; another server, which lists none, answers an empty list. 
 refuses the route as it refuses any unknown one, with a 404, a 400 as LM Studio does, a 405
 or a 501, and each is taken for "none"; a refused key, a limit or a 5xx is still an error,
 502.  `PUT` and `DELETE /v1/settings/tasks/{task}` set a task's model and leave it without one.  `PUT` takes
-`fallbacks`, a list of `{provider, model}` in the order they are asked, which replaces those
-the task had: a request without it leaves the task falling back on none.  `GET` answers them
-under each task, with each provider's name.  The models a task falls back on are kept in the
-table `model_fallback`.
+`fallbacks`, a list of `{provider, model, options}` in the order they are asked, which
+replaces those the task had: a request without it leaves the task falling back on none, and
+`options` left out are the task's.  `GET` answers them under each task, with each provider's
+name and its options.  The models a task falls back on are kept in the table
+`model_fallback`, their options as JSON in its column `options`.
 
 Reading articles and answering questions through an OpenAI-compatible provider may name
 upstream providers, `upstream`, by their tags, in order, at most 20: each request then
