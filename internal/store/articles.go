@@ -46,7 +46,9 @@ func (s *Store) ArticleRefused(id int64, cause error) error {
 	return err
 }
 
-// ArticleExtracted records what a model read in an article.
+// ArticleExtracted records what a model read in an article, and indexes the packages it
+// reports affected with it, so that an inventory checked after sees the article whole or
+// not at all.
 func (s *Store) ArticleExtracted(id int64, extractor, prompt string, e Extraction) error {
 	ids, err := toJSON(e.IDs)
 	if err != nil {
@@ -56,13 +58,23 @@ func (s *Store) ArticleExtracted(id int64, extractor, prompt string, e Extractio
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`UPDATE article SET state = ?, attempts = attempts + 1, error = NULL,
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE article SET state = ?, attempts = attempts + 1, error = NULL,
 		extractor = ?, prompt = ?, vulnerability = ?, summary = ?, severity = ?, ids = ?, packages = ?,
 		model = ?, input_tokens = ?, output_tokens = ?
 		WHERE id = ?`, ArticleExtracted, extractor, nullable(prompt), e.Vulnerability, nullable(e.Summary),
 		nullable(e.Severity), ids, packages,
-		nullable(e.Usage.Model), e.Usage.InputTokens, e.Usage.OutputTokens, id)
-	return err
+		nullable(e.Usage.Model), e.Usage.InputTokens, e.Usage.OutputTokens, id); err != nil {
+		return err
+	}
+	if err := indexArticlePackages(tx, id, e); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 const articleCols = `a.id, a.source, a.guid, coalesce(a.url, ''), coalesce(a.title, ''),
