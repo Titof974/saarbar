@@ -1425,6 +1425,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `POST /v1/articles/{id}/read`                       | Has the model read an article at once.  Admin.     |
 | `POST /v1/articles/reconcile`                       | Reconciles the inventories now.  Admin.            |
 | `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
+| `GET /v1/feed/articles`                             | The articles read, in turn, for another server.    |
 | `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
 | `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
 | `GET /v1/sources`                                   | The quality of each article source.  See below.    |
@@ -1518,6 +1519,21 @@ report, and the public one with `?view=public`, which the page links to.
 now rather than at the end of the period, and answers 202 at once with how the last
 reconciliation went; only an admin may, and it is recorded in the audit log, kind
 `articles`.
+
+`GET /v1/feed/articles` gives the articles the model read, in the order it read them, for
+another server to take rather than read them itself: `?after=` the number of the last
+reading taken, none for the first, and `?limit=` how many, 100 unless given, 500 at most;
+anything else is answered 400.  Each article says where it was found (its source, guid,
+address, title, publication and when it was seen), what the model read in it (whether it
+reports a vulnerability, the summary, severity, identifiers and packages, the model and the
+version of its instructions), and what tells it derived from another, its fingerprint,
+sketch and links, but never its text; with `seq`, the number of its reading.  The answer
+adds `next`, the number to ask after next, the one asked when nothing new was read, and
+`more`, whether more readings wait.  An article read again comes again under a new number,
+so that what follows the feed holds its last reading.  The articles are everyone's, as the
+weekly report's are.  A server following the feed holds an
+[integration](#integrations)'s token accepted on `GET /v1/feed/articles` alone.  Migration
+`0038` numbers the readings, those made before by the article's id.
 
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is
