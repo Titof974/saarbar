@@ -304,7 +304,8 @@ whether its last reading succeeded and when it was; the threats some branch is a
 and has not dismissed, by whether a database records them and whether CISA lists them; the
 dismissals; the current threats on branches by maturity and by impact, those whose
 maturity became HIGH in the last day, and the current threats by the quality band of their
-evidence; the articles by state; the threat graph's nodes and relationships by type,
+evidence; the articles by state, the packages they report indexed and when a
+reconciliation of the inventories with them last completed; the threat graph's nodes and relationships by type,
 its orphan references and how long ago it was built; and, with an embedding model, the chunks indexed by
 kind, what the last pass left to embed and when it ran.  Also the build's version and when it started.
 
@@ -604,7 +605,17 @@ articles already read hold rather than sending it at once.  Interrupted, it goes
 branches it had yet to match.  `articles.retrospective.enabled: false` turns the matching of
 inventories and the reconciliation off, `notify: false` records their matches without
 notifying them, and `batch_size` bounds the packages, or branches, read at once, 500 unless
-set.
+set.  The settings page keeps `enabled`, `notify` and the period once an admin saves them,
+from then on ruling over the section, which the log and the page compare with them:
+`GET /v1/settings/articles/retrospective` answers what applies, how the last reconciliation
+went and how many packages are indexed, and `PUT` sets `enabled`, `notify` and `period`,
+from an hour to a week, recorded in the audit log, kind `articles`.  A **reconcile now**
+button beside them starts one at once.
+
+The articles page marks a match found in the articles already read **historical
+intelligence**, and one whose package the branch's last check no longer installs **no longer
+installed**; it shows when the article was published beside when the match was made.  A
+threat's page marks a package so matched the same way.
 
 ## Source families
 
@@ -1412,6 +1423,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /v1/advisories`                                | What the advisory watch matched.  See below.       |
 | `GET /v1/articles`                                  | What the article watch read and matched.           |
 | `POST /v1/articles/{id}/read`                       | Has the model read an article at once.  Admin.     |
+| `POST /v1/articles/reconcile`                       | Reconciles the inventories now.  Admin.            |
 | `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
 | `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
 | `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
@@ -1501,6 +1513,11 @@ a page of its own, with no sidebar and no script that asks what only those signe
 Its stylesheets and scripts open with it; nothing else does, the API included.  A visitor's
 report is built at most every five minutes a week.  Someone signed in sees the whole
 report, and the public one with `?view=public`, which the page links to.
+
+`POST /v1/articles/reconcile` has the inventories reconciled with the articles already read
+now rather than at the end of the period, and answers 202 at once with how the last
+reconciliation went; only an admin may, and it is recorded in the audit log, kind
+`articles`.
 
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is

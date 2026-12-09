@@ -27,6 +27,8 @@ type articleWorld struct {
 	feed, page string
 	// watch is the server's, for a test to give it a Reader.
 	watch *ArticleWatch
+	// srv is the server, for a test to change what it is given.
+	srv *Server
 }
 
 func articleServer(t *testing.T) articleWorld {
@@ -56,7 +58,7 @@ func articleServer(t *testing.T) articleWorld {
 		Owners: []string{owner}, Log: log, ArticleWatch: aw}
 	ts := who.serve(t, srv)
 	return articleWorld{settingsWorld: settingsWorld{ts: ts, who: who, store: s}, feed: feeds.URL + "/feed",
-		page: feeds.URL + "/moved", watch: aw}
+		page: feeds.URL + "/moved", watch: aw, srv: srv}
 }
 
 func TestAnAdminKeepsTheArticleSources(t *testing.T) {

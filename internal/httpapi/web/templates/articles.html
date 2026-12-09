@@ -5,6 +5,7 @@
 <p>{{with .Watch}}{{if .Enabled}}The sources {{range $i, $s := .Sources}}{{if $i}}, {{end}}{{$s}}{{end}} are read every {{every .Period}}.<br>
 {{if .Prefilter}}An article that names a package some branch installs{{else}}Every new article{{end}} is read by {{.Extractor}}, and the packages it reports
 affected are matched against each branch's last check.<br>
+Each check also matches what it installs against the articles already read: a package installed after its article was read is marked {{term "historical-intelligence" "historical intelligence"}}, and one since removed or upgraded is kept as no longer installed.<br>
 A match is {{term "confirmed" "unconfirmed"}}: no vulnerability database records it yet.<br>
 Each {{term "source" "source"}} is judged by its record, and articles telling one story count once, as one {{term "lineage" "lineage"}}.{{else}}The article watch is off.{{end}}{{end}}</p>
 </details>
@@ -15,7 +16,9 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 <tr>
   <td class="article-match">
     <div class="match-head"><span class="sev {{or .Article.Severity "unknown"}}">{{or .Article.Severity "unknown"}}</span>{{with .Article}}{{if kev .Exploitation}} <span class="kev" title="{{.Exploitation.Describe}}">exploited</span>{{end}}{{end}}
-      <time datetime="{{.MatchedAt}}">{{.MatchedAt}}</time></div>
+      {{- if .Historical}} <span class="origin" title="installed after the article was read, and found in the articles already read">historical intelligence</span>{{end}}
+      {{- if not .Current}} <span class="exposure" title="the branch's last check no longer installs this version: kept as history">no longer installed</span>{{end}}
+      <time datetime="{{.MatchedAt}}" title="when the exposure was found">{{.MatchedAt}}</time></div>
     <div>{{.Repository}} / <a class="mono" href="{{dashboardPath .Repository .Branch}}{{if .CheckID}}#check={{.CheckID}}{{end}}">{{.Branch}}</a></div>
     <div><span class="muted">{{.Ecosystem}}</span> <span class="mono">{{.Package}}</span> <span class="mono">{{.Version}}</span>{{if .Undetermined}} <span class="undetermined" title="the article does not say clearly whether this version is affected: check it by hand">?</span>{{end}}</div>
     <div>{{with .FixedVersion}}<span class="muted">fixed in</span> <span class="mono">{{.}}</span>{{else}}<span class="muted">no fixed version named</span>{{end}}</div>
@@ -25,7 +28,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
     <a class="article-title external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
     {{- with .IDs}}<div class="article-ids">{{range .}}<span>{{.}}</span>{{end}}</div>{{end}}
     {{- with .Summary}}<p>{{.}}</p>{{end}}
-    <div class="article-read">{{.Source}}, read by {{.Extractor}}{{with .Prompt}} under prompt <span class="mono">{{.}}</span>{{end}}</div>
+    <div class="article-read">{{.Source}}{{with .Published}}, published <time datetime="{{.}}">{{.}}</time>{{end}}, read by {{.Extractor}}{{with .Prompt}} under prompt <span class="mono">{{.}}</span>{{end}}</div>
   {{- end}}</td>
 </tr>
 {{else}}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/config"
 	"github.com/canarytech-io/saarbar/internal/httpapi"
 	"github.com/canarytech-io/saarbar/internal/metrics"
@@ -119,9 +120,47 @@ func TestTheMatcherIsBuiltAsTheConfigurationSays(t *testing.T) {
 	off := false
 	cfg := &config.Config{Articles: config.Articles{Retrospective: config.Retrospective{Notify: &off,
 		ReconcileOnStartup: &off, ReconcilePeriod: 6 * time.Hour, BatchSize: 50}}}
-	m := newMatcher(cfg, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	m := newMatcher(cfg, db, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	got := m.Settings()
 	if !got.Enabled || got.Notify || got.Period != 6*time.Hour || m.BatchSize != 50 || m.ReconcileOnStart {
 		t.Errorf("matcher = %+v, settings %+v", m, got)
+	}
+}
+
+func TestTheSettingsPageRulesHowInventoriesAreMatched(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	off := false
+	cfg := &config.Config{Articles: config.Articles{Retrospective: config.Retrospective{Notify: &off}}}
+	var logged bytes.Buffer
+	s, err := watchBuilt(t, cfg, db, &logged)
+	if err != nil || s.api.Retrospective == nil {
+		t.Fatalf("built %v, %v", s.api.Retrospective, err)
+	}
+	if strings.Contains(logged.String(), "articles.retrospective") {
+		t.Errorf("drift before the page saved:\n%s", logged.String())
+	}
+	if err := s.api.Retrospective.SetRetrospective(articles.RetrospectiveInput{Enabled: true, Notify: true,
+		Period: "24h"}, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	logged.Reset()
+	if _, err := watchBuilt(t, cfg, db, &logged); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(logged.String(), "articles.retrospective differs") {
+		t.Errorf("no drift said:\n%s", logged.String())
+	}
+	m := newMatcher(cfg, db, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if got := m.Settings(); !got.Notify {
+		t.Errorf("the matcher reads %+v, not the page's", got)
 	}
 }

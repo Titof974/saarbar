@@ -176,6 +176,9 @@ type articleSettingsView struct {
 	Drift   []string
 	// Quality is each source's record, by name.
 	Quality map[string]quality.Score
+	// Retrospective is how new inventories are matched against the articles already read,
+	// nil where they are not.
+	Retrospective *retrospectiveView
 }
 
 type periodChoice struct {
@@ -203,6 +206,9 @@ func (s *Server) articleSettings() (*articleSettingsView, error) {
 		return nil, err
 	}
 	view := &articleSettingsView{Overview: overview, Drift: s.ArticleWatch.Drift, Quality: assessed.Sources}
+	if view.Retrospective, err = s.retrospectiveSettings(); err != nil {
+		return nil, err
+	}
 	kept := time.Duration(overview.Settings.PeriodS) * time.Second
 	periods := offeredPeriods
 	found := false

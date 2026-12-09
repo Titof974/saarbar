@@ -110,6 +110,20 @@ provider serves.</p>
 <p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The requests
 a minute space the articles out, for a provider that refuses past a few a minute, as a free model's does.  The model that
 reads them is the one reading articles uses, above.</p>
+{{with .Retrospective}}
+<h3 class="sub-title">Historical intelligence <span class="muted">each check matched against the articles already read, no model asked</span></h3>
+<form id="retrospective" class="form-inline article-watch">
+  <label class="check"><input name="enabled" type="checkbox"{{if .Enabled}} checked{{end}}> match each new inventory against the articles already read</label>
+  <label class="check"><input name="notify" type="checkbox"{{if .Notify}} checked{{end}}> notify what it finds</label>
+  <label>reconcile every <select name="period">{{range .Periods}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <button type="submit" class="btn">save</button>
+  <button type="button" id="reconcile-now" class="btn">reconcile now</button>
+</form>
+<p class="muted inset">{{.Indexed}} package{{if ne .Indexed 1}}s{{end}} of the articles read {{if eq .Indexed 1}}is{{else}}are{{end}} indexed.
+{{with .State.LastSuccessAt}}The last reconciliation completed <time datetime="{{.}}">{{.}}</time>.{{else}}No reconciliation has completed yet: the first records what the articles already read hold without notifying it.{{end}}
+{{- with .State.LastError}}  The last one failed: <span class="failed">{{.}}</span>.{{end}}
+{{- if not .Kept}}  config.yaml's articles.retrospective applies until this is saved.{{end}}</p>
+{{end}}
 <h3 class="sub-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
 <div class="wrap inset scrolls wide"><table class="grid article-sources">
 <thead><tr><th>Source</th><th>Address</th><th>State</th><th>Last read</th><th>{{term "quality" "Record"}}</th><th class="action"></th></tr></thead>

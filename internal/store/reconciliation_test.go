@@ -205,3 +205,18 @@ func TestTheReconciliationsOutcomeIsKept(t *testing.T) {
 }
 
 var errTest = errors.New("test")
+
+func TestRetrospectiveSettingsAreKept(t *testing.T) {
+	s := open(t)
+	if _, kept, err := s.RetrospectiveSettingsKept(); kept || err != nil {
+		t.Fatalf("kept before any = %v, %v", kept, err)
+	}
+	if err := s.SetRetrospectiveSettings(RetrospectiveSettings{Enabled: true, PeriodS: 3600, UpdatedBy: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	s.SetRetrospectiveSettings(RetrospectiveSettings{Notify: true, PeriodS: 7200, UpdatedBy: "other"})
+	r, kept, err := s.RetrospectiveSettingsKept()
+	if !kept || err != nil || r.Enabled || !r.Notify || r.PeriodS != 7200 || r.UpdatedBy != "other" || r.UpdatedAt == "" {
+		t.Errorf("kept = %+v, %v, %v", r, kept, err)
+	}
+}

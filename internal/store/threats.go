@@ -108,6 +108,8 @@ type ThreatPackage struct {
 	// it, a check's finding.
 	Confirmed bool   `json:"confirmed,omitempty"`
 	VEX       string `json:"vex_status,omitempty"`
+	// Historical is set when an article matched it from the articles already read.
+	Historical bool `json:"historical,omitempty"`
 }
 
 // ThreatArticle is an article reporting a threat.
@@ -317,7 +319,7 @@ func (s *Store) evidence(scope Scope, branchID int64) ([]evidence, error) {
 			summary: m.Article.Summary, severity: m.Article.Severity, at: m.MatchedAt,
 			pkg: ThreatPackage{Ecosystem: m.Ecosystem, Package: m.Package, Version: m.Version,
 				SourcePath: m.SourcePath, FixedVersion: m.FixedVersion, Undetermined: m.Undetermined,
-				State: current(m.BranchID, m.CheckID)}})
+				State: current(m.BranchID, m.CheckID), Historical: m.Historical()}})
 	}
 	return out, nil
 }
@@ -423,6 +425,7 @@ func (tb *ThreatBranch) add(e evidence) {
 			p.Undetermined = p.Undetermined && e.pkg.Undetermined
 			p.FixedVersion = cmp.Or(p.FixedVersion, e.pkg.FixedVersion)
 			p.Confirmed = p.Confirmed || e.confirmed
+			p.Historical = p.Historical || e.pkg.Historical
 			p.VEX = cmp.Or(p.VEX, e.vex)
 			tb.Packages[i] = p
 			return

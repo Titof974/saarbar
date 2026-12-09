@@ -234,6 +234,16 @@
       prefilter: watch.elements.prefilter.checked, budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens"),
       rate_per_minute: n("rate_per_minute")});
   });
+  // Matching new inventories against the articles already read, and reconciling them now.
+  const retrospective = field("retrospective");
+  retrospective?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = retrospective.elements;
+    send(retrospective.querySelector("button[type=submit]"), "PUT", "/v1/settings/articles/retrospective",
+      {enabled: f.enabled.checked, notify: f.notify.checked, period: f.period.value});
+  });
+  const reconcile = field("reconcile-now");
+  reconcile?.addEventListener("click", () => send(reconcile, "POST", "/v1/articles/reconcile"));
   const adding = field("add-source");
   adding?.addEventListener("submit", (e) => {
     e.preventDefault();

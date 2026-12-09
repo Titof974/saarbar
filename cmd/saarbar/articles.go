@@ -63,16 +63,40 @@ func articleDrift(cfg *config.Config, kept articles.Settings, sources []store.Ar
 	return out
 }
 
-// newMatcher builds what matches the articles read with the inventories, both ways, as
-// articles.retrospective configures it.
+// newMatcher builds what matches the articles read with the inventories, both ways: as the
+// settings page keeps it, or as articles.retrospective configures it before the page saves.
 func newMatcher(cfg *config.Config, db *store.Store, notifier *notify.Notifier, counted *metrics.Set,
 	log *slog.Logger) *articles.Matcher {
 	r := cfg.Articles.Retrospective
 	m := &articles.Matcher{Store: db, Notifier: notifier, BatchSize: r.BatchSize,
 		ReconcileOnStart: r.OnStartup(), Log: log, Metrics: counted}
-	configured := articles.Retrospective{Enabled: r.On(), Notify: r.Notified(), Period: r.Period()}
-	m.Settings = func() articles.Retrospective { return configured }
+	m.Settings = retrospectiveKept(cfg, db, m).Settings
 	return m
+}
+
+// retrospectiveKept keeps how the matcher matches inventories against the articles read.
+func retrospectiveKept(cfg *config.Config, db *store.Store, m *articles.Matcher) articles.RetrospectiveKept {
+	r := cfg.Articles.Retrospective
+	return articles.RetrospectiveKept{Store: db, Matcher: m,
+		Configured: articles.Retrospective{Enabled: r.On(), Notify: r.Notified(), Period: r.Period()}}
+}
+
+// retrospectiveDrift says where config.yaml's articles.retrospective, when it sets what the
+// settings page keeps, differs from what the page saved, which applies.
+func retrospectiveDrift(cfg *config.Config, kept articles.RetrospectiveKept) ([]string, error) {
+	r := cfg.Articles.Retrospective
+	if r.Enabled == nil && r.Notify == nil && r.ReconcilePeriod == 0 {
+		return nil, nil
+	}
+	saved, ok, err := kept.Store.RetrospectiveSettingsKept()
+	if err != nil || !ok {
+		return nil, err
+	}
+	c := kept.Configured
+	if saved.Enabled != c.Enabled || saved.Notify != c.Notify || time.Duration(saved.PeriodS)*time.Second != c.Period {
+		return []string{"config.yaml's articles.retrospective differs from how the settings page matches new inventories against the articles read: the settings apply"}, nil
+	}
+	return nil, nil
 }
 
 // buildArticleWatch builds the article watch, which reads what the settings keep at each
@@ -99,10 +123,17 @@ func (s *subsystems) buildArticleWatch() error {
 		return fmt.Errorf("reading the article sources: %w", err)
 	}
 	drift := articleDrift(cfg, loaded, sources)
+	retrospective := retrospectiveKept(cfg, s.db, s.matcher)
+	more, err := retrospectiveDrift(cfg, retrospective)
+	if err != nil {
+		return fmt.Errorf("reading how inventories are matched against the articles: %w", err)
+	}
+	drift = append(drift, more...)
 	for _, d := range drift {
 		s.log.Warn(d)
 	}
 	s.api.ArticleWatch = &httpapi.ArticleWatch{Extractor: s.articleWatch.Extractor, Kept: kept,
 		Reader: s.articleWatch, Drift: drift}
+	s.api.Retrospective = retrospective
 	return nil
 }
