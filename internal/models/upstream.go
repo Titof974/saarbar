@@ -77,7 +77,8 @@ type Upstream struct {
 
 // Upstreams asks an OpenAI-compatible provider which upstream providers serve a model, as
 // OpenRouter answers at /models/{model}/endpoints.  A provider that answers no such list,
-// being no OpenRouter, has none: the answer is empty, not an error.
+// being no OpenRouter, has none: the answer is empty, not an error.  Servers refuse the
+// unknown route differently: 404, or 400 from LM Studio, 405 or 501 from others.
 func (r *Registry) Upstreams(ctx context.Context, id int64, model string) ([]Upstream, error) {
 	p, err := r.Store.ModelProvider(id)
 	if err != nil {
@@ -121,7 +122,7 @@ func (r *Registry) Upstreams(ctx context.Context, id int64, model string) ([]Ups
 		return nil, nil
 	})
 	var status statusError
-	if errors.As(err, &status) && status.code == http.StatusNotFound {
+	if errors.As(err, &status) && listsNoUpstreams(status.code) {
 		return []Upstream{}, nil
 	}
 	if err != nil {
@@ -131,4 +132,14 @@ func (r *Registry) Upstreams(ctx context.Context, id int64, model string) ([]Ups
 		out = []Upstream{}
 	}
 	return out, nil
+}
+
+// listsNoUpstreams tells the answers of a server without OpenRouter's endpoint listing
+// from a failure: a refused key (401, 403) or a limit (429) is still an error.
+func listsNoUpstreams(code int) bool {
+	switch code {
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		return true
+	}
+	return false
 }

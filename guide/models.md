@@ -57,7 +57,8 @@ A provider is a server that runs models.  **add a provider** opens a dialog with
   its options list the upstream providers OpenRouter has for it, each with how many requests
   it served in the last half hour: tick those to send the requests to, first ticked first,
   and **only these** to send them to no other.  None ticked, OpenRouter chooses.  A model
-  only one provider serves, as many free ones are, has nothing to choose between.
+  only one provider serves, as many free ones are, has nothing to choose between.  Another
+  server, LM Studio, vLLM or llama-server, has no upstream providers, and lists none.
 
 **test** asks the provider which models it serves, which shows that it answers and that its
 key is taken.  A provider some task uses, or falls back on, cannot be removed until the task
