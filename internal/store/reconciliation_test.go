@@ -1,6 +1,9 @@
 package store
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 // checked stores a succeeded check of a branch that found the packages given.
 func checked(t *testing.T, s *Store, branchID int64, packages ...Package) int64 {
@@ -134,3 +137,71 @@ func TestMatchesStillInstalledStayCurrent(t *testing.T) {
 		t.Errorf("reconciliation = %+v", r)
 	}
 }
+
+func TestStaleBranchesAreThoseNotMatchedUpToTheMark(t *testing.T) {
+	s := open(t)
+	seed(t, s, "p", "main", "dev", "off")
+	main, _ := s.FindBranch("p", "main")
+	dev, _ := s.FindBranch("p", "dev")
+	off, _ := s.FindBranch("p", "off")
+	seed(t, s, "q", "unchecked")
+	pkg := Package{Ecosystem: "npm", Name: "a", Version: "1"}
+	mainCheck := checked(t, s, main.ID, pkg)
+	devCheck := checked(t, s, dev.ID, pkg)
+	checked(t, s, off.ID, pkg)
+	s.SetBranchDisabled(off.ID, true)
+
+	ids := func(mark int64) []int64 {
+		var out []int64
+		for after := int64(0); ; {
+			page, err := s.StaleBranches(mark, after, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page) == 0 {
+				return out
+			}
+			for _, st := range page {
+				out = append(out, st.BranchID)
+				after = st.BranchID
+			}
+		}
+	}
+	if got := ids(5); len(got) != 2 || got[0] != main.ID || got[1] != dev.ID {
+		t.Errorf("stale = %v, want main and dev, not the disabled or unchecked ones", got)
+	}
+	s.SetBranchReconciliation(main.ID, Reconciliation{CheckID: mainCheck, Digest: "d", Mark: 5})
+	s.SetBranchReconciliation(dev.ID, Reconciliation{CheckID: devCheck, Digest: "d", Mark: 3})
+	if got := ids(5); len(got) != 1 || got[0] != dev.ID {
+		t.Errorf("stale = %v, want dev, matched below the mark", got)
+	}
+	checked(t, s, main.ID, pkg)
+	if got := ids(3); len(got) != 1 || got[0] != main.ID {
+		t.Errorf("stale = %v, want main, checked since", got)
+	}
+}
+
+func TestTheReconciliationsOutcomeIsKept(t *testing.T) {
+	s := open(t)
+	if st, err := s.Retrospective(); err != nil || st != (RetrospectiveState{}) {
+		t.Fatalf("before any = %+v, %v", st, err)
+	}
+	if err := s.RecordReconciliation(errTest); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.Retrospective(); st.BootstrappedAt != "" || st.LastError != "test" || st.LastRunAt == "" {
+		t.Errorf("after a failure = %+v", st)
+	}
+	s.RecordReconciliation(nil)
+	first, _ := s.Retrospective()
+	if first.BootstrappedAt == "" || first.LastSuccessAt == "" || first.LastError != "" {
+		t.Errorf("after a success = %+v", first)
+	}
+	s.db.Exec(`UPDATE retrospective_state SET bootstrapped_at = '2026-01-01T00:00:00Z'`)
+	s.RecordReconciliation(nil)
+	if st, _ := s.Retrospective(); st.BootstrappedAt != "2026-01-01T00:00:00Z" {
+		t.Errorf("the first success moved: %+v", st)
+	}
+}
+
+var errTest = errors.New("test")

@@ -114,3 +114,14 @@ func TestAnArticleWatchRunsWithNoSourceConfigured(t *testing.T) {
 		t.Error("the watch was built from a database that does not answer")
 	}
 }
+
+func TestTheMatcherIsBuiltAsTheConfigurationSays(t *testing.T) {
+	off := false
+	cfg := &config.Config{Articles: config.Articles{Retrospective: config.Retrospective{Notify: &off,
+		ReconcileOnStartup: &off, ReconcilePeriod: 6 * time.Hour, BatchSize: 50}}}
+	m := newMatcher(cfg, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	got := m.Settings()
+	if !got.Enabled || got.Notify || got.Period != 6*time.Hour || m.BatchSize != 50 || m.ReconcileOnStart {
+		t.Errorf("matcher = %+v, settings %+v", m, got)
+	}
+}

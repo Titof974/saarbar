@@ -140,7 +140,7 @@ func (s *subsystems) buildNotifier(baseURL string) error {
 func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	cfg := s.cfg
 	s.repositories = &gitaccess.Keeper{Store: s.db}
-	s.matcher = &articles.Matcher{Store: s.db, Notifier: s.notifier, Log: s.log, Metrics: s.counted}
+	s.matcher = newMatcher(cfg, s.db, s.notifier, s.counted, s.log)
 	check := &checker.Checker{
 		Store:                  s.db,
 		Scanner:                scan,

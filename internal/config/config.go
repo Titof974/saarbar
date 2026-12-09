@@ -289,6 +289,8 @@ type Articles struct {
 	// PublicReport opens the weekly report's page to anyone, signed in or not: a visitor
 	// sees the vulnerabilities reported, without the counts or what reached a branch.
 	PublicReport bool `yaml:"public_report"`
+	// Retrospective is how new inventories are matched against the articles already read.
+	Retrospective Retrospective `yaml:"retrospective"`
 }
 
 // Budget bounds what one reading of the sources asks of the model.  Past it, the articles

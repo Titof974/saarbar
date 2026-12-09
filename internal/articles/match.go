@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/store"
@@ -21,10 +22,17 @@ type Matcher struct {
 	// Settings gives how inventories are matched against the articles already read, at
 	// each matching; nil, DefaultRetrospective.
 	Settings func() Retrospective
-	// BatchSize bounds how many packages of an inventory are matched at once; zero, 500.
+	// BatchSize bounds how many packages of an inventory, and how many branches of a
+	// reconciliation, are read at once; zero, 500.
 	BatchSize int
-	Log       *slog.Logger
-	Metrics   *metrics.Set // nil counts nothing
+	// ReconcileOnStart has Run reconcile at once, rather than after its first period.
+	ReconcileOnStart bool
+	Log              *slog.Logger
+	Metrics          *metrics.Set // nil counts nothing
+
+	// wake cuts Run's wait short, made at the first Wake or Run.
+	wake     chan struct{}
+	wakeOnce sync.Once
 }
 
 // matcher is the watch's Matcher, or one made of its own fields.

@@ -75,7 +75,7 @@ type Set struct {
 	// ConnectorSyncs counts the synchronisations of the connectors, by connector and result.
 	ConnectorSyncs *Counter
 	// RetrospectiveRuns counts the matchings of inventories against the articles already
-	// read, by what started them (check, reconcile) and result, and RetrospectiveSeconds
+	// read, by what started them (check, start, period, manual) and result, and RetrospectiveSeconds
 	// how long they took; RetrospectivePackages the packages of the inventories matched,
 	// and RetrospectiveMatches the matches they found, by origin (inventory, reconcile).
 	RetrospectiveRuns     *Counter
@@ -132,7 +132,7 @@ func New() *Set {
 			"kind", "medium", "result"),
 		Requests: NewCounter("http_requests_total", "Requests answered, by status code.", "code"),
 		RetrospectiveRuns: NewCounter("article_retrospective_runs_total",
-			"Matchings of inventories against the articles already read, by trigger (check, reconcile) and result.",
+			"Matchings of inventories against the articles already read, by trigger (check, start, period, manual) and result.",
 			"trigger", "result"),
 		RetrospectiveSeconds: NewHistogram("article_retrospective_duration_seconds",
 			"How long matching inventories against the articles already read took, by trigger.",

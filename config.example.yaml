@@ -214,6 +214,17 @@ exploitation:
 #   # budget:
 #   #   articles_per_cycle: 20
 #   #   tokens_per_cycle: 400000
+#   # Each check matches what it found installed against the articles already read, asking
+#   # no model, and a reconciliation on a period finds what a failed matching missed.  The
+#   # first reconciliation records the matches a history of articles holds without
+#   # notifying them.  enabled, notify and reconcile_period are the settings page's once it
+#   # saves them.
+#   # retrospective:
+#   #   enabled: true
+#   #   reconcile_on_startup: true
+#   #   reconcile_period: 24h            # from an hour to a week
+#   #   batch_size: 500                  # packages, or branches, read at once
+#   #   notify: true
 #   # The model that reads the articles is set on the settings page, which also gives one to
 #   # ask and to embeddings.  One named here becomes the settings' own on the first start;
 #   # after that, the settings page is where it changes.

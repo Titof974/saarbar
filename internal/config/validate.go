@@ -229,6 +229,9 @@ func (c *Config) validatePublic() error {
 }
 
 func (a Articles) validate() error {
+	if err := a.Retrospective.validate(); err != nil {
+		return err
+	}
 	if a.Browser != "" {
 		if u, err := url.Parse(a.Browser); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return fmt.Errorf("articles.browser %q is not an http address", a.Browser)
