@@ -292,7 +292,10 @@ the requests to the embedding model, by result, how long they took and the chunk
 embedded by kind of object; the searches by meaning, by result, and how long they took;
 the messages sent, by kind (check, advisory, article, exploited, change, digest, escalation,
 test), medium and result;
-the feed readings, by family and result; and the requests answered, by status code.
+the feed readings, by family and result; the matchings of inventories against the articles
+already read, by trigger (check, reconcile) and result, how long they took, the packages
+they matched and the matches they found by origin; and the requests answered, by status
+code.
 
 What the database holds is read at each scrape: for each branch checked on a period and
 not disabled, the vulnerabilities its last succeeded check reports per severity, those it
@@ -566,6 +569,28 @@ advisory watch later reports the vulnerability for that package, its message nam
 article that reported it first.  When a database
 records the vulnerability, the advisory watch and the next check report it as they report
 any other.  Articles and their matches are dropped after the retention's number of days.
+
+An article is read once, but what it reports goes on being matched.  The packages an article
+read as reporting a vulnerability names are indexed, one row a package and range, when it
+is read; the index is filled from the articles already read when the server is upgraded,
+and from those an older binary read after a rollback.  Each succeeded check, of a branch or
+of an imported SBOM, matches its inventory against that index once it is stored, with the
+same rules, records and notifications as an article read: no model is asked and no page
+read again, whatever the prefilter let through, whether or not the article gives a CVE.  A
+package the branch's previous inventory lacked, added, given another version or found in
+another lockfile, a transitive one included, is matched against every article; the others
+only against the articles indexed since the branch was last matched.  An unchanged inventory
+is read no further.  A check a later one superseded is left to that one, and a failed check
+records no inventory to match.  A matching that fails is logged; the check stands.
+
+A match records how it was made, `origin`: `article` when its article was read, `inventory`
+when a new inventory was matched against the articles already read, `reconcile` when a
+reconciliation found it.  Its date is when the exposure was found, apart from when the
+article was published.  Each check moves the matches its inventory still installs onto it,
+so that they stay current; a match whose package was removed, or changed to a version out
+of the range, stays as history, `current: false`, and is no longer notified.  The message
+of a match found in the articles already read says so, with the article's publication date
+and the detection date.
 
 ## Source families
 

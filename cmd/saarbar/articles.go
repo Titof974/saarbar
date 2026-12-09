@@ -72,6 +72,7 @@ func (s *subsystems) buildArticleWatch() error {
 		s.log.Info("the configuration's article sources are now the settings' own: change them on the settings page")
 	}
 	s.articleWatch = newArticleWatch(cfg, s.db, s.notifier, s.counted, s.log, s.models.Reader())
+	s.articleWatch.Matcher = s.matcher
 	kept := articles.Kept{Store: s.db, Watch: s.articleWatch}
 	s.articleWatch.Load = kept.Load
 	loaded, err := kept.Load()

@@ -316,6 +316,39 @@ func TestNotifyArticleMatches(t *testing.T) {
 	if len(transport.messages) != 1 {
 		t.Error("a match was sent twice")
 	}
+	if strings.Contains(msg.Text, "historical") {
+		t.Errorf("a match made when its article was read says it is historical:\n%s", msg.Text)
+	}
+}
+
+func TestAMatchFoundInTheArticlesAlreadyReadSaysSo(t *testing.T) {
+	transport := &fake{}
+	n, s, b := setup(t, transport, "a@example.org")
+	id, _ := s.AddArticle(store.Article{Source: "oss-security", GUID: "g", URL: "https://example.org/1",
+		Title: "left-pad flaw", Published: "2026-01-02T03:04:05Z", State: store.ArticlePending})
+	s.ArticleExtracted(id, "ollama:gpt-oss:20b", "", store.Extraction{Vulnerability: true, Severity: "critical"})
+	article, _ := s.Article(id)
+	m := store.ArticleMatch{ArticleID: id, BranchID: b.ID, Ecosystem: "npm", Package: "left-pad",
+		Version: "1.2.0", FixedVersion: "1.3.0", Origin: store.OriginInventory, MatchedAt: "2026-12-09T10:00:00Z"}
+	m.ID, _, _ = s.RecordArticleMatch(m)
+	if err := n.NotifyArticleMatches(context.Background(), b, article, []store.ArticleMatch{m}); err != nil {
+		t.Fatal(err)
+	}
+	msg := transport.messages[0]
+	if msg.Subject != "[saarbar] acme-api/main: unconfirmed, historical, left-pad flaw" {
+		t.Errorf("subject = %q", msg.Subject)
+	}
+	for _, want := range []string{"Detection: historical intelligence", "Published: 2026-01-02",
+		"Detected: 2026-12-09", "npm left-pad 1.2.0; fixed in 1.3.0", "Severity: critical"} {
+		if !strings.Contains(msg.Text, want) {
+			t.Errorf("text lacks %q:\n%s", want, msg.Text)
+		}
+	}
+	for _, want := range []string{"historical intelligence", "Published: 2026-01-02", "Detected: 2026-12-09"} {
+		if !strings.Contains(msg.HTML, want) {
+			t.Errorf("card lacks %q:\n%s", want, msg.HTML)
+		}
+	}
 }
 
 // listLog4j has CISA list log4j's CVE, and FIRST score it and another.

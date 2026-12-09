@@ -74,6 +74,14 @@ type Set struct {
 	FeedReadings *Counter
 	// ConnectorSyncs counts the synchronisations of the connectors, by connector and result.
 	ConnectorSyncs *Counter
+	// RetrospectiveRuns counts the matchings of inventories against the articles already
+	// read, by what started them (check, reconcile) and result, and RetrospectiveSeconds
+	// how long they took; RetrospectivePackages the packages of the inventories matched,
+	// and RetrospectiveMatches the matches they found, by origin (inventory, reconcile).
+	RetrospectiveRuns     *Counter
+	RetrospectiveSeconds  *Histogram
+	RetrospectivePackages *Counter
+	RetrospectiveMatches  *Counter
 }
 
 // New returns the set of a server.
@@ -123,6 +131,16 @@ func New() *Set {
 			"Messages sent, by kind (check, advisory, article, exploited, change, digest, escalation, test), medium and result.",
 			"kind", "medium", "result"),
 		Requests: NewCounter("http_requests_total", "Requests answered, by status code.", "code"),
+		RetrospectiveRuns: NewCounter("article_retrospective_runs_total",
+			"Matchings of inventories against the articles already read, by trigger (check, reconcile) and result.",
+			"trigger", "result"),
+		RetrospectiveSeconds: NewHistogram("article_retrospective_duration_seconds",
+			"How long matching inventories against the articles already read took, by trigger.",
+			[]float64{.01, .05, .1, .5, 1, 5, 30, 120, 600}, "trigger"),
+		RetrospectivePackages: NewCounter("article_retrospective_packages_total",
+			"Packages of the inventories matched against the articles already read."),
+		RetrospectiveMatches: NewCounter("article_retrospective_matches_total",
+			"Matches found in the articles already read, by origin (inventory, reconcile).", "origin"),
 		FeedReadings: NewCounter("feed_readings_total",
 			"Readings of a feed, by family (osv, cisa, first) and result.", "family", "result"),
 	}
@@ -245,11 +263,12 @@ func (s *Set) Write(w *Writer) {
 	for _, c := range []*Counter{s.Checks, s.LLMRequests, s.LLMTokens, s.LLMDeferred, s.GraphUpdates, s.GraphTraversals,
 		s.RetrievalRequests, s.RetrievalCandidates, s.RetrievalEmpty, s.ResearchCampaigns, s.ResearchQueries,
 		s.ResearchCandidates, s.ResearchFindings, s.EmbeddingRequests,
-		s.EmbeddingsIndexed, s.VectorSearches, s.Notifications, s.Requests, s.FeedReadings, s.ConnectorSyncs} {
+		s.EmbeddingsIndexed, s.VectorSearches, s.Notifications, s.Requests, s.FeedReadings, s.ConnectorSyncs,
+		s.RetrospectiveRuns, s.RetrospectivePackages, s.RetrospectiveMatches} {
 		c.write(w)
 	}
 	for _, h := range []*Histogram{s.CheckSeconds, s.LLMSeconds, s.GraphQuerySeconds, s.RetrievalSeconds, s.ResearchSeconds,
-		s.RAGContextSeconds, s.EmbeddingSeconds, s.VectorSearchSeconds} {
+		s.RAGContextSeconds, s.EmbeddingSeconds, s.VectorSearchSeconds, s.RetrospectiveSeconds} {
 		h.write(w)
 	}
 }

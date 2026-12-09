@@ -1,0 +1,131 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+)
+
+// Reconciliation is what a branch's inventory was last matched against the articles already
+// read: the check, its inventory's digest and the highest package of the index matched.
+type Reconciliation struct {
+	CheckID      int64
+	Digest       string
+	Mark         int64
+	ReconciledAt string
+}
+
+// BranchReconciliation returns what the branch's inventory was last matched against, the
+// zero value for a branch never matched.
+func (s *Store) BranchReconciliation(branchID int64) (Reconciliation, error) {
+	var r Reconciliation
+	err := s.db.QueryRow(`SELECT check_run_id, inventory_digest, package_mark, reconciled_at
+		FROM branch_reconciliation WHERE branch_id = ?`, branchID).Scan(&r.CheckID, &r.Digest, &r.Mark, &r.ReconciledAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Reconciliation{}, nil
+	}
+	return r, err
+}
+
+// SetBranchReconciliation records that the branch's inventory was matched against the
+// articles already read.
+func (s *Store) SetBranchReconciliation(branchID int64, r Reconciliation) error {
+	_, err := s.db.Exec(`INSERT INTO branch_reconciliation
+		(branch_id, check_run_id, inventory_digest, package_mark, reconciled_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (branch_id) DO UPDATE SET check_run_id = excluded.check_run_id,
+			inventory_digest = excluded.inventory_digest, package_mark = excluded.package_mark,
+			reconciled_at = excluded.reconciled_at`,
+		branchID, r.CheckID, r.Digest, r.Mark, Now())
+	return err
+}
+
+// InventoryDigest returns the digest of the inventory a check recorded, empty for one that
+// recorded none.
+func (s *Store) InventoryDigest(checkID int64) (string, error) {
+	var digest sql.NullString
+	err := s.db.QueryRow(`SELECT i.digest FROM check_run c LEFT JOIN inventory i ON i.id = c.inventory_id
+		WHERE c.id = ?`, checkID).Scan(&digest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return digest.String, err
+}
+
+// InventoryRow is a package of a check's inventory, and whether the inventory compared with
+// lacks it: a package added, changed, or found in another lockfile.
+type InventoryRow struct {
+	Package
+	Fresh bool
+}
+
+// InventoryPage returns at most limit packages of a check's inventory, in order, after the
+// one given, which the zero package starts before.  Each says whether the inventory of the
+// digest given lacks it; an empty digest, or one no inventory has any longer, lacks all.
+func (s *Store) InventoryPage(checkID int64, previous string, after Package, limit int) ([]InventoryRow, error) {
+	return queryAll(s.db, func(row rowScanner) (InventoryRow, error) {
+		var r InventoryRow
+		var groups, licenses sql.NullString
+		if err := row.Scan(&r.Ecosystem, &r.Name, &r.Version, &r.SourcePath, &groups, &licenses, &r.Fresh); err != nil {
+			return r, err
+		}
+		scanPackage(groups, licenses, &r.Package)
+		return r, nil
+	}, `SELECT `+packageCols+`, NOT EXISTS (SELECT 1 FROM inventory prev
+			JOIN inventory_package pp ON pp.inventory_id = prev.id
+			WHERE prev.digest = ? AND pp.ecosystem = ip.ecosystem AND pp.name = ip.name
+				AND pp.version = ip.version AND pp.source_path = ip.source_path)
+		FROM check_run c
+		JOIN inventory_package ip ON ip.inventory_id = c.inventory_id
+		WHERE c.id = ? AND (ip.ecosystem, ip.name, ip.version, ip.source_path) > (?, ?, ?, ?)
+		ORDER BY ip.ecosystem, ip.name, ip.version, ip.source_path LIMIT ?`,
+		previous, checkID, after.Ecosystem, after.Name, after.Version, after.SourcePath, limit)
+}
+
+// IndexedPackage is a package an article read reports affected, as the index holds it, with
+// the ids the article gives the vulnerability.
+type IndexedPackage struct {
+	ID        int64
+	ArticleID int64
+	IDs       []string
+	ArticlePackage
+}
+
+// ArticlePackagesNamed returns the packages of the index named one of the names, without
+// case, up to a mark, in the order they were indexed.  Only the articles read as reporting a
+// vulnerability are indexed, whatever the prefilter let the model read.
+func (s *Store) ArticlePackagesNamed(names []string, upTo int64) ([]IndexedPackage, error) {
+	if len(names) == 0 {
+		return nil, nil
+	}
+	in, args := inList(names)
+	return queryAll(s.db, func(row rowScanner) (IndexedPackage, error) {
+		var p IndexedPackage
+		var ids, versions sql.NullString
+		if err := row.Scan(&p.ID, &p.ArticleID, &ids, &p.Ecosystem, &p.Name, &p.Introduced, &p.Fixed,
+			&p.LastAffected, &versions); err != nil {
+			return p, err
+		}
+		FromJSON(ids.String, &p.IDs)
+		FromJSON(versions.String, &p.Versions)
+		return p, nil
+	}, `SELECT ap.id, ap.article_id, a.ids, ap.ecosystem, ap.name, ap.introduced, ap.fixed,
+			ap.last_affected, ap.versions
+		FROM article_package ap JOIN article a ON a.id = ap.article_id
+		WHERE ap.name IN (`+in+`) AND ap.id <= ? AND a.state = ? AND a.vulnerability = 1
+		ORDER BY ap.id`, append(args, upTo, ArticleExtracted)...)
+}
+
+// RefreshArticleMatches moves the branch's article matches that a check's inventory still
+// installs onto that check, which keeps them current; those it no longer installs keep the
+// check they were last installed in, and are history.  It answers how many it moved.
+func (s *Store) RefreshArticleMatches(branchID, checkID int64) (int64, error) {
+	res, err := s.db.Exec(`UPDATE article_match SET check_run_id = ?
+		WHERE branch_id = ? AND coalesce(check_run_id, 0) != ? AND EXISTS (SELECT 1 FROM check_run c
+			JOIN inventory_package ip ON ip.inventory_id = c.inventory_id
+			WHERE c.id = ? AND ip.ecosystem = article_match.ecosystem AND ip.name = article_match.package
+				AND ip.version = article_match.version AND ip.source_path = article_match.source_path)`,
+		checkID, branchID, checkID, checkID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

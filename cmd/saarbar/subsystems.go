@@ -48,6 +48,9 @@ type subsystems struct {
 	notifier *notify.Notifier
 	channels []notify.Channel
 	sched    *scheduler.Scheduler
+	// matcher matches the articles read with the inventories, both ways: the checker gives
+	// it each inventory stored, the article watch each article read.
+	matcher  *articles.Matcher
 	api      *httpapi.Server
 	recorder *maturity.Recorder
 	graph    graph.Store
@@ -137,6 +140,7 @@ func (s *subsystems) buildNotifier(baseURL string) error {
 func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	cfg := s.cfg
 	s.repositories = &gitaccess.Keeper{Store: s.db}
+	s.matcher = &articles.Matcher{Store: s.db, Notifier: s.notifier, Log: s.log, Metrics: s.counted}
 	check := &checker.Checker{
 		Store:                  s.db,
 		Scanner:                scan,
@@ -150,6 +154,7 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 		Metrics:                s.counted,
 		VEXIssuers:             cfg.VEX.Issuers,
 		UntrustedRepositoryVEX: cfg.VEX.RepositoryUntrusted(),
+		Inventoried:            s.matcher,
 	}
 	s.sched = scheduler.New(s.db, check, cfg.DefaultPeriod, cfg.MaxConcurrentChecks, s.log)
 	s.sched.RetryDelay = cfg.RetryDelay

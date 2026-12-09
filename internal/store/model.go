@@ -373,11 +373,32 @@ type ArticleMatch struct {
 	FixedVersion string `json:"fixed_version,omitempty"`
 	// Undetermined is set when the article gives no version, no ecosystem, or versions
 	// the installed one cannot be compared with.
-	Undetermined bool   `json:"undetermined,omitempty"`
-	MatchedAt    string `json:"matched_at"`
+	Undetermined bool `json:"undetermined,omitempty"`
+	// MatchedAt is when the exposure was first found, which may be long after the article
+	// was published: the package installed later.
+	MatchedAt string `json:"matched_at"`
+	// Origin is how the match was made: OriginArticle, OriginInventory or OriginReconcile.
+	Origin string `json:"origin"`
+	// Current is set while the branch's last succeeded check still installs the package;
+	// otherwise the match is kept as history, the package removed or changed since.
+	Current bool `json:"current"`
 	// Article is the article the match was read in.
 	Article *Article `json:"article,omitempty"`
 }
+
+// How an article match was made.
+const (
+	// OriginArticle is an article read, matched against the inventories.
+	OriginArticle = "article"
+	// OriginInventory is a new inventory, matched against the articles already read.
+	OriginInventory = "inventory"
+	// OriginReconcile is a reconciliation, which found what the other two missed.
+	OriginReconcile = "reconcile"
+)
+
+// Historical reports whether the match was found in the articles already read, rather than
+// when its article was.
+func (m ArticleMatch) Historical() bool { return m.Origin != "" && m.Origin != OriginArticle }
 
 // Exploitation is what is known of a vulnerability being exploited, as two sources state
 // it for a CVE: CISA's catalog of the vulnerabilities known to be exploited in the wild,
