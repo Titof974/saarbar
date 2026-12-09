@@ -6,9 +6,11 @@ import (
 	"io"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -166,4 +168,38 @@ func TestRunReconcilesOnStartAndWhenWoken(t *testing.T) {
 	}
 	cancel()
 	<-done
+}
+
+func TestMatchingIsCountedAndAFailingStoreIsReported(t *testing.T) {
+	m, s, _ := fresh(t, "shop")
+	m.Metrics = metrics.New()
+	m.Settings = RetrospectiveKept{Store: s, Matcher: m, Configured: DefaultRetrospective}.Settings
+	readArticle(t, s, "left-pad flaw", store.Extraction{Vulnerability: true,
+		Packages: []store.ArticlePackage{{Ecosystem: "npm", Name: "left-pad"}}})
+	if err := m.Reconcile(context.Background(), "start"); err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	w := metrics.NewWriter(&b)
+	m.Metrics.Write(w)
+	for _, want := range []string{`saarbar_article_retrospective_runs_total{trigger="start",result="ok"} 1`,
+		`saarbar_article_retrospective_matches_total{origin="reconcile"} 1`,
+		"saarbar_article_retrospective_packages_total 1"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("metrics lack %s:\n%s", want, b.String())
+		}
+	}
+
+	// A store that cannot be read: the reconciliation fails, and the settings fall back on
+	// the configuration's.
+	s.Close()
+	if err := m.Reconcile(context.Background(), "period"); err == nil {
+		t.Error("a reconciliation over a closed store succeeded")
+	}
+	if got := m.Settings(); got != DefaultRetrospective {
+		t.Errorf("settings = %+v, want the configuration's", got)
+	}
+	if _, err := (RetrospectiveKept{Store: s}).Overview(); err == nil {
+		t.Error("an overview over a closed store succeeded")
+	}
 }
