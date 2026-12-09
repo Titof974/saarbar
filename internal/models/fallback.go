@@ -1,7 +1,9 @@
 package models
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"strings"
 
@@ -21,22 +23,32 @@ type link struct {
 	options  Options
 }
 
-// links are the task's models in the order they are asked.  A fallback takes the task's
-// effort, context and keep-alive, which say what the task needs of any model; the upstream
-// providers name one model's, and stay with it.
+// links are the task's models in the order they are asked.  A fallback takes its own
+// effort, context, keep-alive and calls at once, and the task's for each it says none of,
+// since a fallback is usually another server, with another context and another number of
+// requests it takes at once.  The upstream providers name one model's, and stay with it.
+// Options a fallback keeps that cannot be read are none.
 func links(t store.ModelTask, o Options, byID map[int64]store.ModelProvider) []link {
 	out := []link{{byID[t.Provider], t.Model, o}}
-	inherited := Options{Effort: o.Effort, Context: o.Context, KeepAlive: o.KeepAlive}
 	for _, f := range t.Fallbacks {
-		out = append(out, link{byID[f.Provider], f.Model, inherited})
+		var own Options
+		_ = json.Unmarshal([]byte(f.Options), &own)
+		out = append(out, link{byID[f.Provider], f.Model, Options{
+			Effort:    cmp.Or(own.Effort, o.Effort),
+			Context:   cmp.Or(own.Context, o.Context),
+			KeepAlive: cmp.Or(own.KeepAlive, o.KeepAlive),
+			Parallel:  cmp.Or(own.Parallel, o.Parallel),
+		}})
 	}
 	return out
 }
 
 // build makes each model of a chain that can be made, in order, and says why the others
-// cannot: a task keeps whichever of its models it can use.
+// cannot: a task keeps whichever of its models it can use.  Each made is then handed to
+// gated, when given, with its place in the chain and its options.
 func build[M any](r *Registry, task string, chain []link,
-	newModel func(p store.ModelProvider, key, model string, o Options) (M, error)) ([]M, []string) {
+	newModel func(p store.ModelProvider, key, model string, o Options) (M, error),
+	gated func(place int, m M, o Options) M) ([]M, []string) {
 	var built []M
 	var problems []string
 	for i, l := range chain {
@@ -53,6 +65,9 @@ func build[M any](r *Registry, task string, chain []link,
 			}
 			problems = append(problems, err.Error())
 			continue
+		}
+		if gated != nil {
+			m = gated(i, m, l.options)
 		}
 		built = append(built, m)
 	}
@@ -109,6 +124,14 @@ type readChain struct {
 }
 
 func (c readChain) Name() string { return c.models[0].Name() }
+
+// Parallel is how many articles the chain reads at once: as many as its first model, the
+// task's own where it could be made, which Load gates as every model of a chain.  A
+// reading that falls back waits its turn at the next.
+func (c readChain) Parallel() int {
+	first, _ := c.models[0].(gatedReader)
+	return max(cap(first.gate), 1)
+}
 
 func (c readChain) Extract(ctx context.Context, article string) (store.Extraction, error) {
 	var e store.Extraction

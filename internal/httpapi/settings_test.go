@@ -237,7 +237,8 @@ func TestAnAdminGivesATaskModelsToFallBackOn(t *testing.T) {
 	json.Unmarshal(raw, &cloud)
 
 	res, raw = w.send(t, owner, "PUT", "/v1/settings/tasks/answer_questions", `{"provider": `+itoa(local.ID)+
-		`, "model": "qwen3:30b-a3b", "fallbacks": [{"provider": `+itoa(cloud.ID)+`, "model": "claude-sonnet-5-5"}]}`)
+		`, "model": "qwen3:30b-a3b", "fallbacks": [{"provider": `+itoa(cloud.ID)+`, "model": "claude-sonnet-5-5",
+		"options": {"context": 200000, "parallel": 6}}]}`)
 	if res.StatusCode != 200 {
 		t.Fatalf("giving the answers a fallback = %d: %s", res.StatusCode, raw)
 	}
@@ -245,7 +246,8 @@ func TestAnAdminGivesATaskModelsToFallBackOn(t *testing.T) {
 	if err := json.Unmarshal(raw, &settings); err != nil {
 		t.Fatal(err)
 	}
-	if f := settings.Tasks[1].Fallbacks; len(f) != 1 || f[0].Model != "claude-sonnet-5-5" || f[0].ProviderName != "Anthropic" {
+	if f := settings.Tasks[1].Fallbacks; len(f) != 1 || f[0].Model != "claude-sonnet-5-5" || f[0].ProviderName != "Anthropic" ||
+		f[0].Options.Context != 200000 || f[0].Options.Parallel != 6 {
 		t.Errorf("fallbacks = %+v", f)
 	}
 	res, raw = w.send(t, owner, "PUT", "/v1/settings/tasks/embeddings", `{"provider": `+itoa(local.ID)+
@@ -260,7 +262,8 @@ func TestAnAdminGivesATaskModelsToFallBackOn(t *testing.T) {
 
 	res, raw = w.send(t, owner, "GET", "/settings", "")
 	for _, text := range []string{`class="model-fallback" data-task="answer_questions"`, `value="claude-sonnet-5-5"`,
-		`<template class="fallback-row" data-task="read_articles">`, `class="add-fallback btn"`} {
+		`<template class="fallback-row" data-task="read_articles">`, `class="add-fallback btn"`,
+		`placeholder="the task's" value="200000"`, `placeholder="same" value="6"`} {
 		if !strings.Contains(string(raw), text) {
 			t.Errorf("the page lacks %q", text)
 		}

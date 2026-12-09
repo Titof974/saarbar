@@ -24,8 +24,9 @@ type cycle struct {
 	articles, tokens, deferred int
 	// unread counts the articles left pending for want of a model.
 	unread int
-	// running counts the readings under way, which the bound of articles counts already.
-	running int
+	// running counts the readings under way, which the bound of articles counts already;
+	// most is the most there were at once, of the parallel the cycle may run.
+	running, most, parallel int
 	// handled is the articles the cycle has seen to, kept by the one that hands them out.
 	handled map[int64]bool
 
@@ -37,7 +38,7 @@ type cycle struct {
 
 // newCycle is a cycle reading up to n articles at once.
 func newCycle(budget Budget, prefilter bool, rate, n int) *cycle {
-	c := &cycle{budget: budget, prefilter: prefilter, gap: gap(rate), handled: map[int64]bool{}}
+	c := &cycle{budget: budget, prefilter: prefilter, gap: gap(rate), handled: map[int64]bool{}, parallel: max(n, 1)}
 	if n > 1 {
 		c.slots = make(chan struct{}, n)
 	}
@@ -130,6 +131,7 @@ func (w *Watcher) afford(c *cycle, id int64) bool {
 	defer c.mu.Unlock()
 	if !c.spent() {
 		c.running++
+		c.most = max(c.most, c.running)
 		return true
 	}
 	c.deferred++

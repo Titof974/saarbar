@@ -148,6 +148,12 @@ func (w *Watcher) Poll(ctx context.Context) error {
 	if err := w.group(); err != nil {
 		failures = append(failures, fmt.Errorf("grouping the articles into families: %w", err))
 	}
+	if c.articles > 0 || c.refused > 0 {
+		// How many ran at once tells a model server taking one at a time, or a feed giving
+		// one article a reading, from a bound not reached.
+		w.Log.Info("articles read", "articles", c.articles, "refused", c.refused, "tokens", c.tokens,
+			"at_once", c.parallel, "most_at_once", c.most)
+	}
 	if c.unread > 0 {
 		w.Log.Warn("no model is set for reading articles: they wait, pending, until the settings page gives the task one",
 			"pending", c.unread)

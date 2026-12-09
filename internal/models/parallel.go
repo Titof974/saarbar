@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/llm"
@@ -51,25 +52,28 @@ func (g gate) enter(ctx context.Context) error {
 
 func (g gate) leave() { <-g }
 
-// gateFor is the task's gate for n calls at once.  It is kept while n stays the same, so
-// that a change of another setting, which builds the models anew, lets no call past the
-// bound; a change of n makes a new one, and the calls under way finish through the old.
-func (r *Registry) gateFor(task string, n int) gate {
+// gateFor is the gate for n calls at once of the model at a place in a task's chain, the
+// task's own at 0.  It is kept while n stays the same, so that a change of another setting,
+// which builds the models anew, lets no call past the bound; a change of n makes a new one,
+// and the calls under way finish through the old.
+func (r *Registry) gateFor(task string, place, n int) gate {
+	key := fmt.Sprintf("%s/%d", task, place)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if g, ok := r.gates[task]; ok && cap(g) == n {
+	if g, ok := r.gates[key]; ok && cap(g) == n {
 		return g
 	}
 	if r.gates == nil {
 		r.gates = map[string]gate{}
 	}
 	g := make(gate, n)
-	r.gates[task] = g
+	r.gates[key] = g
 	return g
 }
 
-// gatedReader reads through its task's gate, and says how many it reads at once.  The gate
-// holds the whole chain, a fallback included, which stands in for the task's own model.
+// gatedReader reads through its model's gate, and says how many it reads at once.  A call
+// holds a place at one model of a chain at a time: one the model refuses gives it back
+// before it waits its turn at the next.
 type gatedReader struct {
 	articles.Extractor
 	gate gate
@@ -85,7 +89,7 @@ func (g gatedReader) Extract(ctx context.Context, article string) (store.Extract
 
 func (g gatedReader) Parallel() int { return cap(g.gate) }
 
-// gatedAnswerer answers through its task's gate.
+// gatedAnswerer answers through its model's gate.
 type gatedAnswerer struct {
 	llm.Client
 	gate gate

@@ -53,6 +53,9 @@ type ModelFallback struct {
 	Provider     int64  `json:"provider"`
 	ProviderName string `json:"provider_name"`
 	Model        string `json:"model"`
+	// Options are the fallback's own settings for its model, as JSON, each the task's
+	// where it says none.
+	Options string `json:"options"`
 }
 
 // OriginConfig marks a provider the first start made from the configuration.
@@ -214,7 +217,7 @@ func (s *Store) ModelTasks() ([]ModelTask, error) {
 
 // modelFallbacks reads every task's fallbacks, in their order, by task.
 func (s *Store) modelFallbacks() (map[string][]ModelFallback, error) {
-	rows, err := s.db.Query(`SELECT f.task, f.provider, p.name, f.model
+	rows, err := s.db.Query(`SELECT f.task, f.provider, p.name, f.model, f.options
 		FROM model_fallback f JOIN model_provider p ON p.id = f.provider ORDER BY f.task, f.position`)
 	if err != nil {
 		return nil, err
@@ -224,7 +227,7 @@ func (s *Store) modelFallbacks() (map[string][]ModelFallback, error) {
 	for rows.Next() {
 		var task string
 		var f ModelFallback
-		if err := rows.Scan(&task, &f.Provider, &f.ProviderName, &f.Model); err != nil {
+		if err := rows.Scan(&task, &f.Provider, &f.ProviderName, &f.Model, &f.Options); err != nil {
 			return nil, err
 		}
 		out[task] = append(out[task], f)
@@ -274,8 +277,11 @@ func setTask(tx *sql.Tx, t ModelTask) error {
 		return err
 	}
 	for i, f := range t.Fallbacks {
-		if _, err := tx.Exec(`INSERT INTO model_fallback (task, position, provider, model) VALUES (?, ?, ?, ?)`,
-			t.Task, i, f.Provider, f.Model); err != nil {
+		if f.Options == "" {
+			f.Options = "{}"
+		}
+		if _, err := tx.Exec(`INSERT INTO model_fallback (task, position, provider, model, options) VALUES (?, ?, ?, ?, ?)`,
+			t.Task, i, f.Provider, f.Model, f.Options); err != nil {
 			return err
 		}
 	}

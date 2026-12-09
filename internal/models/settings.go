@@ -37,11 +37,21 @@ type TaskInput struct {
 	Fallbacks []FallbackInput `json:"fallbacks"`
 }
 
-// FallbackInput is a model a task falls back on, as the settings page sends it.  It takes
-// the task's effort, context and keep-alive.
+// FallbackInput is a model a task falls back on, as the settings page sends it.  Its
+// options are its own effort, context, keep-alive and calls at once, each the task's where
+// it says none.
 type FallbackInput struct {
-	Provider int64  `json:"provider"`
-	Model    string `json:"model"`
+	Provider int64   `json:"provider"`
+	Model    string  `json:"model"`
+	Options  Options `json:"options"`
+}
+
+// Fallback is a model a task falls back on, as the settings page shows it.
+type Fallback struct {
+	Provider     int64   `json:"provider"`
+	ProviderName string  `json:"provider_name"`
+	Model        string  `json:"model"`
+	Options      Options `json:"options"`
 }
 
 // Settings is what the settings page shows.
@@ -73,7 +83,7 @@ type Task struct {
 	Options      Options `json:"options"`
 	// Fallbacks are the models the task falls back on, in order, when its own refuses for
 	// now or cannot be reached.
-	Fallbacks []store.ModelFallback `json:"fallbacks,omitempty"`
+	Fallbacks []Fallback `json:"fallbacks,omitempty"`
 	// Problem is why the model set cannot be used, empty when it can.
 	Problem   string `json:"problem,omitempty"`
 	UpdatedBy string `json:"updated_by,omitempty"`
@@ -118,9 +128,14 @@ func (r *Registry) Settings() (Settings, error) {
 	for _, name := range Tasks {
 		v := Task{Task: name, Title: TaskTitle(name)}
 		if t, ok := byTask[name]; ok {
-			v.Provider, v.ProviderName, v.Model, v.Fallbacks = t.Provider, t.ProviderName, t.Model, t.Fallbacks
+			v.Provider, v.ProviderName, v.Model = t.Provider, t.ProviderName, t.Model
 			v.UpdatedBy, v.UpdatedAt = t.UpdatedBy, t.UpdatedAt
 			_ = json.Unmarshal([]byte(t.Options), &v.Options)
+			for _, f := range t.Fallbacks {
+				shown := Fallback{Provider: f.Provider, ProviderName: f.ProviderName, Model: f.Model}
+				_ = json.Unmarshal([]byte(f.Options), &shown.Options)
+				v.Fallbacks = append(v.Fallbacks, shown)
+			}
 			v.Problem = r.Problem(name)
 		}
 		out.Tasks = append(out.Tasks, v)
@@ -250,6 +265,22 @@ func (r *Registry) SetTask(task string, in TaskInput, by string) error {
 		return invalid("Anthropic serves no embedding model")
 	}
 	o := in.Options
+	if err := checkOptions(task, p, o); err != nil {
+		return err
+	}
+	fallbacks, err := r.checkFallbacks(task, in.Fallbacks)
+	if err != nil {
+		return err
+	}
+	if err := r.Store.SetModelTask(store.ModelTask{Task: task, Provider: p.ID, Model: in.Model,
+		Options: encode(o), Fallbacks: fallbacks, UpdatedBy: by}); err != nil {
+		return err
+	}
+	return r.Load()
+}
+
+// checkOptions refuses the options a task cannot give the model of a provider.
+func checkOptions(task string, p store.ModelProvider, o Options) error {
 	switch o.Effort {
 	case "", "none", "minimal", "low", "medium", "high":
 	default:
@@ -272,24 +303,15 @@ func (r *Registry) SetTask(task string, in TaskInput, by string) error {
 	if err := checkKeepAlive(task, p, o); err != nil {
 		return err
 	}
-	if err := checkParallel(task, o); err != nil {
-		return err
-	}
-	fallbacks, err := checkFallbacks(task, in.Fallbacks)
-	if err != nil {
-		return err
-	}
-	if err := r.Store.SetModelTask(store.ModelTask{Task: task, Provider: p.ID, Model: in.Model,
-		Options: encode(o), Fallbacks: fallbacks, UpdatedBy: by}); err != nil {
-		return err
-	}
-	return r.Load()
+	return checkParallel(task, o)
 }
 
-// checkFallbacks validates the models a task falls back on, whose providers the store
-// finds.  Embeddings fall back on none: another model's vectors do not compare with those
-// the index holds.
-func checkFallbacks(task string, in []FallbackInput) ([]store.ModelFallback, error) {
+// checkFallbacks validates the models a task falls back on, and the options of each against
+// its own provider: a keep-alive is an Ollama's, wherever the task's own model runs.  The
+// upstream providers name the task's own model's, and an embedding's options are none of a
+// fallback's.  Embeddings fall back on none: another model's vectors do not compare with
+// those the index holds.
+func (r *Registry) checkFallbacks(task string, in []FallbackInput) ([]store.ModelFallback, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
@@ -305,7 +327,18 @@ func checkFallbacks(task string, in []FallbackInput) ([]store.ModelFallback, err
 		if f.Model == "" || len(f.Model) > 200 {
 			return nil, invalid("a fallback model's name is 1 to 200 characters")
 		}
-		out[i] = store.ModelFallback{Provider: f.Provider, Model: f.Model}
+		o := f.Options
+		if len(o.Upstream) > 0 || o.UpstreamOnly || o.Revision != "" || o.DocumentPrefix != nil || o.QueryPrefix != nil {
+			return nil, invalid("a fallback takes an effort, a context, a keep-alive and calls at once, no other option")
+		}
+		p, err := r.Store.ModelProvider(f.Provider)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkOptions(task, p, o); err != nil {
+			return nil, fmt.Errorf("the fallback %s: %w", f.Model, err)
+		}
+		out[i] = store.ModelFallback{Provider: f.Provider, Model: f.Model, Options: encode(o)}
 	}
 	return out, nil
 }

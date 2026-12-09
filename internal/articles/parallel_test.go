@@ -1,9 +1,11 @@
 package articles
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -62,6 +64,8 @@ func TestAModelReadsAsManyArticlesAtOnceAsItSays(t *testing.T) {
 	f.base = strings.TrimSuffix(w.Sources[0].URL, "/feed")
 	x := &together{n: 3, fail: "lodash 2", arrived: make(chan struct{}, 16), release: make(chan struct{})}
 	w.Extractor = x
+	var logged bytes.Buffer
+	w.Log = slog.New(slog.NewTextHandler(&logged, nil))
 	for i := range 7 {
 		f.add(fmt.Sprint(i+1), fmt.Sprintf("lodash %d", i+1), "lodash before 4.17.21 is affected", time.Now())
 	}
@@ -86,6 +90,11 @@ func TestAModelReadsAsManyArticlesAtOnceAsItSays(t *testing.T) {
 	}
 	if x.reads() != 7 || x.most != 3 {
 		t.Errorf("read %d, at most %d at once; want 7, 3 at once", x.reads(), x.most)
+	}
+	// The log says how many were read, and how many at most at once of how many allowed.
+	if !strings.Contains(logged.String(), `msg="articles read" articles=7 refused=0`) ||
+		!strings.Contains(logged.String(), "at_once=3 most_at_once=3") {
+		t.Errorf("the log lacks what the reading did:\n%s", logged.String())
 	}
 	for i := range 7 {
 		want := store.ArticleExtracted

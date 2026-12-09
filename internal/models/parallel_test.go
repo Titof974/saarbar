@@ -122,7 +122,7 @@ func TestATaskAnswersAsManyCallsAtOnceAsItSays(t *testing.T) {
 	}
 
 	// A call that waits its turn gives up when its context ends.
-	g := r.gateFor(TaskAnswer, 1)
+	g := r.gateFor(TaskAnswer, 0, 1)
 	g <- struct{}{}
 	stop, cancel := context.WithTimeout(ctx, 10*time.Millisecond)
 	defer cancel()
@@ -139,14 +139,51 @@ func TestATaskAnswersAsManyCallsAtOnceAsItSays(t *testing.T) {
 // lets no call past it, and made anew when the number changes.
 func TestATaskKeepsItsGateUntilItsNumberChanges(t *testing.T) {
 	r := registry(t, openStore(t), testSealer(t), nil)
-	two := r.gateFor(TaskRead, 2)
-	if r.gateFor(TaskRead, 2) != two {
+	two := r.gateFor(TaskRead, 0, 2)
+	if r.gateFor(TaskRead, 0, 2) != two {
 		t.Error("the same number made a new gate")
 	}
-	if three := r.gateFor(TaskRead, 3); three == two || cap(three) != 3 {
+	if three := r.gateFor(TaskRead, 0, 3); three == two || cap(three) != 3 {
 		t.Errorf("a new number kept the gate of %d", cap(three))
 	}
-	if r.gateFor(TaskAnswer, 3) == r.gateFor(TaskRead, 3) {
+	if r.gateFor(TaskAnswer, 0, 3) == r.gateFor(TaskRead, 0, 3) {
 		t.Error("two tasks share a gate")
+	}
+}
+
+// Each model of a chain answers its own number at once: a call the task's own model refuses
+// gives its place back, and waits its turn at the fallback, which takes as many as it says.
+func TestEachModelOfAChainAnswersItsOwnNumberAtOnce(t *testing.T) {
+	h := holding(t)
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer refusing.Close()
+	r := registry(t, openStore(t), testSealer(t), nil)
+	own, err := r.AddProvider(ProviderInput{Name: "PC", Kind: KindOpenAI, URL: refusing.URL + "/v1"}, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cloud, err := r.AddProvider(ProviderInput{Name: "Cloud", Kind: KindOpenAI, URL: h.URL + "/v1"}, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := TaskInput{Provider: own.ID, Model: "small", Fallbacks: []FallbackInput{
+		{Provider: cloud.ID, Model: "big", Options: Options{Parallel: 3}}}}
+	if err := r.SetTask(TaskRead, in, "ana"); err != nil {
+		t.Fatal(err)
+	}
+	if n := r.Reader().Parallel(); n != 1 {
+		t.Errorf("the reader reads %d at once, want its own model's 1", n)
+	}
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Go(func() { r.Reader().Extract(context.Background(), "an article") })
+	}
+	h.reaches(t, 3)
+	h.let()
+	wg.Wait()
+	if h.most != 3 {
+		t.Errorf("the fallback held %d at once, want its own 3", h.most)
 	}
 }

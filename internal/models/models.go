@@ -93,7 +93,7 @@ type Registry struct {
 	embedder embed.Provider
 	// problems are why a task's model could not be built, by task.
 	problems map[string]string
-	// gates bound the calls to each task's models at once, by task.
+	// gates bound the calls at once to each model of a task, by task and place.
 	gates map[string]gate
 }
 
@@ -128,21 +128,27 @@ func (r *Registry) Load() error {
 		switch t.Task {
 		case TaskRead:
 			var built []articles.Extractor
-			built, said = build(r, t.Task, links(t, opts, byID), newReader)
+			built, said = build(r, t.Task, links(t, opts, byID), newReader,
+				func(place int, m articles.Extractor, o Options) articles.Extractor {
+					return gatedReader{m, r.gateFor(t.Task, place, parallelOf(o))}
+				})
 			if len(built) > 0 {
-				reader = gatedReader{readChain{built, r.Log}, r.gateFor(t.Task, parallelOf(opts))}
+				reader = readChain{built, r.Log}
 			}
 		case TaskAnswer:
 			var built []llm.Client
-			built, said = build(r, t.Task, links(t, opts, byID), newAnswerer)
+			built, said = build(r, t.Task, links(t, opts, byID), newAnswerer,
+				func(place int, m llm.Client, o Options) llm.Client {
+					return gatedAnswerer{m, r.gateFor(t.Task, place, parallelOf(o))}
+				})
 			if len(built) > 0 {
-				answerer = gatedAnswerer{answerChain{built, r.Log}, r.gateFor(t.Task, parallelOf(opts))}
+				answerer = answerChain{built, r.Log}
 			}
 		case TaskEmbeddings:
 			// Embeddings fall back on no other model, whose vectors would not compare
 			// with those the index holds.
 			var built []embed.Provider
-			built, said = build(r, t.Task, links(t, opts, byID)[:1], newEmbedder)
+			built, said = build(r, t.Task, links(t, opts, byID)[:1], newEmbedder, nil)
 			if len(built) > 0 {
 				embedder = built[0]
 			}
