@@ -85,6 +85,7 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/articles", "What the article watch read and matched."},
 		{"GET /v1/reports/weekly", "What the article watch saw in a week, ?week=2026-W49 or the current one: counts, matches, vulnerabilities, packages, sources."},
 		{"GET /v1/feed/articles", "The articles the model read after ?after=<seq>, in the order it read them, at most ?limit=<n> (100, up to 500), for another server to take: next, and more when more wait."},
+		{"GET /v1/feed/atom", "The 50 vulnerabilities the articles report most recently found, as an Atom feed, each linking to its OSV record and its articles."},
 		{"GET /v1/feed/osv/all.zip", "Every vulnerability the articles report, as a zip of OSV records, SAARBAR- ids, the form osv-scanner reads offline."},
 		{"GET /v1/feed/osv/{ecosystem}/all.zip", "The same, of the vulnerabilities affecting a package of one ecosystem."},
 		{"GET /v1/feed/osv/{id}", "One of them as an OSV record, by its id or any of its aliases."},

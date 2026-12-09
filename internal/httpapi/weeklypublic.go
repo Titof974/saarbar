@@ -13,13 +13,17 @@ import (
 const publicFor = 5 * time.Minute
 
 // openToAnyone reports whether a request that brought no credentials may go on all the
-// same: the weekly report's page, when the configuration opens it, and the stylesheets
-// and scripts it loads.  It goes on as no one, whose scope shows nothing.
+// same: the weekly report's page, when the configuration opens it, the stylesheets and
+// scripts it loads, and the Atom feed and OSV records of the vulnerabilities it lists,
+// which a feed reader or a scanner asks for without a token.  It goes on as no one, whose
+// scope shows nothing.
 func (s *Server) openToAnyone(r *http.Request) bool {
 	if !s.PublicReport || r.Method != http.MethodGet {
 		return false
 	}
-	return r.URL.Path == "/reports/weekly" || strings.HasPrefix(r.URL.Path, "/static/")
+	p := r.URL.Path
+	return p == "/reports/weekly" || p == "/v1/feed/atom" || strings.HasPrefix(p, "/v1/feed/osv/") ||
+		strings.HasPrefix(p, "/static/")
 }
 
 // anonymous reports whether a request comes from no one: no person, no token, no server
