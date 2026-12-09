@@ -172,6 +172,11 @@ auth:
 A server that reads articles only to share them has no branches to name a package, so it
 reads them with `prefilter: false`.
 
+The same vulnerabilities come as OSV records, for osv-scanner and the tools that read OSV:
+`GET /v1/feed/osv/all.zip`, `GET /v1/feed/osv/npm/all.zip` for one ecosystem, or
+`GET /v1/feed/osv/CVE-2026-10007` for one.  Their ids begin `SAARBAR-` and each says it is
+unconfirmed, since a model read it in prose.  An integration reading them names those routes.
+
 The model is the one the **settings** page gives *reading articles*: an Ollama on this
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See
 [Models](models.md).  Until one is set, the articles wait, pending.
