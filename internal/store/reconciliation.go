@@ -194,3 +194,34 @@ func (s *Store) RecordReconciliation(cause error) error {
 		now, now, now)
 	return err
 }
+
+// RetrospectiveSettings is how the settings page has the inventories matched against the
+// articles already read.
+type RetrospectiveSettings struct {
+	Enabled   bool   `json:"enabled"`
+	Notify    bool   `json:"notify"`
+	PeriodS   int64  `json:"period_s"`
+	UpdatedBy string `json:"updated_by,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
+// RetrospectiveSettingsKept answers the settings the page saved, and false before it
+// saved any.
+func (s *Store) RetrospectiveSettingsKept() (RetrospectiveSettings, bool, error) {
+	var r RetrospectiveSettings
+	err := s.db.QueryRow(`SELECT enabled, notify, period_s, updated_by, updated_at FROM retrospective_settings
+		WHERE id = 1`).Scan(&r.Enabled, &r.Notify, &r.PeriodS, &r.UpdatedBy, &r.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, false, nil
+	}
+	return r, err == nil, err
+}
+
+// SetRetrospectiveSettings keeps the settings the page saves.
+func (s *Store) SetRetrospectiveSettings(r RetrospectiveSettings) error {
+	_, err := s.db.Exec(`INSERT INTO retrospective_settings (id, enabled, notify, period_s, updated_by, updated_at)
+		VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled,
+		notify = excluded.notify, period_s = excluded.period_s, updated_by = excluded.updated_by,
+		updated_at = excluded.updated_at`, r.Enabled, r.Notify, r.PeriodS, r.UpdatedBy, Now())
+	return err
+}

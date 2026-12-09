@@ -153,10 +153,13 @@ func TestMetricsWriteTheState(t *testing.T) {
 	want := []string{"branch_vulnerabilities", "branch_last_success_timestamp_seconds", "branch_failed_checks",
 		"feed_up", "feed_last_read_timestamp_seconds", "connector_up", "connector_last_success_timestamp_seconds",
 		"threats", "threat_dismissals", "threat_maturity", "impact_findings", "threat_quality",
-		"threat_maturity_newly_high", "articles", "graph_nodes", "graph_edges", "graph_orphan_references",
+		"threat_maturity_newly_high", "articles", "article_indexed_packages", "graph_nodes", "graph_edges", "graph_orphan_references",
 		"graph_sync_lag_seconds", "embeddings", "embedding_queue_depth", "embedding_last_pass_timestamp_seconds"}
 	if !slices.Equal(families, want) {
 		t.Errorf("families =\n%v\nwant\n%v", families, want)
+	}
+	if !strings.Contains(out, "saarbar_article_indexed_packages 0\n") {
+		t.Error("no indexed packages counted")
 	}
 
 	for _, line := range []string{

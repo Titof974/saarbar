@@ -564,8 +564,8 @@ A badge is a short mark beside what it qualifies.  The kinds share one rule: `di
 | filled | `.sev` (its own size, below), `.new` on `var(--failure)` in `var(--on-failure)` |
 | outlined | `.tag` (`var(--fg)`, mono, Lucide's `tag` icon), `.vex` (red when `.conflict`, dashed and faded when `.unauthoritative`), `.tool-kind` (`.acts` in `--on-border`), `.maturity` (`HIGH` in `--high-text`, `MEDIUM` in `--medium-text`, `OK` on `--clean`), `.alert-state` (in the colour of what it asks), `.article-ids span` (mono) |
 | outlined on a tint, a pill | `.kev`, `var(--red-text)` over its 12% tint |
-| soft tint | `.kind` (`.admin` in the accent's tint, `.owner` filled with the accent), `.tag-soft` (an ecosystem, a provider's kind, "from config.yaml"), `.evidence-item > b`; `.status`, a pill: `.confirmed` green, `.unconfirmed` in `--warning-fg` on `--warning-bg` |
-| dashed | `.requested`, `.repeat` |
+| soft tint | `.kind` (`.admin` in the accent's tint, `.owner` filled with the accent), `.tag-soft` (an ecosystem, a provider's kind, "from config.yaml"), `.evidence-item > b`; `.origin`, an article match found in the articles already read, in the accent's tint; `.status`, a pill: `.confirmed` green, `.unconfirmed` in `--warning-fg` on `--warning-bg` |
+| dashed | `.requested`, `.repeat`, `.exposure` (an article match whose package the branch no longer installs) |
 
 `.sev` is the level's badge: `min-width: 1.9rem`, padding `.05rem .4rem`, size `--text-sm`, radius `--badge-radius`, centred, see [Severity badges](#severity-badges-sev).
 

@@ -64,7 +64,7 @@
         <td class="version">{{.Version}}{{if .Undetermined}} <span class="undetermined" title="this version could not be compared with what the evidence says is affected: check it by hand">?</span>{{end}}</td>
         <td class="version">{{or .FixedVersion "—"}}</td>
         <td>{{or .VEX "—"}}</td>
-        <td>{{if .Confirmed}}a database's record{{else}}articles only{{end}}{{if ne .State "affected"}} <span class="muted">({{.State}})</span>{{end}}</td></tr>
+        <td>{{if .Confirmed}}a database's record{{else}}articles only{{end}}{{if .Historical}} <span class="origin" title="{{termShort "historical-intelligence"}}">historical intelligence</span>{{end}}{{if ne .State "affected"}} <span class="muted">({{.State}})</span>{{end}}</td></tr>
       {{end}}</tbody>
     </table>
     {{with .Decision}}<div class="decision {{.Action}}">{{template "decision" .}}</div>{{end}}

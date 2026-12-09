@@ -77,6 +77,9 @@ type Server struct {
 	ExploitationPeriod time.Duration
 	// ArticleWatch describes the article watch and keeps its sources, nil where it does not run.
 	ArticleWatch *ArticleWatch
+	// Retrospective keeps how inventories are matched against the articles already read, nil
+	// where they are not.
+	Retrospective RetrospectiveKeeper
 	// PublicReport opens the weekly report to anyone, signed in or not: a visitor sees the
 	// vulnerabilities the articles reported, without the counts or what reached a branch.
 	PublicReport bool
@@ -189,6 +192,7 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/advisories", s.handleAdvisories)
 	mux.HandleFunc("GET /v1/articles", s.handleArticles)
 	mux.HandleFunc("POST /v1/articles/{id}/read", s.handleReadArticle)
+	mux.HandleFunc("POST /v1/articles/reconcile", s.handleReconcile)
 	mux.HandleFunc("GET /v1/reports/weekly", s.handleWeeklyReport)
 	mux.HandleFunc("GET /v1/threats", s.handleThreats)
 	mux.HandleFunc("GET /v1/threats/{id}", s.handleThreat)
@@ -253,6 +257,8 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("DELETE /v1/settings/tasks/{task}", s.handleClearTask)
 	mux.HandleFunc("GET /v1/settings/articles", s.handleArticleSettings)
 	mux.HandleFunc("PUT /v1/settings/articles", s.handleSetArticleSettings)
+	mux.HandleFunc("GET /v1/settings/articles/retrospective", s.handleRetrospectiveSettings)
+	mux.HandleFunc("PUT /v1/settings/articles/retrospective", s.handleSetRetrospectiveSettings)
 	mux.HandleFunc("POST /v1/settings/articles/sources", s.handleAddArticleSource)
 	mux.HandleFunc("PATCH /v1/settings/articles/sources/{name}", s.handleChangeArticleSource)
 	mux.HandleFunc("DELETE /v1/settings/articles/sources/{name}", s.handleRemoveArticleSource)

@@ -251,7 +251,14 @@ var glossary = []GlossarySection{
 			Long: "Articles naming a package some branch installs are read by a language model, which says " +
 				"which packages and versions the article reports affected.  What a model read is proposed, " +
 				"not verified.",
-			See: []string{"confirmed", "source", "lineage"}},
+			See: []string{"confirmed", "source", "lineage", "historical-intelligence"}},
+		{ID: "historical-intelligence", Name: "Historical intelligence",
+			Short: "A package matched against the articles already read, when a check finds it installed",
+			Long: "An article is read once, and what it reports is kept.  Each check matches the packages it " +
+				"finds against every article already read, with no model asked: a package installed, or " +
+				"changed to an affected version, after its article was read is reported then.  A match whose " +
+				"package the branch no longer installs is kept as history.",
+			See: []string{"article-watch", "confirmed"}},
 		{ID: "source", Name: "Source",
 			Short: "A feed articles come from, judged by its record",
 			Long: "Each source is scored by how often a database later confirmed what it reported, how often " +

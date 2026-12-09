@@ -143,8 +143,10 @@ intelligence** on the page and in the message, with the date the article was pub
 the date it was found.  A match whose package was removed or upgraded out of the range is
 kept as history, no longer current, and no longer notified.  A reconciliation, as the
 server starts and then every day, finds what a failed matching missed; the first one after
-an upgrade records the history the articles hold without notifying it.  See
-`articles.retrospective` in `config.example.yaml`.
+an upgrade records the history the articles hold without notifying it.  The **settings**
+page, under *historical intelligence*, turns it off, keeps its matches quiet, sets how often
+it reconciles, and has it reconcile now; `articles.retrospective` in `config.example.yaml`
+applies until the page saves.
 
 **weekly report**, `/reports/weekly`, sums up a week of articles, Monday to Monday in UTC:
 how many were seen and read against the week before, the packages they reported that your

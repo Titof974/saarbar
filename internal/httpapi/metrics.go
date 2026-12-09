@@ -242,6 +242,21 @@ func (s *Server) writeArticles(m *metrics.Writer) error {
 		store.ArticleExtracted, store.ArticleFailed} {
 		m.Sample("articles", float64(states[state]), "state", state)
 	}
+	indexed, err := s.Store.IndexedPackages()
+	if err != nil {
+		return err
+	}
+	m.Family("article_indexed_packages", "Packages the articles read report affected, indexed to match new inventories against.", "gauge")
+	m.Sample("article_indexed_packages", float64(indexed))
+	state, err := s.Store.Retrospective()
+	if err != nil {
+		return err
+	}
+	if at, err := store.ParseTime(state.LastSuccessAt); err == nil {
+		m.Family("article_retrospective_last_success_timestamp_seconds",
+			"When a reconciliation of the inventories with the articles read last completed.", "gauge")
+		m.Sample("article_retrospective_last_success_timestamp_seconds", float64(at.Unix()))
+	}
 	return nil
 }
 

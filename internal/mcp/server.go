@@ -256,8 +256,11 @@ func addThreatTools(s *sdk.Server, c *Client) {
 		Description: "Returns what the saarbar article watch found: packages that security " +
 			"articles report affected and that a branch installs, read by a model before any " +
 			"vulnerability database records them, so unconfirmed.  Each match carries the " +
-			"article (source, title, address, summary, ids) and the model that read it.  Also " +
-			"lists the articles the model read recently, and says whether the watch runs.",
+			"article (source, title, address, summary, ids) and the model that read it, how it " +
+			"was found (origin: article when the article was read, inventory or reconcile when " +
+			"a package installed later was matched against the articles already read) and " +
+			"whether the branch still installs it (current).  Also lists the articles the model " +
+			"read recently, and says whether the watch runs.",
 		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in advisoriesInput) (*sdk.CallToolResult, Articles, error) {
 		r, err := c.Articles(ctx, in.Repository, in.Branch, in.Since)

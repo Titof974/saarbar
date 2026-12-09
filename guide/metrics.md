@@ -5,7 +5,7 @@ The Prometheus metrics the server exposes, and the Grafana dashboards that read 
 `GET /metrics` serves Prometheus metrics, under `saarbar_`: per branch the vulnerabilities
 by severity, when the last check succeeded and how many failed since; per feed whether its
 last reading worked and when; the threats by confirmed and known exploited; the articles by
-state; the current threats per branch by maturity and impact, those newly HIGH, and the
+state, the packages they report indexed and when the inventories were last reconciled with them; the current threats per branch by maturity and impact, those newly HIGH, and the
 threats by the quality of their evidence; the chunks embedded and what is left to embed; the
 threat graph's size and freshness; and, counted since the start, the
 checks, the requests to a model (by task) with how long they took and the tokens they used,
