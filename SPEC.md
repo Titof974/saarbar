@@ -1426,6 +1426,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `POST /v1/articles/reconcile`                       | Reconciles the inventories now.  Admin.            |
 | `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
 | `GET /v1/feed/articles`                             | The articles read, in turn, for another server.    |
+| `GET /v1/feed/osv/all.zip`, `/v1/feed/osv/<id>`     | The vulnerabilities reported, as OSV records.      |
 | `GET /v1/threats`                                   | One threat per vulnerability.  See below.          |
 | `GET /v1/search`                                    | Articles and threats by meaning.  See below.       |
 | `GET /v1/sources`                                   | The quality of each article source.  See below.    |
@@ -1534,6 +1535,24 @@ so that what follows the feed holds its last reading.  The articles are everyone
 weekly report's are.  A server following the feed holds an
 [integration](#integrations)'s token accepted on `GET /v1/feed/articles` alone.  Migration
 `0038` numbers the readings, those made before by the article's id.
+
+The same vulnerabilities, for the tools that read OSV: `GET /v1/feed/osv/all.zip` is a zip
+of one OSV record (schema 1.6.0) per vulnerability the articles kept report, joined as the
+weekly report joins them, each the file `<id>.json`, and `GET /v1/feed/osv/<ecosystem>/all.zip`
+those affecting a package of one ecosystem, the layout osv-scanner reads a database in
+offline.  `GET /v1/feed/osv/<id>` answers one record, by its id or any of its aliases, 404
+for none.  A record's id is `SAARBAR-` and the CVE, or another identifier a database gives,
+its articles give, all of them its aliases; or `SAARBAR-ARTICLE-` and its earliest
+article's id when none gives one.  The prefix keeps a record of what a model read in prose
+from standing for the database's own.  Its summary is the first its articles give, its
+publication when it was first reported, and its modification when an article of it was
+last seen.  It affects each package an article names in an ecosystem, with a range of
+versions per distinct range they give, from the version it was introduced in, `0` unless
+given, to the one that fixes it, else the last affected, and the versions listed; a package
+whose ecosystem the article leaves unclear is left out.  Each article is a reference of type
+`ARTICLE`.  `database_specific` says it is `unconfirmed`, from `saarbar`, with the worst
+severity the articles give, the independent accounts as `lineages`, and whether CISA lists
+it exploited and its EPSS score.
 
 `POST /v1/articles/{id}/read` has the model read one article at once rather than at the
 next reading of the sources: a pending one, or one whose readings all failed, which is
