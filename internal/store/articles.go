@@ -200,6 +200,17 @@ func (s *Store) PendingArticles(since time.Time) ([]Article, error) {
 		ORDER BY coalesce(a.queued_at, a.seen_at), a.id`, ArticlePending, Stamp(since))
 }
 
+// SharedAddress reports whether more than one article of a source links to the address,
+// which is then a page listing them rather than any one's own.
+func (s *Store) SharedAddress(source, url string) (bool, error) {
+	if url == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRow(`SELECT count(*) FROM article WHERE source = ? AND url = ?`, source, url).Scan(&n)
+	return n > 1, err
+}
+
 // RequeueArticles puts back to be read the articles seen since the time given that the
 // library may lack: those a model read as reporting no vulnerability under other
 // instructions than the prompt given, which narrower instructions left out, and those the
