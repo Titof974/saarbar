@@ -11,6 +11,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Fixed
 
+- A model server that cannot answer, down or with no model loaded, no longer costs the articles their three attempts, which left them failed for good after an outage of minutes: they stay pending, the reading stops asking after five, and the next reading comes in ten minutes rather than at the end of its period.  LM Studio's `400 No models loaded`, which it answers once it has unloaded an idle model, is taken for a server that cannot answer, and goes to the fallbacks.  A failure to answer while the model answers other readings is still counted against the article.
 - The pages that score the sources and threats, the articles, sources, threats, settings and dashboard, keep the assessment of a year of articles and every threat for a minute rather than make it again for each request, which had them take seconds once the library grew.
 - The backlog, the articles read again from their pages, fetches as many pages at once as the model reads articles: it fetched them one after another, which left the model idle while a slow page, or the browser service, answered.
 - An item of a feed that links to the same page as others, such as Zero Day Initiative's upcoming advisories, is read from what the feed carries of it rather than from that page, which lists them all: the model was given the whole list, past its context, for each one.

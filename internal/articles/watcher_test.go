@@ -64,7 +64,9 @@ type extractor struct {
 	fail    map[string]bool
 	// refuse answers as a model server refusing for now, 429.
 	refuse map[string]bool
-	read   []string
+	// down answers as a model server that could not answer, its model unloaded.
+	down map[string]bool
+	read []string
 }
 
 func (e *extractor) Name() string { return "test:model" }
@@ -78,6 +80,9 @@ func (e *extractor) Extract(_ context.Context, article string) (store.Extraction
 			}
 			if e.refuse[title] {
 				return store.Extraction{}, fmt.Errorf("the model server answered 429 Too Many Requests: %w", llm.ErrRateLimited)
+			}
+			if e.down[title] {
+				return store.Extraction{}, fmt.Errorf("the model server answered 400 Bad Request: No models loaded: %w", llm.ErrUnavailable)
 			}
 			return answer, nil
 		}

@@ -7,6 +7,7 @@ package llm
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -32,6 +33,13 @@ func unavailable(err error) error { return unavailableError{err} }
 type unavailableError struct{ error }
 
 func (e unavailableError) Unwrap() []error { return []error{e.error, ErrUnavailable} }
+
+// unloaded reports whether a server's answer says it has no model loaded to answer with, as
+// LM Studio's 400 Bad Request does once it has unloaded an idle model: the server cannot
+// answer for now, and nothing is wrong with the request.
+func unloaded(message string) bool {
+	return strings.Contains(strings.ToLower(message), "no models loaded")
+}
 
 // unreached marks a request that reached no answer, unless the caller gave it up: a
 // cancelled request is no fault of the server's.

@@ -11,9 +11,9 @@ import (
 // ErrAlreadyRead answers a request to read an article the model has already read.
 var ErrAlreadyRead = errors.New("the model has already read this article")
 
-// ErrRefused answers a request to read an article the model server refused for now: it
-// stays pending, no attempt counted.
-var ErrRefused = errors.New("the model server refuses requests for now: the article stays pending, to be read later")
+// ErrRefused answers a request to read an article the model server refused for now, or
+// could not answer while it answered nothing else: it stays pending, no attempt counted.
+var ErrRefused = errors.New("the model server cannot read it for now: the article stays pending, to be read later")
 
 // ErrNothingToRead answers a request to read an article whose page gave no text.
 var ErrNothingToRead = errors.New("the article's page gave nothing to read: it stays pending")

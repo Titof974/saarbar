@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/families"
@@ -98,6 +99,12 @@ type Watcher struct {
 	// backoff how long the next waits after the server refused for now.
 	asked   time.Time
 	backoff time.Duration
+	// answered is when the model last answered a reading, which tells a server that is up
+	// from one that is down.
+	answered time.Time
+	// held is whether the last cycle left articles for the server's sake, which the next
+	// cycle comes sooner for.
+	held atomic.Bool
 	// wait holds a request back for the time given; nil waits on a timer.  A test replaces it.
 	wait func(context.Context, time.Duration) error
 	// turns lets the requests through pace one at a time, made at the first.
@@ -162,6 +169,7 @@ func (w *Watcher) Poll(ctx context.Context) error {
 	if err := w.group(); err != nil {
 		failures = append(failures, fmt.Errorf("grouping the articles into families: %w", err))
 	}
+	w.held.Store(c.refused > 0)
 	if c.articles > 0 || c.refused > 0 {
 		// How many ran at once tells a model server taking one at a time, or a feed giving
 		// one article a reading, from a bound not reached.
@@ -430,13 +438,16 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 		c.count(func() { c.unread++ })
 		return nil
 	}
-	refused := errors.Is(err, llm.ErrRateLimited)
-	w.sent(started, refused)
+	// A refusal for now, or a failure to answer while the model answers nothing else, is the
+	// server's: down, or its model unloaded.  Nothing is wrong with the article: it stays
+	// pending, no attempt counted, and the next request waits longer.  The others go on, and
+	// past a few the cycle asks nothing more.
+	down := errors.Is(err, llm.ErrUnavailable) && !w.answering(started)
+	refused := errors.Is(err, llm.ErrRateLimited) || down
+	w.sent(started, refused, err == nil)
 	if refused && ctx.Err() == nil {
-		// Nothing is wrong with the article: it stays pending, no attempt counted, and the
-		// next request waits longer.  The others go on.
 		c.count(func() { c.refused++ })
-		w.Log.Warn("the model server refused to read an article for now: it waits", "source", src.Name,
+		w.Log.Warn("the model server could not read an article for now: it waits", "source", src.Name,
 			"url", item.URL, "extractor", w.Extractor.Name(), "err", err)
 		return w.Store.ArticleRefused(id, err)
 	}
