@@ -105,7 +105,7 @@ func (o *OpenAI) Complete(ctx context.Context, r Request) (Answer, error) {
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests:
 			err = limited(err)
-		case res.StatusCode >= http.StatusInternalServerError:
+		case res.StatusCode >= http.StatusInternalServerError, unloaded(err.Error()):
 			err = unavailable(err)
 		}
 		return Answer{}, err

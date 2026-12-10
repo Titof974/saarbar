@@ -115,16 +115,21 @@ at the next.  A change of it applies to the calls made after.  Embeddings take n
 
 Reading articles and answering questions may fall back on other models, five at most, in
 order, each a provider and a model: a request their own model refuses for now (429), fails
-(a 5xx), or that does not reach it, in time or at all, goes to the next, and the first that
-answers is taken.  A model that answers wrongly, or a request refused for its own sake, a
-4xx, goes to no other, and neither does one its caller gave up.  A fallback has options of
+(a 5xx, or a 400 saying no model is loaded, as LM Studio answers once it has unloaded an
+idle one), or that does not reach it, in time or at all, goes to the next, and the first that
+answers is taken.  A model that answers wrongly, or a request refused for its own sake, any
+other 4xx, goes to no other, and neither does one its caller gave up.  A fallback has options of
 its own, its reasoning effort, context, keep-alive and calls at once, each checked against
 its own provider, since a fallback is usually another server, with another context and
 another number of requests it takes at once.  One it leaves unset is the task's.  The
 upstream providers stay with the task's own model, and a fallback takes no other option.  What every model asked cost is counted, and an article read, or an answer given, by
 a fallback names it, as `kind:model`, rather than the task's own.  When none answers, the
 error names each model and is the last one's: a refusal for now keeps an article pending,
-as it does without fallbacks.  A fallback whose key will not open is left out, and the
+as it does without fallbacks.  So does a failure to answer while the model has answered no
+reading for a quarter of an hour, the server being down rather than the article at fault:
+no attempt is counted, the reading stops asking after five, and the next reading comes in
+ten minutes rather than at the end of its period.  Once the model answers again, a failure
+to answer an article counts against its three attempts as any failure does.  A fallback whose key will not open is left out, and the
 settings page says so; a task whose own model cannot be used goes on with those it falls
 back on.  Embeddings fall back on none, since another model's vectors do not compare with
 those the index holds.

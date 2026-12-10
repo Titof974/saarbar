@@ -426,3 +426,22 @@ func TestAFailureToAnswerIsMarked(t *testing.T) {
 		}
 	}
 }
+
+// A server with no model loaded, as LM Studio answers with a 400 once it has unloaded an idle
+// one, cannot answer for now: the request may go to another model, and nothing is wrong with
+// it.  Another 400 is still the request's own.
+func TestAServerWithNoModelLoadedIsUnavailable(t *testing.T) {
+	for answer, want := range map[string]bool{
+		`{"error": "No models loaded. Please load a model in the developer page or use the 'lms load' command."}`: true,
+		`{"error": {"message": "No models loaded. Please load a model."}}`:                                        true,
+		`{"error": {"message": "the context is longer than the model's"}}`:                                        false,
+	} {
+		var m model
+		ts := m.serve(t, http.StatusBadRequest, answer)
+		client := &OpenAI{URL: ts.URL, Model: "inkling", HTTP: ts.Client()}
+		_, err := client.Complete(context.Background(), request)
+		if err == nil || errors.Is(err, ErrUnavailable) != want || errors.Is(err, ErrRateLimited) {
+			t.Errorf("%s = %v, unavailable %v, want %v", answer, err, errors.Is(err, ErrUnavailable), want)
+		}
+	}
+}
