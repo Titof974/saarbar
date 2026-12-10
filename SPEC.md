@@ -1518,7 +1518,14 @@ shows the same at `/advisories`.
 article; the articles the model read under `articles`; each source's quality under
 `sources`; and under `watch` whether it runs, its period, sources, model and prefilter.  It
 takes the parameters `GET /v1/advisories`
-takes.  The dashboard shows the same at `/articles`.
+takes, and `offset`: the articles come `limit` at a time, most recently seen first, past the
+first `offset`, the answer giving its `offset` and `more` when others come after.  The
+dashboard shows the same at `/articles`, a page of fifty at a time with links to the newer
+and the older.
+
+The quality of the sources and threats is assessed from a year of articles and every
+threat; the server keeps the assessment for a minute, so that the pages asking for it do
+not each make it again.
 
 `GET /v1/reports/weekly` answers what the article watch saw in one ISO week, Monday to
 Monday in UTC, `?week=2026-W49`, the current one unless given; a week that is no ISO week

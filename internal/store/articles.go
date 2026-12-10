@@ -94,6 +94,10 @@ const articleCols = `a.id, a.source, a.guid, coalesce(a.url, ''), coalesce(a.tit
 	(SELECT f.signals FROM article_family f WHERE f.article_id = a.id), coalesce(a.read_seq, 0),
 	coalesce(a.affects, ''), coalesce(a.vendor, ''), a.products, coalesce(a.exploited, 0)`
 
+// leanArticleCols are articleCols with the sketch and the family's signals left out.
+var leanArticleCols = strings.NewReplacer("a.sketch,", "NULL,",
+	"(SELECT f.signals FROM article_family f WHERE f.article_id = a.id)", "NULL").Replace(articleCols)
+
 func scanArticle(sc interface{ Scan(...any) error }) (Article, error) {
 	var a Article
 	var ids, packages, sketch, links, signals, products sql.NullString
@@ -245,12 +249,21 @@ type ArticleQuery struct {
 	Read bool
 	// Since and Until bound when the articles were seen, Until excluded; empty, unbounded.
 	Since, Until string
-	Limit        int
+	// Limit bounds how many are answered, past the first Offset.
+	Limit, Offset int
+	// Lean leaves out what only telling one article derived from another needs, the
+	// sketch and the family's signals, and what is known of exploitation: what scoring
+	// a year of articles at once has no use for.
+	Lean bool
 }
 
 // Articles returns articles, most recently seen first.
 func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
-	query := `SELECT ` + articleCols + ` FROM article a WHERE 1 = 1`
+	cols := articleCols
+	if q.Lean {
+		cols = leanArticleCols
+	}
+	query := `SELECT ` + cols + ` FROM article a WHERE 1 = 1`
 	var args []any
 	if q.Read {
 		query += ` AND a.state IN (?, ?, ?)`
@@ -266,12 +279,12 @@ func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
 	}
 	query += ` ORDER BY a.seen_at DESC, a.id DESC`
 	if q.Limit > 0 {
-		query += ` LIMIT ?`
-		args = append(args, q.Limit)
+		query += ` LIMIT ? OFFSET ?`
+		args = append(args, q.Limit, max(q.Offset, 0))
 	}
 	out, err := queryAll(s.db, scanArticle, query, args...)
-	if err != nil {
-		return nil, err
+	if err != nil || q.Lean {
+		return out, err
 	}
 	all := make([]*Article, len(out))
 	for i := range out {

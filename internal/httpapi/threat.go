@@ -59,7 +59,7 @@ type NoticeAnswer struct {
 // threatDetail reads one threat of the scope by any of its names, past threats included.
 // A threat no branch of the scope has is not found: everything said of it is the scope's.
 func (s *Server) threatDetail(scope store.Scope, name string) (ThreatDetail, error) {
-	a, err := quality.Assess(s.Store, scope, time.Now())
+	a, err := s.assess(scope, time.Now())
 	if err != nil {
 		return ThreatDetail{}, err
 	}

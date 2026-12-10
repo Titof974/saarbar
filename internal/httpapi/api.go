@@ -17,6 +17,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/logging"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/notify"
+	"github.com/canarytech-io/saarbar/internal/quality"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -77,6 +78,9 @@ type Server struct {
 	ExploitationPeriod time.Duration
 	// ArticleWatch describes the article watch and keeps its sources, nil where it does not run.
 	ArticleWatch *ArticleWatch
+	// Quality keeps the assessment of the sources and threats a while, rather than each
+	// page reading a year of articles again; nil, each assesses anew.
+	Quality *quality.Cache
 	// Retrospective keeps how inventories are matched against the articles already read, nil
 	// where they are not.
 	Retrospective RetrospectiveKeeper

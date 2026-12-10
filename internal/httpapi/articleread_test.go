@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -102,5 +103,45 @@ func TestAnAdminHasAnArticleReadAtOnce(t *testing.T) {
 	}
 	if res, _ := w.send(t, owner, "POST", "/v1/articles/x/read", ""); res.StatusCode != http.StatusNotFound {
 		t.Errorf("an id that is no number = %d, want 404", res.StatusCode)
+	}
+}
+
+// The articles read come a page at a time, in the API by offset and on the page by links
+// to the newer and the older, which keep the request's other terms.
+func TestTheArticlesReadComeAPageAtATime(t *testing.T) {
+	w := articleServer(t)
+	for i := range 5 {
+		if _, err := w.store.AddArticle(store.Article{Source: "feed", GUID: itoa(int64(i)),
+			URL: "https://example.org/" + itoa(int64(i)), Title: "article " + itoa(int64(i)), State: store.ArticlePending}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var page ArticlesAnswer
+	res, raw := w.send(t, owner, "GET", "/v1/articles?limit=2&offset=2", "")
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &page) != nil || len(page.Articles) != 2 ||
+		page.Offset != 2 || !page.More || page.Articles[0].Title != "article 2" {
+		t.Errorf("second page = %d %s", res.StatusCode, raw)
+	}
+	var last ArticlesAnswer
+	if _, raw := w.send(t, owner, "GET", "/v1/articles?limit=2&offset=4", ""); json.Unmarshal(raw, &last) != nil ||
+		len(last.Articles) != 1 || last.More {
+		t.Errorf("last page = %s", raw)
+	}
+	for _, bad := range []string{"-1", "x"} {
+		if res, _ := w.send(t, owner, "GET", "/v1/articles?offset="+bad, ""); res.StatusCode != http.StatusBadRequest {
+			t.Errorf("offset %s = %d, want 400", bad, res.StatusCode)
+		}
+	}
+
+	_, raw = w.send(t, owner, "GET", "/articles?limit=2&offset=2&since=2026-01-01T00:00:00Z", "")
+	body := string(raw)
+	for _, want := range []string{`href="/articles?limit=2&amp;since=2026-01-01T00%3A00%3A00Z" rel="prev"`,
+		`href="/articles?limit=2&amp;offset=4&amp;since=2026-01-01T00%3A00%3A00Z" rel="next"`, "articles 3 to 4"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page holds no %s", want)
+		}
+	}
+	if _, raw := w.send(t, owner, "GET", "/articles", ""); strings.Contains(string(raw), `class="pager"`) {
+		t.Error("a single page offers pages")
 	}
 }

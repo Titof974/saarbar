@@ -1469,6 +1469,8 @@ td.source-quality .meter { margin-top: .3rem; }
 /* A part of a page under its main table: the feeds, the sources, the articles read, a
    campaign's findings.  Folded, its title is the summary that unfolds it. */
 .more-section { margin-top: 1.5rem; }
+/* The pages of a long list: newer to one side, older to the other, where it stands between. */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .75rem var(--gutter) 0; }
 details.more-section > summary.list-title { cursor: pointer; width: max-content; max-width: calc(100% - 2 * var(--gutter)); }
 /* A page's longer explanation, folded under its one-line introduction. */
 details.about { padding: .25rem var(--gutter) 0; color: var(--muted); font-size: var(--text-sm); max-width: var(--measure-page); }

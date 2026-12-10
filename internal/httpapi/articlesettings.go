@@ -201,7 +201,7 @@ func (s *Server) articleSettings() (*articleSettingsView, error) {
 	if err != nil {
 		return nil, err
 	}
-	assessed, err := quality.Assess(s.Store, store.Everywhere, time.Now())
+	assessed, err := s.assess(store.Everywhere, time.Now())
 	if err != nil {
 		return nil, err
 	}

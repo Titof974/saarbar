@@ -6,10 +6,12 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Added
 
+- The articles page shows fifty articles at a time, with links to the newer and the older, and `GET /v1/articles` takes `offset` beside `limit`.  New JSON fields: `offset` and `more` in `GET /v1/articles`.
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
 
 ### Fixed
 
+- The pages that score the sources and threats, the articles, sources, threats, settings and dashboard, keep the assessment of a year of articles and every threat for a minute rather than make it again for each request, which had them take seconds once the library grew.
 - The backlog, the articles read again from their pages, fetches as many pages at once as the model reads articles: it fetched them one after another, which left the model idle while a slow page, or the browser service, answered.
 - An item of a feed that links to the same page as others, such as Zero Day Initiative's upcoming advisories, is read from what the feed carries of it rather than from that page, which lists them all: the model was given the whole list, past its context, for each one.
 - Each check matches what it found installed against the articles already read, so that a package added, or changed to an affected version, after an article reported it is reported then, as **historical intelligence**, with no model asked.  A match whose package was removed or upgraded out of the range is kept as history and no longer current.  New JSON fields: `origin` and `current` on each match of `GET /v1/articles`, and on each package of an article webhook.  New metrics: `saarbar_article_retrospective_runs_total`, `saarbar_article_retrospective_duration_seconds`, `saarbar_article_retrospective_packages_total` and `saarbar_article_retrospective_matches_total`.  New tables: `article_package`, `branch_reconciliation`; the schema gains `article_match.origin`.  A match's `check_id` is now the last check still installing its package.

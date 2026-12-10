@@ -52,10 +52,16 @@ func sourceScores(scores map[string]quality.Score) []SourceScore {
 // handleSources answers the quality of every source the article watch read: GET
 // /v1/sources.
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
-	a, err := quality.Assess(s.Store, callerOf(r).scope(), time.Now())
+	a, err := s.assess(callerOf(r).scope(), time.Now())
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sources": sourceScores(a.Sources), "policy": quality.Policy})
+}
+
+// assess is the quality of what the server holds for a scope, from the assessment kept a
+// while where the server keeps one.
+func (s *Server) assess(scope store.Scope, at time.Time) (*quality.Assessment, error) {
+	return s.Quality.Assess(s.Store, scope, at)
 }
