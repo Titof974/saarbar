@@ -73,10 +73,17 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
     {{- if and .Family (ne .Family .ID)}}<div class="repeat" title="{{range .FamilySignals}}{{.Detail}}; {{end}}">same story as {{.Family}}</div>{{end}}</td>
 </tr>
 {{else}}
-<tr><td colspan="5" class="muted">No article has been read by the model yet.</td></tr>
+<tr><td colspan="5" class="muted">{{if .Offset}}No article this far back.{{else}}No article has been read by the model yet.{{end}}</td></tr>
 {{end}}
 </tbody>
 </table></div>
+{{- if or .Newer .Older}}
+<nav class="pager" aria-label="pages of articles">
+  {{- if .Newer}}<a class="btn" href="{{.Newer}}" rel="prev">newer</a>{{end}}
+  <span class="muted">articles {{.First}} to {{.Last}}</span>
+  {{- if .Older}}<a class="btn" href="{{.Older}}" rel="next">older</a>{{end}}
+</nav>
+{{- end}}
 </section>
 <script defer src="/static/articles.js"></script>
 {{template "foot"}}

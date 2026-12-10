@@ -82,7 +82,7 @@ var apiRoutes = []RouteGroup{
 	{"Packages and intelligence", []Route{
 		{"GET /v1/inventory", "Where a package is installed across every branch: package, ecosystem, contains, introduced and fixed."},
 		{"GET /v1/advisories", "What the advisory watch matched between checks."},
-		{"GET /v1/articles", "What the article watch read and matched."},
+		{"GET /v1/articles", "What the article watch read and matched, ?limit=<n> articles at a time past ?offset=<n>: offset, and more when others come after."},
 		{"GET /v1/reports/weekly", "What the article watch saw in a week, ?week=2026-W49 or the current one: counts, matches, vulnerabilities, packages, sources."},
 		{"GET /v1/feed/articles", "The articles the model read after ?after=<seq>, in the order it read them, at most ?limit=<n> (100, up to 500), for another server to take: next, and more when more wait."},
 		{"GET /v1/feed/atom", "The 50 vulnerabilities the articles report most recently found, as an Atom feed, each linking to its OSV record and its articles."},

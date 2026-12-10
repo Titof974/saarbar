@@ -30,6 +30,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/models"
 	"github.com/canarytech-io/saarbar/internal/notify"
+	"github.com/canarytech-io/saarbar/internal/quality"
 	"github.com/canarytech-io/saarbar/internal/rag"
 	"github.com/canarytech-io/saarbar/internal/research"
 	"github.com/canarytech-io/saarbar/internal/scanner"
@@ -193,6 +194,7 @@ func (s *subsystems) buildAPI(watch string) error {
 	}
 	s.api = &httpapi.Server{
 		Store:           s.db,
+		Quality:         &quality.Cache{Store: s.db},
 		Trigger:         s.sched,
 		Requester:       s.sched,
 		Token:           cfg.Auth.Token,

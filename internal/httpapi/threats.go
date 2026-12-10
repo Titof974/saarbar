@@ -53,7 +53,7 @@ func (s *Server) assessed(scope store.Scope, q store.ThreatQuery) ([]ScoredThrea
 	if err != nil {
 		return nil, err
 	}
-	a, err := quality.Assess(s.Store, scope, time.Now())
+	a, err := s.assess(scope, time.Now())
 	if err != nil {
 		return nil, err
 	}
