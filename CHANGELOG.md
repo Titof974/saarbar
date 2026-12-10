@@ -54,6 +54,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Fixed
 
+- The backlog, the articles read again from their pages, fetches as many pages at once as the model reads articles: it fetched them one after another, which left the model idle while a slow page, or the browser service, answered.
 - An item of a feed that links to the same page as others, such as Zero Day Initiative's upcoming advisories, is read from what the feed carries of it rather than from that page, which lists them all: the model was given the whole list, past its context, for each one.
 - The dashboard's message for a server that checks no branch yet gives each idea a paragraph of its own: how an admin adds a repository, how a GitHub organization brings **add branch**, and what **upload SBOM** is for.
 - The settings page's help under the models gives each idea a paragraph of its own: how a task falls back, what a fallback reads with, why embeddings fall back on none, which providers serve embeddings, and where a model's menu comes from.

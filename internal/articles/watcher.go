@@ -211,18 +211,21 @@ func (w *Watcher) backlog(ctx context.Context, c *cycle) error {
 		if t, err := store.ParseTime(a.Published); err == nil {
 			item.Published = t
 		}
-		text, links := w.text(ctx, item)
-		if strings.TrimSpace(text) == "" {
-			// Nothing to read until the page answers; it stays pending.
-			c.skip()
-			continue
-		}
-		if err := w.evidence(a.ID, text, links); err != nil {
-			c.skip()
-			return err
-		}
-		src := Source{Name: a.Source}
-		c.read(src.Name, func() error { return w.extract(ctx, src, item, a.ID, text, c) })
+		// The page is fetched in the reading's own place, so that as many are fetched at
+		// once as are read: fetched in turn, a page that takes long, or the browser service
+		// reading one at a time, left the model's other places idle.
+		id, src := a.ID, Source{Name: a.Source}
+		c.read(src.Name, func() error {
+			text, links := w.text(ctx, item)
+			if strings.TrimSpace(text) == "" {
+				// Nothing to read until the page answers; it stays pending.
+				return nil
+			}
+			if err := w.evidence(id, text, links); err != nil {
+				return err
+			}
+			return w.extract(ctx, src, item, id, text, c)
+		})
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

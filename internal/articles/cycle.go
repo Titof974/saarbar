@@ -80,12 +80,6 @@ func (c *cycle) free() {
 	}
 }
 
-// skip gives back the place of an article afforded and then not read after all.
-func (c *cycle) skip() {
-	c.count(func() { c.running-- })
-	c.free()
-}
-
 // read has the model read an article: at once, beside those under way, when the cycle reads
 // several at once, and in turn otherwise.  What failed is kept for done, under the name of
 // the article's source.
