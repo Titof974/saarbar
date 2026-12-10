@@ -192,6 +192,14 @@ func (w *Watcher) backlog(ctx context.Context, c *cycle) error {
 		if c.handled[a.ID] {
 			continue
 		}
+		// The page other articles of its source link to as well is a listing, not this
+		// article, and the feed that carried its own text no longer lists it: there is
+		// nothing of it to read, and it waits until its window passes.
+		if shared, err := w.Store.SharedAddress(a.Source, a.URL); err != nil {
+			return err
+		} else if shared {
+			continue
+		}
 		if err := c.room(ctx); err != nil {
 			return err
 		}
@@ -252,6 +260,7 @@ func (w *Watcher) read(ctx context.Context, src Source, m mentions, c *cycle) (i
 // found pending.
 func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentions, c *cycle, baseline time.Time) ([]int64, error) {
 	var ids []int64
+	items = ownText(items)
 	for _, item := range items {
 		id, state, _, seen, err := w.Store.ArticleState(src.Name, item.GUID)
 		if err != nil {
@@ -339,34 +348,6 @@ func (w *Watcher) Ingest(ctx context.Context, src Source, items []Item, budget B
 		err = gerr
 	}
 	return Ingested{Articles: ids, Read: c.articles, Tokens: c.tokens, Deferred: c.deferred}, err
-}
-
-// text is the article as plain text: what the feed carries, or the article's page when
-// that is only a summary; and the addresses whichever was read links to.
-func (w *Watcher) text(ctx context.Context, item Item) (string, []string) {
-	text, links := item.Text, item.Links
-	if !item.Full && len(text) < shortText && strings.HasPrefix(item.URL, "http") {
-		page, err := w.get(ctx, item.URL, 8<<20)
-		if err != nil {
-			w.Log.Warn("reading an article's page", "url", item.URL, "err", err)
-		} else if t := Text(string(page)); len(t) > len(text) {
-			text = t
-			links = Links(string(page), item.URL)
-		}
-	}
-	if len(text) > maxText {
-		text = strings.ToValidUTF8(text[:maxText], "") + "\n[the rest of the page is left out]"
-	}
-	return text, links
-}
-
-// evidence records what tells the article derived from another, before it is read.
-func (w *Watcher) evidence(id int64, text string, links []string) error {
-	fp := ""
-	if f := families.Fingerprint(text); f != 0 {
-		fp = fmt.Sprintf("%016x", f)
-	}
-	return w.Store.ArticleEvidence(id, fp, families.Sketch(text), links)
 }
 
 // familyWindow is how far back the articles are grouped into families: a story is

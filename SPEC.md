@@ -495,7 +495,10 @@ give one.
 
 An article is recorded when first seen and is read by the model once.  The first reading of
 a source reads the articles published in the last three days and records the older ones as
-seen.  When the feed carries only a summary, the article's page is read instead, as text.
+seen.  When the feed carries only a summary, the article's page is read instead, as text,
+unless other items of the source link to the same page: that page lists them all, an index
+of upcoming advisories, and each is read from what the feed carries of it.  One the feed no
+longer lists, with nothing of its own to read, is not read from the backlog.
 
 Some sites turn a program away: a 401, 403, 429, 503 or a CDN's 52x, a connection cut
 short, or a challenge page answered in place of the feed.  With `articles.browser` set, the
