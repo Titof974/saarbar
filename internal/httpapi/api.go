@@ -193,6 +193,7 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/articles", s.handleArticles)
 	mux.HandleFunc("POST /v1/articles/{id}/read", s.handleReadArticle)
 	mux.HandleFunc("POST /v1/articles/reconcile", s.handleReconcile)
+	mux.HandleFunc("POST /v1/articles/reread", s.handleRereadArticles)
 	mux.HandleFunc("GET /v1/reports/weekly", s.handleWeeklyReport)
 	mux.HandleFunc("GET /v1/feed/articles", s.handleArticleFeed)
 	mux.HandleFunc("GET /v1/feed/atom", s.handleAtomFeed)

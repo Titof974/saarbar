@@ -83,7 +83,8 @@ func weekVulnerabilities(articles []store.Article, installed map[string]bool) []
 		out = append(out, weekVulnerability(group, installed))
 	}
 	slices.SortStableFunc(out, func(a, b WeekVulnerability) int {
-		return cmp.Or(boolCompare(b.Installed, a.Installed), boolCompare(b.Exploited, a.Exploited),
+		return cmp.Or(boolCompare(b.Installed, a.Installed),
+			boolCompare(b.Exploited || b.ExploitedReported, a.Exploited || a.ExploitedReported),
 			cmp.Compare(levelRank(a.Severity), levelRank(b.Severity)), cmp.Compare(b.Lineages, a.Lineages),
 			cmp.Compare(a.Name, b.Name))
 	})
@@ -109,6 +110,12 @@ func weekVulnerability(group []*store.Article, installed map[string]bool) WeekVu
 			v.Found = a.SeenAt
 		}
 		v.Severity = worse(v.Severity, a.Severity)
+		v.ExploitedReported = v.ExploitedReported || a.Exploited
+		for _, p := range a.Products {
+			if !slices.Contains(v.Products, p) {
+				v.Products = append(v.Products, p)
+			}
+		}
 		if e := a.Exploitation; e != nil {
 			v.Exploited = v.Exploited || e.Known()
 			if e.EPSS != nil && e.EPSS.Score > v.EPSS {

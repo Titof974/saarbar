@@ -170,7 +170,7 @@ auth:
 ```
 
 A server that reads articles only to share them has no branches to name a package, so it
-reads them with `prefilter: false`.
+leaves the prefilter off.
 
 The same vulnerabilities come as OSV records, for osv-scanner and the tools that read OSV:
 `GET /v1/feed/osv/all.zip`, `GET /v1/feed/osv/npm/all.zip` for one ecosystem, or
@@ -192,9 +192,21 @@ The model is the one the **settings** page gives *reading articles*: an Ollama o
 machine, nothing leaving it, a model an OpenAI-compatible server runs, or Claude.  See
 [Models](models.md).  Until one is set, the articles wait, pending.
 
-The model is given the article and nothing else.  Only articles that name an
-installed package reach it, which keeps a source of fifty articles a day to a few readings;
-`prefilter: false` has it read every article.  Some sites refuse to serve their pages to the
+The model is given the article and nothing else.  It reads every article, and keeps every
+vulnerability reported, in a package or not: a flaw in an appliance, an operating system or
+a hosted service is in the library and the weekly report, marked **product**, though no
+branch can be matched to it.  Only packages are matched to your branches.  `prefilter: true`
+has the model read only the articles that name an installed package, which keeps a source
+of fifty articles a day to a few readings, and the library to what you install.
+
+When the instructions the model is given change, an admin has the articles of the last days
+read again, so that the library holds what the earlier instructions left out:
+
+```sh
+curl -H "$auth" -X POST -d '{"days": 30}' $SAARBAR_URL/v1/articles/reread
+```
+
+They are read within the budget over the next readings.  Some sites refuse to serve their pages to the
 server; the summary their feed carries is read instead.
 
 The sources are kept on the **settings** page, under *the article watch*, by the admins:

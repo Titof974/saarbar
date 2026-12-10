@@ -27,6 +27,18 @@ const (
 // Severities lists the levels in the order dashboards present them.
 var Severities = []string{SeverityCritical, SeverityHigh, SeverityMedium, SeverityLow, SeverityUnknown}
 
+// What a vulnerability an article reports is in: a package a registry publishes, which the
+// inventories can hold; a product installed otherwise, an operating system, an appliance or
+// firmware; or a hosted service.  Empty where the article does not make it clear.
+const (
+	AffectsPackage = "package"
+	AffectsProduct = "product"
+	AffectsService = "service"
+)
+
+// AffectsKinds lists what a vulnerability may be in, empty for unclear.
+var AffectsKinds = []string{AffectsPackage, AffectsProduct, AffectsService, ""}
+
 // Counts holds the number of findings per severity, and how many the checkout's scanner
 // configuration suppressed.  A suppressed finding is counted only as ignored: the
 // severities are what the branch is answerable for.
@@ -321,13 +333,22 @@ type Article struct {
 
 // Extraction is what a model read in an article.
 type Extraction struct {
-	// Vulnerability says whether the article reports a vulnerability or a malicious
-	// release of a package.
+	// Vulnerability says whether the article reports a security vulnerability or a
+	// malicious release, in whatever software, hardware or service.
 	Vulnerability bool   `json:"vulnerability"`
 	Summary       string `json:"summary,omitempty"`
 	Severity      string `json:"severity,omitempty"`
 	// IDs are the identifiers the article gives the vulnerability, CVE or GHSA.
-	IDs      []string         `json:"ids,omitempty"`
+	IDs []string `json:"ids,omitempty"`
+	// Affects says what the flaw is in, one of AffectsKinds; empty where the article was
+	// read before it was asked.  Vendor and Products name what is affected when it is not
+	// a package, and Exploited is set when the article says it is exploited.
+	Affects   string   `json:"affects,omitempty"`
+	Vendor    string   `json:"vendor,omitempty"`
+	Products  []string `json:"products,omitempty"`
+	Exploited bool     `json:"exploited,omitempty"`
+	// Packages are the packages a registry publishes that it is in: the only part of the
+	// library matched against the inventories.
 	Packages []ArticlePackage `json:"packages,omitempty"`
 	// Usage is what the reading cost, which the extractor gives beside what the model
 	// answered, a failed reading included.

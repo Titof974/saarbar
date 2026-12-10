@@ -33,7 +33,8 @@ type OSV struct {
 	References    []OSVRef      `json:"references,omitempty"`
 	// DatabaseSpecific says what OSV has no field for: that a model read it in prose and no
 	// database confirms it, the worst severity the articles give, how many independent
-	// accounts there are, and whether CISA lists it exploited.
+	// accounts there are, whether CISA lists it exploited or an article says it is, and
+	// the products it is in when they are not packages, which OSV's affected cannot name.
 	DatabaseSpecific OSVSpecific `json:"database_specific"`
 }
 
@@ -77,6 +78,9 @@ type OSVSpecific struct {
 	Lineages    int     `json:"lineages"`
 	Exploited   bool    `json:"exploited,omitempty"`
 	EPSS        float64 `json:"epss,omitempty"`
+	// ExploitedReported is set when an article says it is exploited.
+	ExploitedReported bool     `json:"exploited_reported,omitempty"`
+	Products          []string `json:"products,omitempty"`
 }
 
 // osvRecord makes the record of one group of articles.  It is named by the CVE, or the
@@ -88,7 +92,8 @@ func osvRecord(group []*store.Article) OSV {
 	v := weekVulnerability(group, nil)
 	o := OSV{SchemaVersion: "1.6.0", Summary: v.Summary, Published: v.Reported, Modified: v.Found,
 		DatabaseSpecific: OSVSpecific{Source: "saarbar", Unconfirmed: true, Severity: v.Severity,
-			Lineages: v.Lineages, Exploited: v.Exploited, EPSS: v.EPSS}}
+			Lineages: v.Lineages, Exploited: v.Exploited, EPSS: v.EPSS,
+			ExploitedReported: v.ExploitedReported, Products: v.Products}}
 	o.ID = osvPrefix + "ARTICLE-" + strconv.FormatInt(group[0].ID, 10)
 	if len(v.IDs) > 0 {
 		o.ID, o.Aliases = osvPrefix+v.IDs[0], v.IDs

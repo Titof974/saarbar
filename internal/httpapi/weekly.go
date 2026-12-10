@@ -96,10 +96,17 @@ type WeekVulnerability struct {
 	Reported string `json:"reported"`
 	// Found is when the server first saw an article of it, and Today whether that was
 	// today, in UTC as the weeks are.
-	Found    string        `json:"found"`
-	Today    bool          `json:"today,omitempty"`
-	Packages []string      `json:"packages,omitempty"`
-	Articles []WeekArticle `json:"articles"`
+	Found    string   `json:"found"`
+	Today    bool     `json:"today,omitempty"`
+	Packages []string `json:"packages,omitempty"`
+	// Products are what it is in when that is not a package a registry publishes, as the
+	// articles name them: an appliance, an operating system, a service.  No inventory holds
+	// them, so they are never matched to a branch.
+	Products []string `json:"products,omitempty"`
+	// ExploitedReported is set when an article says it is exploited, which CISA may not
+	// list yet.
+	ExploitedReported bool          `json:"exploited_reported,omitempty"`
+	Articles          []WeekArticle `json:"articles"`
 	// Installed is set when it was matched to one of the caller's branches.
 	Installed bool `json:"installed,omitempty"`
 }

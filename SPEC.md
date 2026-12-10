@@ -508,15 +508,23 @@ and it loads no image, media or font.  It runs beside the server under the compo
 `browser` profile, `POST /fetch {"url"}`, one page at a time; adding a source checks its
 feed the same way.
 
-Unless the prefilter is turned off, the model reads only the articles that name a package
-some inventory holds: its name, or the last part of a scoped, path-like or Maven name of at
-least four letters, as a word of its own.  The others are recorded as unrelated.
+The articles read are a library of every vulnerability they report, and the matching a
+second step over it: only what the library says is in a package is matched against the
+inventories.  With the prefilter turned on, the model reads only the articles that name a
+package some inventory holds: its name, or the last part of a scoped, path-like or Maven
+name of at least four letters, as a word of its own.  The others are recorded as unrelated.
+It is off unless turned on, so that the library holds what no branch installs too.
 
-The model says whether the article reports a vulnerability in, or a malicious release of, a
-package published in a registry; a one-sentence summary; the severity the article gives; the
-identifiers it gives; and each package it reports affected, with its ecosystem and the
-versions the article states: the first affected, the fix, the last affected, or a list.
-What the article does not state is left empty, never guessed.  Its answer is constrained to
+The model says whether the article reports a vulnerability in, or a malicious release of,
+any software, hardware or service; a one-sentence summary; the severity the article gives;
+the identifiers it gives, a vendor's advisory's included; what the flaw is in, `affects`: a
+`package` a registry publishes, a `product` installed otherwise (an operating system, an
+appliance, firmware), or a `service`; the `vendor` and the `products` it names; whether it
+says the flaw is `exploited`; and each package it reports affected, with its ecosystem and
+the versions the article states: the first affected, the fix, the last affected, or a list.
+A product or a service names no package, so nothing matches it to a branch: it is kept in
+the library, the weekly report and the feeds.  What the article does not state is left
+empty, never guessed.  Its answer is constrained to
 a JSON schema.  A reading that fails is retried at the next reading of the source, three
 times in all.  A model server refusing for now, `429 Too Many Requests`, is no failure: the
 article stays pending with why, no attempt counted, the other articles are read, and the
@@ -524,6 +532,12 @@ next request waits 15 seconds, each refusal after it twice as long, up to five m
 until an answer comes.  After five refusals in a reading, the model is asked nothing more
 until the next; the articles left wait, untried.  A source is failing only when its feed
 cannot be read: an article the model did not read is shown as its own.
+
+An admin puts back to be read, under the current instructions, the articles of the last
+days the library may lack, `POST /v1/articles/reread {"days"}`, from 1 to 90: those a model
+read as no vulnerability under earlier instructions, and those the prefilter kept from the
+model.  They are read from their pages by the next readings, within the budget, the backlog
+counting its window from when they were put back; the answer, 202, says how many.
 
 What the model is asked per period may be bounded: a number of articles, and of tokens read
 and written as the model server reports them.  Once a period's budget is spent, the model
@@ -1433,6 +1447,7 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /v1/articles`                                  | What the article watch read and matched.           |
 | `POST /v1/articles/{id}/read`                       | Has the model read an article at once.  Admin.     |
 | `POST /v1/articles/reconcile`                       | Reconciles the inventories now.  Admin.            |
+| `POST /v1/articles/reread`                          | Reads the last days' articles again.  Admin.       |
 | `GET /v1/reports/weekly`                            | What the article watch saw in a week.              |
 | `GET /v1/feed/articles`                             | The articles read, in turn, for another server.    |
 | `GET /v1/feed/osv/all.zip`, `/v1/feed/osv/<id>`     | The vulnerabilities reported, as OSV records.      |
@@ -1513,7 +1528,9 @@ lineages; only an identifier a database gives counts, CVE, GHSA and the like, ne
 model wrote in its place, and an article naming more than three joins none by them, so that
 a bulletin does not join every flaw it lists; each with when it was first reported, the
 earliest an article of it was published, or seen when it gives no date, and when the server
-first saw one, `found`, a star marking those it first saw today, in UTC, `today`; the page opens them newest first
+first saw one, `found`, a star marking those it first saw today, in UTC, `today`; the
+packages and the `products` it is in, and `exploited_reported` when an article says it is
+exploited, which ranks it with those CISA lists; the page opens them newest first
 reported, and the API answers them installed ones first, then the exploited, then by severity and accounts, the
 first 100; the 25 packages most reported; and what each source gave.  The articles are
 everyone's, the matches the scope's.  The dashboard shows the same at `/reports/weekly`.

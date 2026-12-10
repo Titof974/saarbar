@@ -65,7 +65,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
   <td><time datetime="{{.SeenAt}}">{{.SeenAt}}</time></td>
   <td>{{.Source}}</td>
   <td class="advisory"><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{or .Title .URL}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>{{with .Summary}}<div>{{.}}</div>{{end}}</td>
-  <td>{{if eq .State "extracted"}}{{if .Vulnerability}}{{len .Packages}} package{{if ne (len .Packages) 1}}s{{end}}{{range .Packages}}<div class="muted">{{.Ecosystem}} <span class="mono">{{.Name}}</span></div>{{end}}{{else}}<span class="muted">no affected package</span>{{end}}
+  <td>{{if eq .State "extracted"}}{{if .Vulnerability}}{{if .Packages}}{{len .Packages}} package{{if ne (len .Packages) 1}}s{{end}}{{range .Packages}}<div class="muted">{{.Ecosystem}} <span class="mono">{{.Name}}</span></div>{{end}}{{else}}a vulnerability in {{or .Affects "something unnamed"}}{{range .Products}}<div class="muted">{{.}}</div>{{end}}{{end}}{{if .Exploited}} <span class="kev">exploited, reported</span>{{end}}{{else}}<span class="muted">no vulnerability</span>{{end}}
     {{- else if eq .State "failed"}}<span class="failed" title="{{.Error}}">failed {{.Attempts}} times</span>
     {{- else}}<span class="progress" title="{{.Error}}">pending</span>{{end}}
     {{- if and $.CanRead (ne .State "extracted")}} <button type="button" class="btn read-article" data-id="{{.ID}}" title="have the model read it now, outside the budget">read</button>{{end}}</td>

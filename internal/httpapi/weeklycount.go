@@ -119,8 +119,9 @@ func shown[T any](list []T, n int) Shown[T] {
 	return Shown[T]{Items: list[:n], More: len(list) - n}
 }
 
-// ShownIDs, ShownPackages and ShownArticles are what the page lists of a vulnerability,
+// ShownIDs, ShownPackages, ShownProducts and ShownArticles are what the page lists of a vulnerability,
 // the rest counted; the API answers them all.
 func (v WeekVulnerability) ShownIDs() Shown[string]           { return shown(v.IDs, 6) }
 func (v WeekVulnerability) ShownPackages() Shown[string]      { return shown(v.Packages, 6) }
+func (v WeekVulnerability) ShownProducts() Shown[string]      { return shown(v.Products, 4) }
 func (v WeekVulnerability) ShownArticles() Shown[WeekArticle] { return shown(v.Articles, 5) }
