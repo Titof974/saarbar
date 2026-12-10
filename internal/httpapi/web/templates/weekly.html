@@ -47,7 +47,7 @@
 <section class="more-section">
 <h2 class="list-title">Vulnerabilities reported</h2>
 <div class="wrap inset scrolls wide"><table class="grid week-vulnerabilities">
-<thead><tr><th>Vulnerability</th><th data-sorted="down">First reported</th><th>Severity</th><th>{{if .Public}}Sources{{else}}{{term "lineage" "Sources"}}{{end}}</th><th>Packages</th><th>Articles</th></tr></thead>
+<thead><tr><th>Vulnerability</th><th data-sorted="down">First reported</th><th>Severity</th><th>{{if .Public}}Sources{{else}}{{term "lineage" "Sources"}}{{end}}</th><th>Affects</th><th>Articles</th></tr></thead>
 <tbody>
 {{range .Vulnerabilities}}
 <tr{{if .Installed}} class="installed"{{end}}>
@@ -55,10 +55,12 @@
     {{- if gt (len .IDs) 1}}{{with .ShownIDs}}<div class="article-ids">{{range .Items}}<span>{{.}}</span>{{end}}{{if .More}}<span>+{{.More}}</span>{{end}}</div>{{end}}{{end}}
     {{- with .Summary}}<p class="muted">{{.}}</p>{{end}}</td>
   <td><time datetime="{{.Reported}}">{{if $.Public}}{{day .Reported}}{{else}}{{.Reported}}{{end}}</time></td>
-  <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{end}}
+  <td><span class="sev {{.Severity}}">{{.Severity}}</span>{{if .Exploited}} <span class="kev" title="{{termShort "kev"}}">exploited</span>{{else if .ExploitedReported}} <span class="kev" title="an article says it is exploited; CISA does not list it yet">exploited, reported</span>{{end}}
     {{- if .EPSS}}<div class="epss">EPSS {{.EPSSPercent}}</div>{{end}}</td>
   <td class="num">{{.Lineages}}</td>
-  <td>{{with .ShownPackages}}{{range .Items}}<div class="mono">{{.}}</div>{{else}}<span class="muted">none named</span>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}</td>
+  <td>{{with .ShownPackages}}{{range .Items}}<div class="mono">{{.}}</div>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}
+    {{- with .ShownProducts}}{{range .Items}}<div>{{.}} <span class="tag-soft" title="not a package: no inventory holds it, so it is not matched to a branch">product</span></div>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}
+    {{- if and (not .Packages) (not .Products)}}<span class="muted">none named</span>{{end}}</td>
   <td>{{with .ShownArticles}}{{range .Items}}<div><a class="external" href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a> <span class="muted">{{.Source}}</span></div>{{end}}{{if .More}}<div class="muted">and {{.More}} more</div>{{end}}{{end}}</td>
 </tr>
 {{else}}

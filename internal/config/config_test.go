@@ -243,7 +243,7 @@ func TestArticleWatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Articles.Prefiltered() || c.Articles.Period != 30*time.Minute ||
+	if c.Articles.Prefiltered() || c.Articles.Period != 30*time.Minute ||
 		c.Articles.Extractor.Model != "gpt-oss:20b" || c.Articles.Extractor.URL != "http://localhost:11434" ||
 		c.Articles.Extractor.Context != DefaultContext {
 		t.Errorf("articles = %+v", c.Articles)
@@ -273,8 +273,8 @@ func TestArticleWatch(t *testing.T) {
 			t.Errorf("accepted:\n%s", bad)
 		}
 	}
-	c, _ = Load(write(t, minimal+"articles:\n  sources: [{name: a, url: \"https://a.example\"}]\n  extractor: {kind: claude}\n  prefilter: false\n"))
-	if c.Articles.Prefiltered() || c.Articles.Extractor.Model != "claude-opus-5-5" {
+	c, _ = Load(write(t, minimal+"articles:\n  sources: [{name: a, url: \"https://a.example\"}]\n  extractor: {kind: claude}\n  prefilter: true\n"))
+	if !c.Articles.Prefiltered() || c.Articles.Extractor.Model != "claude-opus-5-5" {
 		t.Errorf("articles = %+v", c.Articles)
 	}
 	c, err = Load(write(t, minimal+"articles:\n  sources: [{name: a, url: \"https://a.example\"}]\n  extractor: {kind: openai, model: local-model}\n"))

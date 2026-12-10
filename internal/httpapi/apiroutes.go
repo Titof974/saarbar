@@ -90,6 +90,7 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/feed/osv/{ecosystem}/all.zip", "The same, of the vulnerabilities affecting a package of one ecosystem."},
 		{"GET /v1/feed/osv/{id}", "One of them as an OSV record, by its id or any of its aliases."},
 		{"POST /v1/articles/{id}/read", "Has the model read a pending or failed article at once, outside the budget: an admin's.  Answers the article."},
+		{"POST /v1/articles/reread", "Puts back to be read, under the current instructions, the articles of the last {\"days\"} (1 to 90) read as no vulnerability under earlier ones or kept from the model by the prefilter: an admin's.  Answers 202 and how many."},
 		{"POST /v1/articles/reconcile", "Reconciles now the inventories not yet matched against every article already read: an admin's.  Answers 202."},
 		{"GET /v1/sources", "The quality of each source the article watch reads."},
 		{"GET /v1/search", "The articles and threats closest in meaning to q, or to like=article:<id> or like=threat:<name>."},

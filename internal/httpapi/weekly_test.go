@@ -226,3 +226,26 @@ func TestALineListsTheFirstFew(t *testing.T) {
 		t.Errorf("articles = %+v", a)
 	}
 }
+
+// A vulnerability in a product is a line of its own, with the products the articles name,
+// ordered with the exploited when an article says it is, and is never installed.
+func TestAProductsVulnerabilityIsALineOfTheWeek(t *testing.T) {
+	product := readOne(1, "vendor", "admin bypass", 1, "critical", []string{"CVE-2026-30001"})
+	product.Affects, product.Products, product.Exploited = store.AffectsProduct, []string{"Example Manager 8.0.2"}, true
+	echo := readOne(2, "news", "admin bypass exploited", 2, "", []string{"CVE-2026-30001"})
+	echo.Products = []string{"Example Manager 8.0.2", "Example Analyzer 8.0.2"}
+	library := readOne(3, "oss", "lodash flaw", 3, "critical", []string{"CVE-2026-30002"}, "npm lodash")
+	got := weekVulnerabilities([]store.Article{library, product, echo}, nil)
+	if len(got) != 2 || got[0].Name != "CVE-2026-30001" {
+		t.Fatalf("lines = %+v", got)
+	}
+	v := got[0]
+	if !v.ExploitedReported || v.Exploited || v.Installed || len(v.Packages) != 0 ||
+		strings.Join(v.Products, ", ") != "Example Manager 8.0.2, Example Analyzer 8.0.2" {
+		t.Errorf("product line = %+v", v)
+	}
+	o := osvRecord([]*store.Article{&product, &echo})
+	if len(o.Affected) != 0 || !o.DatabaseSpecific.ExploitedReported || len(o.DatabaseSpecific.Products) != 2 {
+		t.Errorf("record = %+v", o)
+	}
+}
