@@ -30,7 +30,7 @@ func (w *Watcher) Run(ctx context.Context) {
 		if err := w.Poll(ctx); err != nil && ctx.Err() == nil {
 			w.Log.Error("article watch", "err", err)
 		}
-		timer := time.NewTimer(w.settings().Period)
+		timer := time.NewTimer(w.next(w.settings()))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -40,6 +40,19 @@ func (w *Watcher) Run(ctx context.Context) {
 			timer.Stop()
 		}
 	}
+}
+
+// retryPeriod is how soon the watch reads again after a cycle left articles for the model
+// server's sake, refused for now or not answered, when its period is longer: an outage of
+// the server, or a model it unloaded, holds the articles back minutes rather than a period.
+const retryPeriod = 10 * time.Minute
+
+// next is how long the watch waits before its next reading.
+func (w *Watcher) next(s Settings) time.Duration {
+	if w.held.Load() {
+		return min(s.Period, retryPeriod)
+	}
+	return s.Period
 }
 
 // Wake has the watch read its sources now rather than at the end of its period, as a source
