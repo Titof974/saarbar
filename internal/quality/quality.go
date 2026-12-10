@@ -426,7 +426,7 @@ func Assess(s *store.Store, scope store.Scope, at time.Time) (*Assessment, error
 	if err != nil {
 		return nil, err
 	}
-	articles, err := s.Articles(store.ArticleQuery{Read: true, Since: store.Stamp(at.Add(-recordWindow))})
+	articles, err := s.Articles(store.ArticleQuery{Read: true, Since: store.Stamp(at.Add(-recordWindow)), Lean: true})
 	if err != nil {
 		return nil, err
 	}

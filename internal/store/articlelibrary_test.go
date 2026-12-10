@@ -99,3 +99,31 @@ func TestArticlesAreRequeuedToBeReadAgain(t *testing.T) {
 		t.Errorf("pending = %+v, %v", pending, err)
 	}
 }
+
+// Articles are answered a page at a time, most recently seen first; a lean reading leaves
+// out the sketch and keeps the links a source is scored by.
+func TestArticlesComeAPageAtATime(t *testing.T) {
+	s := open(t)
+	for i := range 5 {
+		id, _ := s.AddArticle(Article{Source: "oss", GUID: string(rune('a' + i)), State: ArticlePending})
+		if err := s.ArticleEvidence(id, "00ff", []uint32{1, 2, 3}, []string{"https://example.org/x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := s.Articles(ArticleQuery{Read: true, Limit: 2})
+	if err != nil || len(first) != 2 {
+		t.Fatalf("first page = %d, %v", len(first), err)
+	}
+	second, _ := s.Articles(ArticleQuery{Read: true, Limit: 2, Offset: 2})
+	last, _ := s.Articles(ArticleQuery{Read: true, Limit: 2, Offset: 4})
+	if len(second) != 2 || len(last) != 1 || second[0].ID >= first[1].ID || last[0].ID >= second[1].ID {
+		t.Errorf("pages = %v %v %v", first, second, last)
+	}
+	lean, err := s.Articles(ArticleQuery{Read: true, Lean: true})
+	if err != nil || len(lean) != 5 || lean[0].Sketch != nil || len(lean[0].Links) != 1 {
+		t.Errorf("lean = %+v, %v", lean, err)
+	}
+	if full, _ := s.Articles(ArticleQuery{Read: true, Limit: 1}); len(full[0].Sketch) != 3 {
+		t.Errorf("full = %+v", full)
+	}
+}

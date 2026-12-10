@@ -191,7 +191,7 @@ func (s *Server) writeThreats(m *metrics.Writer) error {
 	// Exposure: how strongly the current threats are tied to the branches, what the
 	// evidence establishes of them, and how good it is.
 	now := time.Now()
-	assessment, err := quality.Assess(s.Store, store.Everywhere, now)
+	assessment, err := s.assess(store.Everywhere, now)
 	if err != nil {
 		return err
 	}
