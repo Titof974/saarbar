@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -210,4 +213,60 @@ func TestReadingsAtOnceReadThePagesAndStopWithTheContext(t *testing.T) {
 		t.Errorf("a request waiting its turn past its context = %v", err)
 	}
 	<-w.turn()
+}
+
+// quick reads as many articles at once as it says, at once.
+type quick struct{ n int }
+
+func (x quick) Name() string  { return "test:model" }
+func (x quick) Parallel() int { return x.n }
+func (x quick) Extract(context.Context, string) (store.Extraction, error) {
+	return store.Extraction{}, nil
+}
+
+// The backlog fetches as many pages at once as the model reads articles, each in its
+// reading's place: a page slow to answer does not hold up the others.
+func TestTheBacklogFetchesAsManyPagesAtOnceAsItReads(t *testing.T) {
+	w, s, _, _, _ := setup(t)
+	ctx := context.Background()
+	w.Poll(ctx) // the first reading of an empty feed
+	var mu sync.Mutex
+	now, most := 0, 0
+	all := make(chan struct{})
+	pages := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		now++
+		most = max(most, now)
+		if now == 3 {
+			close(all)
+		}
+		mu.Unlock()
+		select {
+		case <-all:
+		case <-time.After(5 * time.Second):
+		}
+		mu.Lock()
+		now--
+		mu.Unlock()
+		io.WriteString(rw, "<html><body><article>"+strings.Repeat("A flaw in lodash. ", 100)+"</article></body></html>")
+	}))
+	t.Cleanup(pages.Close)
+	for i := range 3 {
+		if _, err := s.AddArticle(store.Article{Source: "oss", GUID: fmt.Sprint("gone-", i),
+			URL: fmt.Sprintf("%s/%d", pages.URL, i), Title: fmt.Sprint("gone ", i), State: store.ArticlePending}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.Extractor = quick{n: 3}
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if most != 3 {
+		t.Errorf("%d pages fetched at once, want 3", most)
+	}
+	for i := range 3 {
+		if _, state, _, _, _ := s.ArticleState("oss", fmt.Sprint("gone-", i)); state != store.ArticleExtracted {
+			t.Errorf("article %d is %s, want read", i, state)
+		}
+	}
 }
