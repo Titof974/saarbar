@@ -38,3 +38,64 @@ func TestPendingArticlesKeepToTheirWindow(t *testing.T) {
 		t.Errorf("pending = %+v, %v", pending, err)
 	}
 }
+
+// What an article says of a vulnerability that is not in a package is kept with it.
+func TestAnArticleKeepsWhatTheVulnerabilityIsIn(t *testing.T) {
+	s := open(t)
+	id, _ := s.AddArticle(Article{Source: "vendor", GUID: "g", State: ArticlePending})
+	e := Extraction{Vulnerability: true, Affects: AffectsProduct, Vendor: "Example Networks",
+		Products: []string{"Example Manager 8.0.2"}, Exploited: true}
+	if err := s.ArticleExtracted(id, "test:model", "p2", e); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Article(id)
+	if err != nil || a.Affects != AffectsProduct || a.Vendor != "Example Networks" || !a.Exploited ||
+		len(a.Products) != 1 || a.Products[0] != "Example Manager 8.0.2" {
+		t.Errorf("article = %+v, %v", a, err)
+	}
+}
+
+// The articles the library may lack go back to be read, and the backlog's window for them
+// runs from then: those read as no vulnerability under other instructions, and those the
+// prefilter kept from the model, within the days asked.  The others stay as they are.
+func TestArticlesAreRequeuedToBeReadAgain(t *testing.T) {
+	s := open(t)
+	read := func(guid, prompt string, vulnerability bool) int64 {
+		id, _ := s.AddArticle(Article{Source: "oss", GUID: guid, State: ArticlePending})
+		if err := s.ArticleExtracted(id, "test:model", prompt, Extraction{Vulnerability: vulnerability}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	narrow := read("narrow", "old", false)
+	flaw := read("flaw", "old", true)
+	current := read("current", "new", false)
+	unrelated, _ := s.AddArticle(Article{Source: "oss", GUID: "unrelated", State: ArticleUnrelated})
+	long := read("long ago", "old", false)
+	if _, err := s.db.Exec(`UPDATE article SET seen_at = ? WHERE id = ?`,
+		Stamp(time.Now().Add(-40*24*time.Hour)), long); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := s.RequeueArticles(time.Now().Add(-30*24*time.Hour), "new")
+	if err != nil || n != 2 {
+		t.Fatalf("requeued %d, %v; want 2", n, err)
+	}
+	for id, want := range map[int64]string{narrow: ArticlePending, unrelated: ArticlePending,
+		flaw: ArticleExtracted, current: ArticleExtracted, long: ArticleExtracted} {
+		if a, _ := s.Article(id); a.State != want || (want == ArticlePending && a.Attempts != 0) {
+			t.Errorf("article %d is %s after %d attempts, want %s", id, a.State, a.Attempts, want)
+		}
+	}
+
+	// Seen long before the backlog's window, a requeued article is read from its page all
+	// the same.
+	if _, err := s.db.Exec(`UPDATE article SET seen_at = ? WHERE id = ?`,
+		Stamp(time.Now().Add(-20*24*time.Hour)), narrow); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := s.PendingArticles(time.Now().Add(-7 * 24 * time.Hour))
+	if err != nil || len(pending) != 2 {
+		t.Errorf("pending = %+v, %v", pending, err)
+	}
+}

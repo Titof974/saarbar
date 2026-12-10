@@ -277,8 +277,9 @@ type Articles struct {
 	// Period is how often the sources are read.
 	Period  time.Duration `yaml:"period"`
 	Sources []Source      `yaml:"sources"`
-	// Prefilter, set by default, hands a model only the articles that name a package some
-	// inventory holds.  Unset, every article is read by the model.
+	// Prefilter hands a model only the articles that name a package some inventory holds.
+	// Unset, every article is read by the model, so that the library holds every
+	// vulnerability the articles report, not only those in an installed package.
 	Prefilter *bool     `yaml:"prefilter"`
 	Extractor Extractor `yaml:"extractor"`
 	// Budget bounds what the model is asked to read per period; unset, nothing does.
@@ -350,8 +351,9 @@ const (
 // Enabled reports whether any source is configured.
 func (a Articles) Enabled() bool { return len(a.Sources) > 0 }
 
-// Prefiltered reports whether an article must name an installed package to be read.
-func (a Articles) Prefiltered() bool { return a.Prefilter == nil || *a.Prefilter }
+// Prefiltered reports whether an article must name an installed package to be read: only
+// when the configuration says so.
+func (a Articles) Prefiltered() bool { return a.Prefilter != nil && *a.Prefilter }
 
 // Advisories configures the advisory watch.
 type Advisories struct {

@@ -50,7 +50,7 @@ func TestTheConfigurationsArticleSourcesBecomeTheSettings(t *testing.T) {
 		t.Fatalf("sources kept = %+v, %v", kept, err)
 	}
 	loaded, err := s.api.ArticleWatch.Kept.Load()
-	if err != nil || len(loaded.Sources) != 2 || loaded.Period != time.Hour || !loaded.Prefilter || loaded.Budget.Articles != 3 {
+	if err != nil || len(loaded.Sources) != 2 || loaded.Period != time.Hour || loaded.Prefilter || loaded.Budget.Articles != 3 {
 		t.Errorf("what the watch reads = %+v, %v", loaded, err)
 	}
 	if s.articleWatch.Load == nil || !strings.Contains(logged.String(), "now the settings' own") {

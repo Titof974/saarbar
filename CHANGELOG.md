@@ -5,6 +5,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 ## Unreleased
 
 ### Added
+- An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
 
 - Browser tests: `make e2e` drives the pages in Chromium with Playwright, at a desktop's width and a phone's, against a server of their own with a stand-in scanner.  Every page opens in both themes with nothing in its console and no sideways scroll on a phone, and the theme picker, the tables' sort buttons and the timeline's scale are held to what they do.
 - A `saarbar` theme, made of the app icon's colours: its near-black ground, a lime accent, violet links and the low level in violet, the critical level in pink.
@@ -47,6 +48,8 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - A role's purpose shows under its name on the access page, rather than in a tooltip.  A threat's page has one main heading.  The SBOM page's lane carries the project's mark, as the branch's does.  Under a reduced-motion preference, nothing slides or fades, and the threat graph shows its layout at rest.
 - The light theme's severities are deeper and less saturated, so that their badges, bars and rings no longer glare, with white text on critical, high and low.
 - The totals on a project's row line up from one project to the next on the dashboard: the count of branches, the bar and each level's count keep one width whatever a project holds.
+- The articles read are a library of every vulnerability they report, not only those in a package a registry publishes: a flaw in an appliance, an operating system or a hosted service, such as a vendor's security advisory, is kept, shown in the weekly report and the articles page marked **product**, and exported in the OSV records and the Atom feed, though no branch is matched to it.  Matching against the inventories stays a step of its own, over the packages alone.  The model's instructions change, so its readings carry a new `prompt`.  New JSON fields: `affects`, `vendor`, `products` and `exploited` on each article, in `GET /v1/articles` and `GET /v1/feed/articles`; `products` and `exploited_reported` on each vulnerability of `GET /v1/reports/weekly` and in an OSV record's `database_specific`.  Migration `0040` adds `article.affects`, `vendor`, `products`, `exploited` and `queued_at`.
+- The prefilter is off unless the configuration turns it on, so that the model reads every article: `articles.prefilter` now defaults to false.  A server that already keeps its settings keeps its prefilter; an admin turns it off on the settings page.  Raise the budget to match: more articles are read.
 - Every MCP tool tells its client all four hints, `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`, with false ones written out.  The seven tools that only read are read-only, not destructive, idempotent and closed-world; `check` and `ask` are open-world and neither read-only nor idempotent.  A client could otherwise take a hint left out at the protocol's default, under which a reading tool may destroy and reach the open world, and some directories refuse a tool that leaves one out.
 
 ### Fixed

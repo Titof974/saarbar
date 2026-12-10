@@ -438,8 +438,8 @@ func TestArticleWatchTakesTheExtractorConfigured(t *testing.T) {
 		if w.Period != time.Hour || w.Budget.Articles != 3 || w.Budget.Tokens != 500 {
 			t.Errorf("watch = %+v", w)
 		}
-		if !w.Prefilter {
-			t.Error("the prefilter is on unless turned off")
+		if w.Prefilter {
+			t.Error("the prefilter is on though not turned on")
 		}
 	}
 }
