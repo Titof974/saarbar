@@ -832,6 +832,12 @@ form.new-project strong { margin-right: .5rem; }
   .article-sources tr + tr { border-top: 1px solid var(--line); }
   .article-sources tr { padding: .4rem 0; }
 }
+/* What reads a source is chosen in its row, as small as the address beside it. */
+.article-sources .source-template { font-size: var(--text-sm); max-width: 12rem; }
+/* The catalog lists each kind of reading apart, each list scrolling on its own so that the
+   buttons stay on the screen; a source's template or address follows its name. */
+#source-catalog .picker { max-height: 14rem; }
+#source-catalog .picker label { align-items: baseline; overflow-wrap: anywhere; }
 .add-source .grow { flex: 1 1 22rem; }
 .add-source .grow input { flex: 1; min-width: 0; font-family: var(--mono); }
 /* On a phone a task is a block of its own: its name, then its fields one under another. */

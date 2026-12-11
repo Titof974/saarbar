@@ -26,9 +26,18 @@ func seedArticleSources(db *store.Store, cfg *config.Config) (bool, error) {
 		BudgetArticles: a.Budget.Articles, BudgetTokens: a.Budget.Tokens, UpdatedBy: seededBy}
 	var sources []store.ArticleSource
 	for _, src := range a.Sources {
-		sources = append(sources, store.ArticleSource{Name: src.Name, URL: src.URL, Origin: store.OriginConfig, AddedBy: seededBy})
+		sources = append(sources, store.ArticleSource{Name: src.Name, URL: src.URL, Template: src.Template,
+			Origin: store.OriginConfig, AddedBy: seededBy})
 	}
 	return db.SeedArticleSources(settings, sources)
+}
+
+// readBy says what reads a source: its template, or the model.
+func readBy(template string) string {
+	if template == "" {
+		return "the model"
+	}
+	return "the template " + template
 }
 
 // seededBy is who the first start records as having set what it took from the configuration.
@@ -54,6 +63,9 @@ func articleDrift(cfg *config.Config, kept articles.Settings, sources []store.Ar
 		case s.URL != src.URL:
 			out = append(out, fmt.Sprintf("config.yaml's articles.sources reads %s at %s, and the settings at %s: the settings apply",
 				src.Name, src.URL, s.URL))
+		case s.Template != src.Template:
+			out = append(out, fmt.Sprintf("config.yaml's articles.sources has %s read by %s, and the settings by %s: the settings apply",
+				src.Name, readBy(src.Template), readBy(s.Template)))
 		}
 	}
 	if a.Period != kept.Period {

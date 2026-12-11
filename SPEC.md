@@ -483,9 +483,19 @@ or the period differs, the log and the settings page say so, the settings applyi
 `GET /v1/settings/articles` answers the settings and every source with its last reading.
 `PUT /v1/settings/articles` sets the period, as a duration, the prefilter, the budget and
 the rate, `rate_per_minute`.
-`POST /v1/settings/articles/sources` adds a source, answering 201, 400 for a name or an
-address refused and 409 for a name already kept; `PATCH` and `DELETE
-/v1/settings/articles/sources/{name}` change one, by its `url` or `paused`, and remove it.
+`POST /v1/settings/articles/sources` adds a source, `name`, `url` and `template`, answering
+201, 400 for a name, an address or a template refused and 409 for a name already kept;
+`PATCH` and `DELETE /v1/settings/articles/sources/{name}` change one, by its `url`,
+`template` or `paused`, and remove it.
+`GET /v1/settings/articles/catalog` answers the templates a source may name and the catalog,
+the sources the binary carries, each with whether a source of its name is kept.
+`GET /v1/settings/articles/sources/export` answers the sources kept as a file,
+`{"saarbar_sources": 1, "sources": [{"name", "url", "template", "paused"}]}`, and `POST
+/v1/settings/articles/sources/import` takes such a file, from another server or from the
+catalog: it adds the sources not kept, their feeds not read first, and answers `added` and
+`skipped`, each with why: a name kept already or refused, an address that is no http one, a
+template this server does not have.  A file of another format, or of more than 500 sources,
+is refused whole.
 `POST /v1/settings/articles/engines` adds an engine, `name`, `url` and `token`, once its
 feed answers to the token, answering 201, 400 for a name, an address or a token refused and
 409 for a name already kept; a token where the server has no secret key is refused.
@@ -498,12 +508,32 @@ Every change is recorded in the audit log, kind `articles`, never with a token. 
 makes the server call any host, a private one included, which is why only an admin may
 give one.
 
-An article is recorded when first seen and is read by the model once.  The first reading of
+A source is read by the model, or by a template: a reader written for the format of an
+advisory feed, which takes the advisory's own record rather than its prose and asks no
+model, so it costs no tokens and the budget does not bound it.  `osv` reads the OSV entry
+of the DSA, DLA or GHSA the item names; `cve` the CVE record the title names, or those a
+commit of the CVE program's list adds, from that list; `msrc` Microsoft's update guide, from
+its API, whose pages give a plain request no text; `redhat-csaf` and `cisa-csaf` the CSAF
+document of a Red Hat or CISA ICS advisory; `ubuntu-usn` an Ubuntu notice's JSON record; and
+`gentoo-glsa` a Gentoo advisory's XML record.  A template gives what the model would: the
+identifiers, the worst severity the record gives, a summary, the vendor, the products, the
+packages with the versions fixed, and whether it is exploited.  A package a distribution
+fixes in several releases, each its own way, is given no version, the matcher telling the
+releases apart no more than the distribution's name: its match is undetermined, and the
+products say each release's fix.  A record not published yet, or an item naming none, fails
+the reading, counted as an attempt.  A source naming a template the binary does not have, as
+one imported from a newer one, is read by the model.
+
+An article is recorded when first seen and is read by the model, or its template, once.  The first reading of
 a source reads the articles published in the last three days and records the older ones as
 seen.  When the feed carries only a summary, the article's page is read instead, as text,
 unless other items of the source link to the same page: that page lists them all, an index
 of upcoming advisories, and each is read from what the feed carries of it.  One the feed no
-longer lists, with nothing of its own to read, is not read from the backlog.
+longer lists, with nothing of its own to read, is not read from the backlog.  A pending
+article whose page gives no text, a page a script builds or one gone, is marked failed at
+once rather than left pending for good: read again, it would give none again.  A page, or a
+template's record, that does not answer within 45 seconds skips the article, the attempt
+counted, and the reading goes on with the next.
 
 Some sites turn a program away: a 401, 403, 429, 503 or a CDN's 52x, a connection cut
 short, or a challenge page answered in place of the feed.  With `articles.browser` set, the

@@ -108,8 +108,9 @@ var funcs = template.FuncMap{
 	},
 	"version": func() string { return logging.Version },
 	// term links a word to its glossary entry; nav is what the sidebar links to.
-	"term":      termLink,
-	"codeSpans": codeSpans,
+	"term":          termLink,
+	"knownTemplate": knownTemplate,
+	"codeSpans":     codeSpans,
 	"triageFor": func(threat string, b store.ThreatBranch) triageView {
 		return triageView{Threat: threat, Branch: b}
 	},

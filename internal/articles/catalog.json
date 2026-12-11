@@ -1,0 +1,291 @@
+{
+  "saarbar_sources": 1,
+  "sources": [
+    {
+      "name": "aikido",
+      "url": "https://www.aikido.dev/blog/rss.xml"
+    },
+    {
+      "name": "apple-security",
+      "url": "https://security.apple.com/blog/feed.rss"
+    },
+    {
+      "name": "aws-bulletins",
+      "url": "https://aws.amazon.com/security/security-bulletins/rss/feed/"
+    },
+    {
+      "name": "aws-security-blog",
+      "url": "https://aws.amazon.com/blogs/security/feed/"
+    },
+    {
+      "name": "bleepingcomputer",
+      "url": "https://www.bleepingcomputer.com/feed/"
+    },
+    {
+      "name": "bsi-germany",
+      "url": "https://www.bsi.bund.de/SiteGlobals/Functions/RSSFeed/RSSNewsfeed/RSSNewsfeed_CSW.xml"
+    },
+    {
+      "name": "cccs-canada",
+      "url": "https://www.cyber.gc.ca/api/cccs/atom/v1/get?feed=alerts_advisories&lang=en"
+    },
+    {
+      "name": "cert-cc",
+      "url": "https://www.kb.cert.org/vuls/atomfeed/"
+    },
+    {
+      "name": "cert-eu-advisories",
+      "url": "https://cert.europa.eu/publications/security-advisories-rss"
+    },
+    {
+      "name": "cert-eu-threat-intel",
+      "url": "https://cert.europa.eu/publications/threat-intelligence-rss"
+    },
+    {
+      "name": "cert-fr",
+      "url": "https://cert.cyber.gouv.fr/feed/"
+    },
+    {
+      "name": "cert-fr-scada",
+      "url": "https://cert.cyber.gouv.fr/feed/scada/"
+    },
+    {
+      "name": "check-point",
+      "url": "https://research.checkpoint.com/feed/"
+    },
+    {
+      "name": "cis-ms-isac",
+      "url": "https://www.cisecurity.org/feed/advisories"
+    },
+    {
+      "name": "cisa-advisories",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml"
+    },
+    {
+      "name": "cisa-ics",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
+      "template": "cisa-csaf"
+    },
+    {
+      "name": "cisco-psirt",
+      "url": "https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml"
+    },
+    {
+      "name": "cisco-talos",
+      "url": "https://blog.talosintelligence.com/rss/"
+    },
+    {
+      "name": "claroty-team82",
+      "url": "https://claroty.com/team82/disclosure-dashboard/feed"
+    },
+    {
+      "name": "crowdstrike",
+      "url": "https://www.crowdstrike.com/en-us/blog/feed"
+    },
+    {
+      "name": "cve-program",
+      "url": "https://github.com/CVEProject/cvelistV5/commits/main.atom",
+      "template": "cve"
+    },
+    {
+      "name": "cvefeed-high",
+      "url": "https://cvefeed.io/rssfeed/severity/high.xml",
+      "template": "cve"
+    },
+    {
+      "name": "cvefeed-latest",
+      "url": "https://cvefeed.io/rssfeed/latest.xml",
+      "template": "cve"
+    },
+    {
+      "name": "cyberscoop",
+      "url": "https://cyberscoop.com/feed/"
+    },
+    {
+      "name": "dark-reading",
+      "url": "https://www.darkreading.com/rss.xml"
+    },
+    {
+      "name": "debian",
+      "url": "https://www.debian.org/security/dsa",
+      "template": "osv"
+    },
+    {
+      "name": "dfir-report",
+      "url": "https://thedfirreport.com/feed/"
+    },
+    {
+      "name": "fortinet-outbreak",
+      "url": "https://filestore.fortinet.com/fortiguard/rss/outbreakalert.xml"
+    },
+    {
+      "name": "fortinet-psirt",
+      "url": "https://filestore.fortinet.com/fortiguard/rss/ir.xml"
+    },
+    {
+      "name": "gentoo",
+      "url": "https://security.gentoo.org/glsa/feed.rss",
+      "template": "gentoo-glsa"
+    },
+    {
+      "name": "github-advisory-db",
+      "url": "https://github.com/github/advisory-database/commits/main.atom",
+      "template": "osv"
+    },
+    {
+      "name": "google-chrome",
+      "url": "https://chromereleases.googleblog.com/feeds/posts/default"
+    },
+    {
+      "name": "google-cloud",
+      "url": "https://docs.cloud.google.com/feeds/google-cloud-security-bulletins.xml"
+    },
+    {
+      "name": "google-gtig",
+      "url": "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/"
+    },
+    {
+      "name": "help-net-security",
+      "url": "https://www.helpnetsecurity.com/feed/"
+    },
+    {
+      "name": "infosecurity-magazine",
+      "url": "https://www.infosecurity-magazine.com/rss/news/"
+    },
+    {
+      "name": "ivanti",
+      "url": "https://www.ivanti.com/blog/topics/security-advisory/rss"
+    },
+    {
+      "name": "krebs",
+      "url": "https://krebsonsecurity.com/feed/"
+    },
+    {
+      "name": "malwarebytes",
+      "url": "https://www.malwarebytes.com/blog/feed/index.xml"
+    },
+    {
+      "name": "microsoft-msrc",
+      "url": "https://api.msrc.microsoft.com/update-guide/rss",
+      "template": "msrc"
+    },
+    {
+      "name": "microsoft-security",
+      "url": "https://www.microsoft.com/en-us/security/blog/feed/"
+    },
+    {
+      "name": "mitre-attack",
+      "url": "https://github.com/mitre-attack/attack-stix-data/releases.atom"
+    },
+    {
+      "name": "ncsc-uk",
+      "url": "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"
+    },
+    {
+      "name": "openssl-releases",
+      "url": "https://github.com/openssl/openssl/releases.atom"
+    },
+    {
+      "name": "oss-security",
+      "url": "https://seclists.org/rss/oss-sec.rss"
+    },
+    {
+      "name": "palo-alto",
+      "url": "https://security.paloaltonetworks.com/rss.xml"
+    },
+    {
+      "name": "project-zero",
+      "url": "https://projectzero.google/feed.xml"
+    },
+    {
+      "name": "proofpoint",
+      "url": "https://www.proofpoint.com/us/threat-insight-blog.xml"
+    },
+    {
+      "name": "rapid7",
+      "url": "https://www.rapid7.com/blog/rss/"
+    },
+    {
+      "name": "recorded-future",
+      "url": "https://www.recordedfuture.com/feed"
+    },
+    {
+      "name": "red-hat-rhsa",
+      "url": "https://security.access.redhat.com/data/meta/v1/rhsa.rss",
+      "template": "redhat-csaf"
+    },
+    {
+      "name": "sans-isc",
+      "url": "https://isc.sans.edu/rssfeed.xml"
+    },
+    {
+      "name": "schneier",
+      "url": "https://www.schneier.com/feed/atom/"
+    },
+    {
+      "name": "securelist",
+      "url": "https://securelist.com/feed/"
+    },
+    {
+      "name": "security-affairs",
+      "url": "https://securityaffairs.com/feed"
+    },
+    {
+      "name": "securityweek",
+      "url": "https://www.securityweek.com/feed/"
+    },
+    {
+      "name": "sentinellabs",
+      "url": "https://www.sentinelone.com/labs/feed/"
+    },
+    {
+      "name": "siemens-advisories",
+      "url": "https://cert-portal.siemens.com/productcert/rss/advisories.atom"
+    },
+    {
+      "name": "siemens-alerts",
+      "url": "https://cert-portal.siemens.com/productcert/rss/alerts.atom"
+    },
+    {
+      "name": "sonicwall-psirt",
+      "url": "https://psirtapi.global.sonicwall.com/api/v1/feed/rss.xml"
+    },
+    {
+      "name": "splunk",
+      "url": "https://advisory.splunk.com/feed.xml"
+    },
+    {
+      "name": "tenable",
+      "url": "https://www.tenable.com/security/feed"
+    },
+    {
+      "name": "the-hacker-news",
+      "url": "https://feeds.feedburner.com/TheHackersNews"
+    },
+    {
+      "name": "the-record",
+      "url": "https://therecord.media/feed"
+    },
+    {
+      "name": "ubuntu",
+      "url": "https://ubuntu.com/security/notices/rss.xml",
+      "template": "ubuntu-usn"
+    },
+    {
+      "name": "unit42",
+      "url": "https://unit42.paloaltonetworks.com/feed/"
+    },
+    {
+      "name": "ycombinator",
+      "url": "https://news.ycombinator.com/rss"
+    },
+    {
+      "name": "zdi-published",
+      "url": "https://www.zerodayinitiative.com/rss/published/"
+    },
+    {
+      "name": "zdi-upcoming",
+      "url": "https://www.zerodayinitiative.com/rss/upcoming/"
+    }
+  ]
+}

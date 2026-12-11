@@ -11,6 +11,9 @@ type ArticleSource struct {
 	// Name keys the articles read from the source and their record: it is fixed once added.
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	// Template names the reader of the source's format that reads its articles with no
+	// model asked, empty when the model reads them.
+	Template string `json:"template,omitempty"`
 	// Origin is "config" for a source the first start took from the configuration.
 	Origin  string `json:"origin,omitempty"`
 	AddedBy string `json:"added_by"`
@@ -44,7 +47,7 @@ type ArticleSettings struct {
 	UpdatedAt     string `json:"updated_at"`
 }
 
-const articleSourceColumns = `s.name, s.url, s.origin, s.added_by, s.added_at, s.paused_by, s.paused_at,
+const articleSourceColumns = `s.name, s.url, s.template, s.origin, s.added_by, s.added_at, s.paused_by, s.paused_at,
 	s.read_at, s.read_items, s.read_error, s.read_ok_at`
 
 // ArticleSources lists the sources by name, with how many articles each gave and when the
@@ -53,7 +56,7 @@ func (s *Store) ArticleSources() ([]ArticleSource, error) {
 	return queryAll(s.db, func(row rowScanner) (ArticleSource, error) {
 		var a ArticleSource
 		var newest sql.NullString
-		err := row.Scan(&a.Name, &a.URL, &a.Origin, &a.AddedBy, &a.AddedAt, &a.PausedBy, &a.PausedAt,
+		err := row.Scan(&a.Name, &a.URL, &a.Template, &a.Origin, &a.AddedBy, &a.AddedAt, &a.PausedBy, &a.PausedAt,
 			&a.ReadAt, &a.ReadItems, &a.ReadError, &a.ReadOKAt, &a.Articles, &newest)
 		a.Newest = newest.String
 		return a, err
@@ -70,8 +73,8 @@ func (s *Store) AddArticleSource(a ArticleSource) error {
 func addArticleSource(db interface {
 	Exec(string, ...any) (sql.Result, error)
 }, a ArticleSource) error {
-	_, err := db.Exec(`INSERT INTO article_source (name, url, origin, added_by, added_at) VALUES (?, ?, ?, ?, ?)`,
-		a.Name, a.URL, a.Origin, a.AddedBy, Now())
+	_, err := db.Exec(`INSERT INTO article_source (name, url, template, origin, added_by, added_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, a.Name, a.URL, a.Template, a.Origin, a.AddedBy, Now())
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return ErrExists
 	}
@@ -81,6 +84,12 @@ func addArticleSource(db interface {
 // ChangeArticleSource gives a source another address.
 func (s *Store) ChangeArticleSource(name, url string) error {
 	return s.oneChange(`UPDATE article_source SET url = ? WHERE name = ?`, url, name)
+}
+
+// SetArticleSourceTemplate has a source's articles read by the template named, or by the
+// model when it is empty.
+func (s *Store) SetArticleSourceTemplate(name, template string) error {
+	return s.oneChange(`UPDATE article_source SET template = ? WHERE name = ?`, template, name)
 }
 
 // PauseArticleSource stops reading a source, recording by whom.

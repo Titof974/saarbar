@@ -38,7 +38,7 @@ func TestTheConfigurationsArticleSourcesBecomeTheSettings(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Articles.Period = time.Hour
 	cfg.Articles.Budget.Articles = 3
-	cfg.Articles.Sources = []config.Source{{Name: "a", URL: "https://news.example.com/a.xml"},
+	cfg.Articles.Sources = []config.Source{{Name: "a", URL: "https://news.example.com/a.xml", Template: "osv"},
 		{Name: "b", URL: "https://news.example.com/b.xml"}}
 	var logged bytes.Buffer
 	s, err := watchBuilt(t, cfg, db, &logged)
@@ -50,7 +50,8 @@ func TestTheConfigurationsArticleSourcesBecomeTheSettings(t *testing.T) {
 		t.Fatalf("sources kept = %+v, %v", kept, err)
 	}
 	loaded, err := s.api.ArticleWatch.Kept.Load()
-	if err != nil || len(loaded.Sources) != 2 || loaded.Period != time.Hour || loaded.Prefilter || loaded.Budget.Articles != 3 {
+	if err != nil || len(loaded.Sources) != 2 || loaded.Period != time.Hour || loaded.Prefilter || loaded.Budget.Articles != 3 ||
+		loaded.Sources[0].Template != "osv" {
 		t.Errorf("what the watch reads = %+v, %v", loaded, err)
 	}
 	if s.articleWatch.Load == nil || !strings.Contains(logged.String(), "now the settings' own") {
@@ -68,8 +69,9 @@ func TestTheConfigurationsArticleSourcesBecomeTheSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	drift := again.api.ArticleWatch.Drift
-	if len(drift) != 3 || !strings.Contains(drift[0], "b2.xml") || !strings.Contains(drift[1], "names c") ||
-		!strings.Contains(drift[2], "articles.period is 2h0m0s") || strings.Count(logged.String(), "level=WARN") != 3 {
+	if len(drift) != 4 || !strings.Contains(drift[0], "a read by the model, and the settings by the template osv") ||
+		!strings.Contains(drift[1], "b2.xml") || !strings.Contains(drift[2], "names c") ||
+		!strings.Contains(drift[3], "articles.period is 2h0m0s") || strings.Count(logged.String(), "level=WARN") != 4 {
 		t.Errorf("drift = %q, logged %s", drift, logged.String())
 	}
 	if loaded, _ := again.api.ArticleWatch.Kept.Load(); loaded.Period != time.Hour || len(loaded.Sources) != 2 {

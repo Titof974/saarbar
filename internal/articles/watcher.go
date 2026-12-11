@@ -52,6 +52,9 @@ type Budget struct {
 type Source struct {
 	Name string
 	URL  string
+	// Template names the template that reads its articles with no model asked; empty, or
+	// one this binary does not know, the model reads them.
+	Template string
 }
 
 // Notifier is told about the packages an article reports affected on a branch.
@@ -90,6 +93,9 @@ type Watcher struct {
 	// EngineHTTP reaches the engines, the other servers whose article feed is taken; nil,
 	// the default client.
 	EngineHTTP *http.Client
+	// Records are where the templates read the advisories' records; empty fields are the
+	// public addresses.
+	Records Records
 
 	// mu keeps a cycle and an ingestion from running at once, the budget being theirs.
 	mu sync.Mutex
@@ -146,7 +152,7 @@ func (w *Watcher) Poll(ctx context.Context) error {
 			failures = append(failures, fmt.Errorf("%s: %w", src.Name, err))
 		}
 	}
-	if err := w.backlog(ctx, c); err != nil {
+	if err := w.backlog(ctx, settings.Sources, c); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -174,7 +180,9 @@ func (w *Watcher) Poll(ctx context.Context) error {
 		// How many ran at once tells a model server taking one at a time, or a feed giving
 		// one article a reading, from a bound not reached.
 		w.Log.Info("articles read", "articles", c.articles, "refused", c.refused, "tokens", c.tokens,
-			"at_once", c.parallel, "most_at_once", c.most)
+			"at_once", c.parallel, "most_at_once", c.most, "by_template", c.templated)
+	} else if c.templated > 0 {
+		w.Log.Info("articles read", "by_template", c.templated)
 	}
 	if c.unread > 0 {
 		w.Log.Warn("no model is set for reading articles: they wait, pending, until the settings page gives the task one",
@@ -186,59 +194,6 @@ func (w *Watcher) Poll(ctx context.Context) error {
 			"budget_articles", c.budget.Articles, "budget_tokens", c.budget.Tokens)
 	}
 	return errors.Join(failures...)
-}
-
-// backlog reads the pending articles no feed listed this cycle: those a spent budget left,
-// or a failed reading, once their feed has moved on.  The page is what is read, the feed
-// no longer carrying the article.
-func (w *Watcher) backlog(ctx context.Context, c *cycle) error {
-	pending, err := w.Store.PendingArticles(time.Now().Add(-backlogWindow))
-	if err != nil {
-		return err
-	}
-	for _, a := range pending {
-		if c.handled[a.ID] {
-			continue
-		}
-		// The page other articles of its source link to as well is a listing, not this
-		// article, and the feed that carried its own text no longer lists it: there is
-		// nothing of it to read, and it waits until its window passes.
-		if shared, err := w.Store.SharedAddress(a.Source, a.URL); err != nil {
-			return err
-		} else if shared {
-			continue
-		}
-		if err := c.room(ctx); err != nil {
-			return err
-		}
-		if !w.afford(c, a.ID) {
-			c.free()
-			continue
-		}
-		item := Item{GUID: a.GUID, URL: a.URL, Title: a.Title}
-		if t, err := store.ParseTime(a.Published); err == nil {
-			item.Published = t
-		}
-		// The page is fetched in the reading's own place, so that as many are fetched at
-		// once as are read: fetched in turn, a page that takes long, or the browser service
-		// reading one at a time, left the model's other places idle.
-		id, src := a.ID, Source{Name: a.Source}
-		c.read(src.Name, func() error {
-			text, links := w.text(ctx, item)
-			if strings.TrimSpace(text) == "" {
-				// Nothing to read until the page answers; it stays pending.
-				return nil
-			}
-			if err := w.evidence(id, text, links); err != nil {
-				return err
-			}
-			return w.extract(ctx, src, item, id, text, c)
-		})
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-	}
-	return nil
 }
 
 // read reads one source, and answers how many items its feed held, what failed among its
@@ -272,6 +227,7 @@ func (w *Watcher) read(ctx context.Context, src Source, m mentions, c *cycle) (i
 func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentions, c *cycle, baseline time.Time) ([]int64, error) {
 	var ids []int64
 	items = ownText(items)
+	t, templated := TemplateNamed(src.Template)
 	for _, item := range items {
 		id, state, _, seen, err := w.Store.ArticleState(src.Name, item.GUID)
 		if err != nil {
@@ -292,7 +248,25 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 			}
 			continue
 		}
-		text, links := w.text(ctx, item)
+		if templated {
+			// The template reads the advisory's records: no page, no prefilter, no budget.
+			if !seen {
+				a.State = store.ArticlePending
+				if id, err = w.Store.AddArticle(a); err != nil {
+					return ids, err
+				}
+			}
+			ids = append(ids, id)
+			c.handled[id] = true
+			if err := w.templated(ctx, src, t, item, id, c); err != nil {
+				if ctx.Err() != nil {
+					return ids, ctx.Err()
+				}
+				c.fail(src.Name, err)
+			}
+			continue
+		}
+		text, links, slow := w.text(ctx, item)
 		if !seen {
 			a.State = store.ArticlePending
 			if c.prefilter && !m.in(item.Title+"\n"+text) {
@@ -306,6 +280,16 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 			}
 		}
 		ids = append(ids, id)
+		if slow != nil {
+			// Skipped, the attempt counted: the next reading tries it again while its feed
+			// lists it.
+			if err := w.Store.ArticleFailed(id, slow, maxAttempts); err != nil {
+				return ids, err
+			}
+			c.handled[id] = true
+			c.fail(src.Name, fmt.Errorf("%s: %w", item.URL, slow))
+			continue
+		}
 		if err := w.evidence(id, text, links); err != nil {
 			return ids, err
 		}

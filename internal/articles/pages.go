@@ -2,6 +2,7 @@ package articles
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -27,14 +28,26 @@ func ownText(items []Item) []Item {
 	return out
 }
 
+// slowPage answers an article whose page did not answer within readTimeout.
+func slowPage() error {
+	return fmt.Errorf("its page took longer than %s to answer: skipped", readTimeout)
+}
+
 // text is the article as plain text: what the feed carries, or the article's page when
-// that is only a summary; and the addresses whichever was read links to.
-func (w *Watcher) text(ctx context.Context, item Item) (string, []string) {
+// that is only a summary; and the addresses whichever was read links to.  It answers
+// slowPage's error when the page did not answer in time, which skips the article: a page held up
+// does not hold up the reading.
+func (w *Watcher) text(ctx context.Context, item Item) (string, []string, error) {
 	text, links := item.Text, item.Links
 	if !item.Full && len(text) < shortText && strings.HasPrefix(item.URL, "http") {
-		page, err := w.get(ctx, item.URL, 8<<20)
+		reading, cancel := context.WithTimeout(ctx, readTimeout)
+		page, err := w.get(reading, item.URL, 8<<20)
+		cancel()
 		if err != nil {
 			w.Log.Warn("reading an article's page", "url", item.URL, "err", err)
+			if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+				return text, links, slowPage()
+			}
 		} else if t := Text(string(page)); len(t) > len(text) {
 			text = t
 			links = Links(string(page), item.URL)
@@ -43,7 +56,7 @@ func (w *Watcher) text(ctx context.Context, item Item) (string, []string) {
 	if len(text) > maxText {
 		text = strings.ToValidUTF8(text[:maxText], "") + "\n[the rest of the page is left out]"
 	}
-	return text, links
+	return text, links, nil
 }
 
 // evidence records what tells the article derived from another, before it is read.

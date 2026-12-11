@@ -6,11 +6,14 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Added
 
+- A source's articles are read by the model or by a template: a reader of the source's advisory format that takes the advisory's own record, OSV, CSAF, a CVE record or Microsoft's API, with no model asked and no token spent.  Seven templates: `osv`, `cve`, `msrc`, `redhat-csaf`, `cisa-csaf`, `ubuntu-usn` and `gentoo-glsa`.  The settings page lists the sources a template reads apart from those the model reads, and each source's menu changes what reads it.  Microsoft's update guide is read from its API, whose pages gave the model nothing to read.  New JSON field: `template` on a source.  New configuration key: `articles.sources[].template`.  Migration `0041` adds `article_source.template`.
+- The settings page takes sources from a catalog the binary carries, some seventy advisory feeds and security news sites, and exports the sources kept to a file another server imports.  New routes: `GET /v1/settings/articles/catalog`, `GET /v1/settings/articles/sources/export`, `POST /v1/settings/articles/sources/import`.
 - The articles page shows fifty articles at a time, with links to the newer and the older, and `GET /v1/articles` takes `offset` beside `limit`.  New JSON fields: `offset` and `more` in `GET /v1/articles`.
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
 
 ### Fixed
 
+- A pending article whose page gives no text, as a page a script builds does, no longer waits for good: it is marked failed at once, and the log says so.  A page that does not answer within 45 seconds skips the article, the attempt counted, rather than holding up the reading.
 - A model server that cannot answer, down or with no model loaded, no longer costs the articles their three attempts, which left them failed for good after an outage of minutes: they stay pending, the reading stops asking after five, and the next reading comes in ten minutes rather than at the end of its period.  LM Studio's `400 No models loaded`, which it answers once it has unloaded an idle model, is taken for a server that cannot answer, and goes to the fallbacks.  A failure to answer while the model answers other readings is still counted against the article.
 - The pages that score the sources and threats, the articles, sources, threats, settings and dashboard, keep the assessment of a year of articles and every threat for a minute rather than make it again for each request, which had them take seconds once the library grew.
 - The backlog, the articles read again from their pages, fetches as many pages at once as the model reads articles: it fetched them one after another, which left the model idle while a slow page, or the browser service, answered.

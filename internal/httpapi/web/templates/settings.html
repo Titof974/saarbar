@@ -124,15 +124,21 @@ reads them is the one reading articles uses, above.</p>
 {{- with .State.LastError}}  The last one failed: <span class="failed">{{.}}</span>.{{end}}
 {{- if not .Kept}}  config.yaml's articles.retrospective applies until this is saved.{{end}}</p>
 {{end}}
-<h3 class="sub-title">Sources <span class="muted">RSS or Atom feeds; a change applies at the next reading</span></h3>
+{{$templates := .Templates}}
+{{range .SourceGroups}}
+<h3 class="sub-title">{{.Title}} <span class="muted">{{.Note}}</span></h3>
 <div class="wrap inset scrolls wide"><table class="grid article-sources">
-<thead><tr><th>Source</th><th>Address</th><th>State</th><th>Last read</th><th>{{term "quality" "Record"}}</th><th class="action"></th></tr></thead>
+<thead><tr><th>Source</th><th>Address</th><th>Read by</th><th>State</th><th>Last read</th><th>{{term "quality" "Record"}}</th><th class="action"></th></tr></thead>
 <tbody>
 {{range .Sources}}
 <tr class="article-source{{if .PausedAt}} paused{{end}}" data-name="{{.Name}}" data-url="{{.URL}}" data-paused="{{if .PausedAt}}true{{else}}false{{end}}">
   <td><b>{{.Name}}</b>{{if eq .Origin "config"}} <span class="tag-soft">from config.yaml</span>{{end}}
     <div class="muted">{{.Articles}} article{{if ne .Articles 1}}s{{end}}{{with .Newest}}, the newest <time datetime="{{.}}">{{.}}</time>{{end}}</div></td>
   <td class="mono source-url">{{.URL}}</td>
+  <td><select class="source-template" aria-label="what reads {{.Name}}">
+    <option value=""{{if not .Template}} selected{{end}}>the model</option>
+    {{- $kept := .Template}}{{range $templates}}<option value="{{.Name}}" title="{{.About}}"{{if eq .Name $kept}} selected{{end}}>template: {{.Name}}</option>{{end}}
+    {{- if and .Template (not (knownTemplate .Template))}}<option value="{{.Template}}" selected>{{.Template}}, unknown: the model reads</option>{{end}}</select></td>
   <td>{{if .PausedAt}}<span class="source-state paused">paused</span><div class="muted">by {{.PausedBy}}, <time datetime="{{.PausedAt}}">{{.PausedAt}}</time></div>
     {{- else if .ReadError}}<span class="source-state failing">failing</span>
     {{- else if .ReadAt}}<span class="source-state reading">read</span>
@@ -147,18 +153,27 @@ reads them is the one reading articles uses, above.</p>
     <button type="button" class="remove-source btn destructive">remove</button></td>
 </tr>
 {{else}}
-<tr><td colspan="6" class="muted">{{if $.Articles.Engines}}No source: only the engines below read for this server.{{else}}The article watch is off: no source is read.  Add one below, or an engine, to start it, without a restart.{{end}}</td></tr>
+<tr><td colspan="7" class="muted">{{.Empty}}</td></tr>
 {{end}}
 </tbody>
 </table></div>
+{{end}}
 <form id="add-source" class="form-inline add-source">
   <label>name <input name="name" maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autocomplete="off" spellcheck="false" required placeholder="cert-eu"></label>
   <label class="grow">feed address <input name="url" class="mono" type="url" autocomplete="off" spellcheck="false" required placeholder="https://example.org/feed.xml"></label>
+  <label>read by <select name="template"><option value="">the model</option>{{range $templates}}<option value="{{.Name}}" title="{{.About}}">template: {{.Name}}</option>{{end}}</select></label>
   <button type="submit" class="btn">add a source</button>
 </form>
+<p class="inset"><button type="button" id="open-catalog" class="btn">take sources from the catalog</button>
+  <button type="button" id="import-sources" class="btn">import a file</button>
+  <input type="file" id="import-sources-file" accept=".json,application/json" hidden>
+  <a class="btn" href="/v1/settings/articles/sources/export" download="saarbar-sources.json">export the sources</a></p>
 <p class="muted inset">Adding reads the feed once, and refuses an address that answers no RSS or Atom.  A source's name keys
 its record, so it is fixed once added.  Removing keeps the articles read and the record: adding the name again carries on
-with them.  Every change is in the audit log, with who made it.</p>
+with them.  A template reads an advisory's own record, OSV, CSAF, a CVE record or a vendor's API, with no model asked:
+it costs no tokens, and the budget does not bound it.  The catalog is the sources this binary carries; an export is a
+file another saarbar imports.  Importing does not read the feeds first: the next reading says which fails.  Every change
+is in the audit log, with who made it.</p>
 <h3 class="sub-title">Engines <span class="muted">other saarbar servers whose articles are taken; a change applies at the next reading</span></h3>
 <div class="wrap inset scrolls wide"><table class="grid article-sources article-engines">
 <thead><tr><th>Engine</th><th>Address</th><th>State</th><th>Last taken</th><th class="action"></th></tr></thead>
@@ -198,6 +213,24 @@ sealed{{if not $.Encryption}}, once the server has a secret key: until then, onl
 added{{end}}.  An engine added notifies of what it saw in the last seven days only.  To have only engines read, pause
 or remove the sources.</p>
 </section>
+{{end}}
+{{if .Articles}}
+<dialog id="source-catalog" class="modal wide" aria-labelledby="source-catalog-title">
+  <h2 id="source-catalog-title">Take sources from the catalog</h2>
+  <p class="muted">The sources this binary carries that this server does not keep yet.  Those a template reads cost no
+  tokens; the others are read by the model.</p>
+  <h3>Read by a template</h3>
+  <ul id="catalog-templated" class="picker catalog-list"></ul>
+  <h3>Read by the model</h3>
+  <ul id="catalog-modelled" class="picker catalog-list"></ul>
+  <p id="catalog-empty" class="muted" hidden>Every source of the catalog is kept already.</p>
+  <p id="catalog-error" class="failed" role="alert" hidden></p>
+  <div class="actions">
+    <button id="catalog-all" type="button" class="btn quiet">choose all</button>
+    <button id="catalog-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="catalog-add" type="button" class="btn quiet">Add the chosen</button>
+  </div>
+</dialog>
 {{end}}
 <dialog id="provider-setter" class="modal" aria-labelledby="provider-title" data-encryption="{{.Encryption}}">
   <h2 id="provider-title">Add a provider</h2>
