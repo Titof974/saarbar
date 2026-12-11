@@ -34,6 +34,7 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/vulns", "Every branch the caller sees, with its last check and its counts per severity."},
 		{"POST /v1/checks", "Checks a branch at a commit, {\"repository\", \"branch\", \"commit\", \"pull_request_url\"}, and waits for the result.  The request token may call it, and the branch is created when the repository has none of that name."},
 		{"POST /v1/vulns/{repository}/{branch}/check", "Queues a check of the branch now.  Answers 202 and the check's id."},
+		{"POST /v1/webhooks/{forge}", "A delivery of github, gitlab or gitea, let in by its signature rather than a token: a push to a branch monitored queues its check, a pull request opened or given commits has its head checked.  Answers 202 and the check's id, or 200 and why it was ignored."},
 		{"POST /v1/vulns/{repository}/{branch}/disable", "Stops the checks of a branch, keeping its history."},
 		{"POST /v1/vulns/{repository}/{branch}/enable", "Checks the branch on its period again."},
 		{"DELETE /v1/vulns/{repository}/{branch}", "Removes the branch and everything recorded against it."},
@@ -157,6 +158,10 @@ var apiRoutes = []RouteGroup{
 		{"DELETE /v1/settings/articles/engines/{name}", "Removes an engine; the articles taken from it stay."},
 	}},
 	{"Repositories added by hand", []Route{
+		{"GET /v1/settings/webhooks", "The forges whose deliveries are read and where a branch's webhook targets may post, never a secret: an admin's."},
+		{"PUT /v1/settings/webhooks/incoming/{forge}", "Reads the deliveries of github, gitlab or gitea, {\"events\": [push, pull_request], \"new_secret\"}: the first time, or with new_secret, the answer holds the secret to give the forge, the only one that does."},
+		{"DELETE /v1/settings/webhooks/incoming/{forge}", "No longer reads them."},
+		{"PUT /v1/settings/webhooks/outgoing", "Sets where the webhook targets may post, {\"hosts\", \"secret\": keep, new or none}, in place of config.yaml's webhooks: a new secret is answered once."},
 		{"GET /v1/settings/repositories", "The repositories added by hand, on any git host, with their public keys and host keys, never a secret: an admin's."},
 		{"POST /v1/settings/repositories", "Adds one, {\"address\", \"method\": ssh, token or password, \"host\": github, gitlab, gitea or forgejo, \"username\", \"secret\", \"name\", \"project\"}.  Over SSH it answers the public key to give the host; over HTTPS it checks the credentials first and answers the branches.  Answers 201."},
 		{"POST /v1/settings/repositories/{name}/connect", "Checks that the server reaches it, keeping an SSH host's keys at the first contact, and answers its branches."},

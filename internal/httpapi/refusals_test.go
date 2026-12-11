@@ -15,6 +15,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/notify"
 	"github.com/canarytech-io/saarbar/internal/research"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
 // planner plans whatever it is asked to, or fails as it is set to.
@@ -54,7 +55,7 @@ func says(t *testing.T, what string, res *http.Response, raw []byte, status int,
 func TestRemovingATargetByItsID(t *testing.T) {
 	ts, s := configured(t, func(srv *Server) {
 		srv.Channels = []notify.Channel{notify.Slack}
-		srv.WebhookHosts = []string{"hooks.example.org"}
+		srv.Webhooks = &webhooks.Keeper{Store: srv.Store, Hosts: []string{"hooks.example.org"}}
 	})
 	dev := mustBranch(t, s, "acme-api", "dev")
 	base := ts.URL + "/v1/vulns/acme-api/dev/notify/"
@@ -87,7 +88,9 @@ func TestRemovingATargetByItsID(t *testing.T) {
 
 // A webhook is added through the route of its kind, and its address is not said back.
 func TestAddingAWebhookForEvents(t *testing.T) {
-	ts, s := configured(t, func(srv *Server) { srv.WebhookHosts = []string{"hooks.example.org"} })
+	ts, s := configured(t, func(srv *Server) {
+		srv.Webhooks = &webhooks.Keeper{Store: srv.Store, Hosts: []string{"hooks.example.org"}}
+	})
 	path := ts.URL + "/v1/vulns/acme-api/dev/notify/webhook"
 	res, raw := send(t, "POST", path, token, `{"url": "https://hooks.example.org/a-long-path-kept-back"}`)
 	if res.StatusCode != http.StatusOK || strings.Contains(string(raw), "a-long-path") {

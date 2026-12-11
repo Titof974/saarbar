@@ -121,7 +121,7 @@ func (s *Server) authenticatePublic(next http.Handler) http.Handler {
 		case path == "/metrics":
 			s.fail(w, http.StatusNotFound, errors.New("no such endpoint"))
 			return
-		case path == "/healthz", path == "/login", strings.HasPrefix(path, "/auth/"), strings.HasPrefix(path, "/static/"):
+		case path == "/healthz", path == "/login", isHook(r), strings.HasPrefix(path, "/auth/"), strings.HasPrefix(path, "/static/"):
 			next.ServeHTTP(w, r)
 			return
 		}

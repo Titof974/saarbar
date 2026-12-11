@@ -7,7 +7,7 @@ exactly what each part does.
 |---|---|
 | [Installing and running](running.md) | building, the container, the log, checking the deployment itself |
 | [Access](access.md) | one person, tokens, owners, signing in, projects and roles, private repositories |
-| [Checks, SBOMs and VEX](checks.md) | asking for a check from CI, monitoring an SBOM, suppressing a finding, Dependency-Track |
+| [Checks, SBOMs and VEX](checks.md) | asking for a check from CI or by a forge's webhook, monitoring an SBOM, suppressing a finding, Dependency-Track |
 | [Threats and intelligence](threats.md) | threats and triage, known exploited, the advisory and article watches, the graph, asking |
 | [Models](models.md) | which model reads, answers and embeds, and the providers, cloud or local |
 | [Notifications](notifications.md) | what is told and when, each medium, webhooks |

@@ -794,6 +794,20 @@ form.new-project strong { margin-right: .5rem; }
   .manual-repositories tr + tr { border-top: 1px solid var(--line); }
   .manual-repositories tr { padding: .4rem 0; }
 }
+/* A forge's webhook to a row, its address wrapping anywhere; on a phone a block of its own,
+   as a repository is. */
+.grid.incoming-webhooks tbody td:nth-child(n) { white-space: normal; vertical-align: top; overflow-wrap: anywhere; }
+.grid.incoming-webhooks tbody td.action { white-space: nowrap; }
+.incoming-webhooks td.mono { font-size: var(--text-sm); min-width: 9rem; }
+.incoming-webhooks .check { display: block; white-space: nowrap; }
+@media (max-width: 700px) {
+  .incoming-webhooks thead { display: none; }
+  .incoming-webhooks, .incoming-webhooks tbody, .incoming-webhooks tr, .incoming-webhooks td { display: block; width: auto; }
+  .grid.incoming-webhooks tbody td:nth-child(n) { border: 0; padding: .2rem .75rem; background: none; }
+  .grid.incoming-webhooks tbody td.action { white-space: normal; padding-bottom: .5rem; }
+  .incoming-webhooks tr + tr { border-top: 1px solid var(--line); }
+  .incoming-webhooks tr { padding: .4rem 0; }
+}
 /* The public key is read and copied, never typed: in the fixed-width face, and not resized. */
 #repository-setter textarea { font: var(--text-sm)/1.4 var(--mono); resize: none; overflow-wrap: anywhere; }
 #repository-setter .key-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
@@ -1235,7 +1249,7 @@ td.threat .summary { margin-top: .2rem; }
 .modal p { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .modal p.muted { margin: 0 0 1rem; font-size: var(--text-md); }
 .modal .failed { margin: 0 0 1rem; }
-.modal [hidden] { display: none; }
+.modal [hidden], .modal .field[hidden] { display: none; }
 .modal .field {
   display: block; position: relative; margin: 0 0 .35rem; color: var(--muted); font-size: var(--text-sm);
 }

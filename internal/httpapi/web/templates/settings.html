@@ -1,10 +1,15 @@
 {{template "head" page "settings" .Timezone .Warning}}
-<p class="page-intro">The repositories added by hand, on any git host, the models the server asks, and the
-providers that serve them, local or not.  A change applies at once, without a restart.  Every change is in the audit
-log, with who made it.</p>
-{{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
+<p class="page-intro">The repositories added by hand, on any git host, the models the server asks and the
+providers that serve them, local or not, the article watch, and the webhooks.  A change applies at once, without a
+restart.  Every change is in the audit log, with who made it.</p>
+<nav class="page-tabs branch-tabs settings-tabs" role="tablist" aria-label="the settings">
+  {{if .Repositories}}<button type="button" role="tab" data-tab="repositories" aria-selected="false">repositories</button>{{end}}
+  <button type="button" role="tab" data-tab="models" aria-selected="false">models</button>
+  {{if .Articles}}<button type="button" role="tab" data-tab="articles" aria-selected="false">articles</button>{{end}}
+  {{if .Webhooks}}<button type="button" role="tab" data-tab="webhooks" aria-selected="false">webhooks</button>{{end}}
+</nav>
 {{with .Repositories}}
-<section class="access-section" id="repositories">
+<section class="access-section" id="repositories" data-panel="repositories" role="tabpanel">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>Repositories added by hand</h2>
 <p class="muted inset">A repository on any git host, GitHub, GitLab, Gitea, Forgejo or another, reached with a deploy key the
 server makes, or with a token or a password.  Its branches are then checked as any other's.</p>
@@ -33,6 +38,8 @@ then restart the server.</p>{{end}}
 <p class="inset"><button type="button" id="add-repository" class="btn"{{if not .Encryption}} disabled{{end}}>add a repository</button></p>
 </section>
 {{end}}
+<div class="settings-panel" data-panel="models" role="tabpanel">
+{{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
 <section class="access-section" id="tasks">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5"/></svg>What each task uses</h2>
 <div class="wrap inset scrolls"><table class="grid model-tasks" data-plain>
@@ -95,8 +102,9 @@ provider serves.</p>
 </div>
 <p class="inset"><button type="button" id="add-provider" class="btn">add a provider</button></p>
 </section>
+</div>
 {{with .Articles}}{{$quality := .Quality}}
-<section class="access-section" id="articles">
+<section class="access-section" id="articles" data-panel="articles" role="tabpanel">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.5"/></svg>The article watch</h2>
 {{range .Drift}}<p class="muted inset">{{.}}.</p>{{end}}
 <form id="article-watch" class="form-inline article-watch">
@@ -213,6 +221,63 @@ sealed{{if not $.Encryption}}, once the server has a secret key: until then, onl
 added{{end}}.  An engine added notifies of what it saw in the last seven days only.  To have only engines read, pause
 or remove the sources.</p>
 </section>
+{{end}}
+{{with .Webhooks}}
+<section class="access-section" id="webhooks" data-panel="webhooks" role="tabpanel" data-encryption="{{.Encryption}}">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Incoming webhooks</h2>
+<p class="muted inset">A forge tells the server what was pushed.  A push to a branch the server monitors has it checked
+at once, rather than at its next period; a pull request, or a merge request, opened, reopened or given commits has its
+head checked, linked to it, as <code>POST /v1/checks</code> does.  A pull request from a fork is not checked, nor a
+branch the server has no repository for.  In the forge, add a webhook with the address below, the content type JSON,
+and the secret the server makes, which it shows once.</p>
+{{if not .Encryption}}<p class="failed inset">No secret key is set, so no webhook secret can be kept, and no forge's
+deliveries read.  Make one with <code>openssl rand -base64 32</code>, name its file in <code>secrets.key_file</code> or
+set <code>SAARBAR_SECRET_KEY</code>, then restart the server.</p>{{end}}
+<div class="wrap inset scrolls wide"><table class="grid incoming-webhooks" data-plain>
+<thead><tr><th>Forge</th><th>Address to give it</th><th>Acts on</th><th>Secret</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Forges}}
+<tr class="incoming-webhook" data-forge="{{.Name}}" data-address="{{$.Origin}}{{.Path}}">
+  <td><b>{{.Title}}</b>{{if .Read}}<div class="muted">set by {{.UpdatedBy}}, <time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></div>{{else}}<div class="muted">not read</div>{{end}}</td>
+  <td class="mono">{{$.Origin}}{{.Path}}</td>
+  <td><label class="check"><input type="checkbox" name="push"{{if .Acts "push"}} checked{{end}}> pushes</label>
+    <label class="check"><input type="checkbox" name="pull_request"{{if .Acts "pull_request"}} checked{{end}}> pull requests</label></td>
+  <td>{{if .Read}}<span class="mono">{{.SecretHint}}</span>{{else}}<span class="muted">none</span>{{end}}</td>
+  <td class="action">{{if .Read}}<button type="button" class="save-incoming btn">save</button>
+    <button type="button" class="new-incoming-secret btn">new secret</button>
+    <button type="button" class="remove-incoming btn destructive">remove</button>{{else}}<button type="button" class="save-incoming btn"{{if not $.Webhooks.Encryption}} disabled{{end}}>read its webhooks</button>{{end}}</td>
+</tr>
+{{end}}
+</tbody>
+</table></div>
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg>Outgoing webhooks</h2>
+{{with .Outgoing}}
+<p class="muted inset">A branch's webhook targets receive every message it is sent as JSON, posted to an HTTPS address
+on one of these hosts and no other, so that no one adding a target has the server post into its own network.  With a
+secret, <code>X-Saarbar-Signature</code> is <code>sha256=</code> and the HMAC-SHA256 of the body under it.
+{{if eq .Origin "config"}}Until saved here, config.yaml's <code>webhooks</code> applies.{{else}}Set by {{.UpdatedBy}},
+<time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time>.{{end}}</p>
+<form id="outgoing-webhooks" class="form-inline add-source">
+  <label class="grow">hosts <input name="hosts" value="{{.HostList}}" autocomplete="off" spellcheck="false" placeholder="hooks.example.org, automation.example.com"></label>
+  <label>signed <select name="secret">
+    <option value="keep">{{if .Signed}}with the secret {{if .SecretHint}}{{.SecretHint}}{{else}}of config.yaml{{end}}{{else}}by nothing{{end}}</option>
+    <option value="new"{{if not $.Webhooks.Encryption}} disabled{{end}}>with a new secret</option>
+    {{if .Signed}}<option value="none">by nothing</option>{{end}}
+  </select></label>
+  <button type="submit" class="btn">save</button>
+</form>
+{{end}}
+</section>
+<dialog id="webhook-secret" class="modal" aria-labelledby="webhook-secret-title">
+  <h2 id="webhook-secret-title">The webhook's secret</h2>
+  <p class="token-once">The secret is shown this once: give it to the other side now.  A new one can be made later, in
+  place of this one.</p>
+  <label class="field" id="webhook-secret-address">Address <input class="mono" readonly></label>
+  <label class="field">Secret <input id="webhook-secret-value" class="mono" readonly></label>
+  <div class="actions">
+    <button id="webhook-secret-done" type="button" class="btn quiet">Done</button>
+  </div>
+</dialog>
 {{end}}
 {{if .Articles}}
 <dialog id="source-catalog" class="modal wide" aria-labelledby="source-catalog-title">

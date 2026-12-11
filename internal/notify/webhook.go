@@ -74,7 +74,10 @@ type Webhook struct {
 	// Secret, when set, signs each body: X-Saarbar-Signature is sha256= and the hex
 	// HMAC-SHA256 of the body under it, which the receiver checks.
 	Secret string
-	client *http.Client
+	// Current, when set, reads the hosts and the secret as they are now, in place of the
+	// two above: the settings page changes them while the server runs.
+	Current func() (hosts []string, secret string, err error)
+	client  *http.Client
 }
 
 // NewWebhook returns the transport.  Its client not following redirects keeps a webhook from
@@ -93,7 +96,14 @@ type payload struct {
 
 // Send posts the message to the webhook, validated again before the request.
 func (w *Webhook) Send(ctx context.Context, to string, m Message) error {
-	endpoint, err := ParseWebhook(to, w.Hosts)
+	hosts, secret := w.Hosts, w.Secret
+	if w.Current != nil {
+		var err error
+		if hosts, secret, err = w.Current(); err != nil {
+			return err
+		}
+	}
+	endpoint, err := ParseWebhook(to, hosts)
 	if err != nil {
 		return err
 	}
@@ -103,8 +113,8 @@ func (w *Webhook) Send(ctx context.Context, to string, m Message) error {
 		return err
 	}
 	header := http.Header{"X-Saarbar-Event": {m.Event.Kind}}
-	if w.Secret != "" {
-		header["X-Saarbar-Signature"] = []string{Sign(w.Secret, body)}
+	if secret != "" {
+		header["X-Saarbar-Signature"] = []string{Sign(secret, body)}
 	}
 	res, err := post(ctx, w.client, endpoint, label, body, header)
 	if err != nil {

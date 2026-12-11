@@ -1243,7 +1243,8 @@ For all requests and responses:
 - A body, when present, is in JSON format.
 - The dates are in ISO-8601 format, UTC.
 
-Every route but the liveness probe requires the bearer token, sent as
+Every route but the liveness probe and a forge's deliveries, which their signature lets in
+(see [Incoming webhooks](#incoming-webhooks)), requires the bearer token, sent as
 `Authorization: Bearer <token>`, a person's personal token in the same header, or, on the
 public listener, a person signed in.  Asking for a check accepts a second, narrower token
 as well, so that a caller which only does that cannot read what every repository holds; `/metrics` accepts a third, which opens nothing
@@ -1472,6 +1473,11 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `DELETE /v1/vulns/<repository>/<branch>/notify/google_chat/<id>` | Remove one.  Answers as `GET`.     |
 | `POST /v1/vulns/<repository>/<branch>/notify/webhook`            | Add a JSON webhook.  As `GET`.     |
 | `DELETE /v1/vulns/<repository>/<branch>/notify/webhook/<id>`     | Remove one.  Answers as `GET`.     |
+| `POST /v1/webhooks/<forge>`                         | A forge's delivery, signed.  See below.            |
+| `GET /v1/settings/webhooks`                         | The webhook settings, no secret.  Admin.           |
+| `PUT /v1/settings/webhooks/incoming/<forge>`        | Read a forge's deliveries.  Admin.                 |
+| `DELETE /v1/settings/webhooks/incoming/<forge>`     | Stop reading them.  Admin.                         |
+| `PUT /v1/settings/webhooks/outgoing`                | Where the webhook targets may post.  Admin.        |
 | `GET /v1/vulns/<repository>/<branch>/checks`        | History, most recent first.  Paged.                |
 | `GET /v1/vulns/<repository>/<branch>/checks/latest` | Result of the most recent check.                   |
 | `GET /v1/vulns/<repository>/<branch>/checks/<id>`   | Result of one check.                               |
@@ -1742,11 +1748,46 @@ and text the e-mail carries, and an event saying its kind (a check's new vulnera
 advisories matched since a check, the packages an article reports, the vulnerabilities CISA
 lists that the branch installs, a threat's change or the digest of those waiting, an
 alert's escalation, a test asked for), the repository, the branch, the dashboard's page and the
-findings or matches themselves, as the API answers them.  The address must be on a host the
-configuration names, so that whoever adds a webhook cannot have the server post into its own
-network; without one, no webhook is accepted.  The address is kept like a Chat webhook's,
-never answered whole.  A configured secret signs each body with HMAC-SHA256.  Redirects are
-not followed, and an answer other than 2xx fails the delivery.
+findings or matches themselves, as the API answers them.  The address must be on a host an
+admin allows, so that whoever adds a webhook cannot have the server post into its own
+network; without one, no webhook is accepted.  The hosts and the secret are the settings
+page's once an admin saves them there, and config.yaml's `webhooks` until then; saving keeps
+config.yaml's secret, sealed, unless another is asked for.  They are read at each delivery,
+so a target on a host no longer allowed is refused as it is sent.  The address is kept like
+a Chat webhook's, never answered whole.  A secret signs each body with HMAC-SHA256.
+Redirects are not followed, and an answer other than 2xx fails the delivery.
+
+### Incoming webhooks
+
+A forge tells the server what was pushed, at `POST /v1/webhooks/<forge>`: `github`,
+`gitlab`, or `gitea`, which reads Forgejo's deliveries too.  An admin turns each on from the
+settings page, which makes its secret, 64 hexadecimal characters, shows it once and keeps it
+sealed under the secret key: without one, no forge's deliveries are read.  A forge not turned
+on is answered 404.
+
+A delivery carries no token.  Its signature is what lets it in, on either listener: GitHub's
+`X-Hub-Signature-256` and Gitea's `X-Gitea-Signature` or Forgejo's `X-Forgejo-Signature`,
+the HMAC-SHA256 of the body under the secret, and GitLab's `X-Gitlab-Token`, the secret
+itself, each compared in constant time.  A delivery that does not carry it is answered 401,
+one over 8 MiB 413, one that is not JSON 400.  Once let in it may ask for checks of any
+repository the server holds, as the request token may, and for nothing else.
+
+- A **push** to a branch the server monitors queues a check of it at once, as the
+  dashboard's *check now* does.  A push to a branch nobody added, to a branch a request
+  created, to a tag, or deleting a branch, checks nothing.
+- A **pull request**, or a merge request, opened, reopened or given commits has its head
+  checked as [requested checks](#requested-checks) are, its branch created when absent, and
+  linked to the pull request when its address is a page of the repository.  The answer
+  does not wait for the check: a forge gives up after a few seconds.  A pull request from a
+  fork is not checked, since the server never clones an address nobody entered.
+
+Each forge acts on both events, or on the one the settings page leaves ticked.  The
+repository is the one stored under any of the addresses the delivery gives, whatever its
+spelling.  What the server has nothing to do with, a branch nobody added, a repository it
+does not hold, an event it does not read or a check already under way, is answered 200 with
+`ignored` saying why, so that the forge records the delivery as received and an
+organization's webhook, which delivers every repository's events, raises no failure.  A
+check queued is answered 202 with its `check_id`.  A forge's ping is answered 200.
 
 ## Dashboards
 

@@ -1,6 +1,6 @@
 # Checks, SBOMs and VEX
 
-What a check reads and reports, how a pipeline asks for one, how an image is monitored from its SBOM, how a finding is suppressed, and how Dependency-Track is read.
+What a check reads and reports, how a pipeline asks for one, how a forge's webhook does, how an image is monitored from its SBOM, how a finding is suppressed, and how Dependency-Track is read.
 
 ## Asking for a check
 
@@ -37,6 +37,37 @@ back to what asked for it.  It has to be a page of the repository being checked.
 The repository has to be one the server holds; the branch does not, and is created on
 demand.  A pull request from a fork proposes a branch the repository does not
 carry, which GitHub publishes as `refs/pull/<n>/head` — name that as the branch.
+
+## Checking on a push, by webhook
+
+Rather than a workflow, a forge can tell the server itself what was pushed: GitHub, GitLab,
+and Gitea or Forgejo.  A push to a branch the server monitors has it checked at once rather
+than at its next period, and a pull request, or a merge request, opened, reopened or given
+commits has its head checked, linked to it, as the script above would.
+
+1. On the settings page, under **webhooks**, choose the forge's **read its webhooks**.  The
+   server makes a secret and shows it once, with the address to give the forge,
+   `https://saarbar.example.org/v1/webhooks/github` (or `gitlab`, or `gitea`).
+2. In the forge, add a webhook to the repository, or to the whole organization or group:
+   - **GitHub**: *Settings*, *Webhooks*, *Add webhook*; the address as the payload URL, the
+     content type `application/json`, the secret, and the events *Pushes* and *Pull
+     requests*.
+   - **GitLab**: *Settings*, *Webhooks*; the address as the URL, the secret as the *secret
+     token*, and the triggers *Push events* and *Merge request events*.
+   - **Gitea** and **Forgejo**: *Settings*, *Webhooks*, *Add webhook*, *Gitea* or
+     *Forgejo*; the address, the content type `application/json`, the secret, and the
+     events *Push* and *Pull request*.
+3. The forge's test delivery, or its ping, answers 200.
+
+The address has to reach the server: on a server behind a reverse proxy, the public address.
+Each forge acts on pushes, pull requests or both, as the settings page ticks them; **new
+secret** makes another, which the forge must be given before its deliveries are let in
+again.
+
+A delivery the server has nothing to do with, a branch nobody added, a repository it does
+not hold, is answered 200 with `ignored` saying why, which the forge's list of recent
+deliveries shows: an organization's webhook delivers every repository's events.  A pull
+request from a fork is not checked, as the server never clones an address nobody entered.
 
 ## Where a package is used
 

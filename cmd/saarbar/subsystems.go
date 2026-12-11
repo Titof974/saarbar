@@ -36,6 +36,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/scanner"
 	"github.com/canarytech-io/saarbar/internal/scheduler"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
 // subsystems holds what run builds.  Each part is built from those before it, so run calls
@@ -63,6 +64,8 @@ type subsystems struct {
 	// the checker and the settings page alike.  It gets the secret key once the models
 	// have opened it.
 	repositories *gitaccess.Keeper
+	// webhooks keeps the forges whose deliveries are read and where webhook targets post.
+	webhooks *webhooks.Keeper
 
 	// What the configuration may leave out, nil when it does.
 	dtrack       *dependencytrack.Connector
@@ -106,13 +109,17 @@ func (s *subsystems) buildNotifier(baseURL string) error {
 	if baseURL == "" {
 		log.Warn("-base-url is not given, notifications will carry no link to the dashboard")
 	}
+	// The settings page's webhooks apply once saved; config.yaml's until then.
+	s.webhooks = &webhooks.Keeper{Store: s.db, Hosts: cfg.Webhooks.Hosts, Secret: cfg.Webhooks.Secret}
+	hook := notify.NewWebhook(cfg.Webhooks.Hosts, cfg.Webhooks.Secret)
+	hook.Current = s.webhooks.Outgoing
 	s.notifier = &notify.Notifier{
 		Store:   s.db,
 		Metrics: s.counted,
 		Transports: map[string]notify.Transport{
 			store.MediumEmail:      email,
 			store.MediumGoogleChat: notify.NewGoogleChat(),
-			store.MediumWebhook:    notify.NewWebhook(cfg.Webhooks.Hosts, cfg.Webhooks.Secret),
+			store.MediumWebhook:    hook,
 		},
 		BaseURL: baseURL,
 		Log:     log,
@@ -201,7 +208,7 @@ func (s *subsystems) buildAPI(watch string) error {
 		RequestToken:    cfg.Auth.RequestToken,
 		MetricsToken:    cfg.Auth.MetricsToken,
 		PublicReport:    cfg.Articles.PublicReport,
-		WebhookHosts:    cfg.Webhooks.Hosts,
+		Webhooks:        s.webhooks,
 		Channels:        s.channels,
 		Notifier:        s.notifier,
 		DependencyTrack: s.dtrack,

@@ -11,6 +11,11 @@
     return call(method, path, body).then(done, (err) => { back(); fail(err); });
   };
 
+  // The page's parts are tabs, the one shown kept in the address, so that a change, which
+  // loads the page again, comes back to it.
+  const tabList = document.querySelector(".settings-tabs");
+  if (tabList) tabs(tabList, {fallback: tabList.querySelector('[role="tab"]').dataset.tab});
+
   // What a provider serves, read once per page: it fills the model menus and answers Test.
   const served = new Map();
   function catalog(id) {
@@ -673,4 +678,58 @@
       take(parsed, opener).catch(fail);
     });
   }
+
+  // The webhooks.  A secret the server makes is answered once, and shown in a dialog until
+  // it is taken; the page is then loaded again.
+  const secretDialog = document.getElementById("webhook-secret");
+  const answered = (address) => (answer) => {
+    if (!answer.secret) { done(); return; }
+    const where = document.getElementById("webhook-secret-address");
+    where.hidden = !address;
+    where.querySelector("input").value = address || "";
+    document.getElementById("webhook-secret-value").value = answer.secret;
+    secretDialog.addEventListener("close", done, {once: true});
+    secretDialog.showModal();
+    document.getElementById("webhook-secret-value").select();
+  };
+  document.getElementById("webhook-secret-done")?.addEventListener("click", () => secretDialog.close());
+  const change = (button, method, path, body, address) => {
+    const back = busy(button);
+    return call(method, path, body).then(answered(address), (err) => { back(); fail(err); });
+  };
+
+  for (const row of document.querySelectorAll("tr.incoming-webhook")) {
+    const path = `/v1/settings/webhooks/incoming/${encodeURIComponent(row.dataset.forge)}`;
+    const events = () => [...row.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.name);
+    const save = (button, newSecret) => {
+      if (events().length === 0) {
+        fail(new Error("Tick pushes, pull requests or both: to act on neither, remove the webhook."));
+        return;
+      }
+      change(button, "PUT", path, {events: events(), new_secret: newSecret}, row.dataset.address);
+    };
+    row.querySelector(".save-incoming")?.addEventListener("click", (e) => save(e.currentTarget, false));
+    row.querySelector(".new-incoming-secret")?.addEventListener("click", async (e) => {
+      const button = e.currentTarget;
+      if (await confirmAction({title: "Make a new secret?",
+        detail: "The forge's deliveries are refused until it is given the new one.", action: "Make it"})) {
+        save(button, true);
+      }
+    });
+    row.querySelector(".remove-incoming")?.addEventListener("click", async (e) => {
+      const button = e.currentTarget;
+      if (await confirmAction({title: ["Stop reading the webhooks of ", {name: row.querySelector("b").textContent}, "?"],
+        detail: "Its deliveries are refused from now on.", action: "Remove"})) {
+        send(button, "DELETE", path);
+      }
+    });
+  }
+
+  const outgoing = document.getElementById("outgoing-webhooks");
+  outgoing?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const hosts = outgoing.elements.hosts.value.split(/[\s,]+/).filter(Boolean);
+    change(outgoing.querySelector("button[type=submit]"), "PUT", "/v1/settings/webhooks/outgoing",
+      {hosts, secret: outgoing.elements.secret.value}, "");
+  });
 })();
