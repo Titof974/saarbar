@@ -13,6 +13,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Fixed
 
+- A pending article that its feed no longer lists, and whose page lists other articles, as Zero Day Initiative's upcoming advisories all link to one page, no longer waits for good: it is marked failed, with why.  An article that its feed gives a new guid at each reading, as CrowdStrike's does, is recorded and read once, rather than again at each reading.
 - A pending article whose page gives no text, as a page a script builds does, no longer waits for good: it is marked failed at once, and the log says so.  A page that does not answer within 45 seconds skips the article, the attempt counted, rather than holding up the reading.
 - A model server that cannot answer, down or with no model loaded, no longer costs the articles their three attempts, which left them failed for good after an outage of minutes: they stay pending, the reading stops asking after five, and the next reading comes in ten minutes rather than at the end of its period.  LM Studio's `400 No models loaded`, which it answers once it has unloaded an idle model, is taken for a server that cannot answer, and goes to the fallbacks.  A failure to answer while the model answers other readings is still counted against the article.
 - The pages that score the sources and threats, the articles, sources, threats, settings and dashboard, keep the assessment of a year of articles and every threat for a minute rather than make it again for each request, which had them take seconds once the library grew.

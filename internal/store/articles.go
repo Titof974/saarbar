@@ -204,6 +204,19 @@ func (s *Store) PendingArticles(since time.Time) ([]Article, error) {
 		ORDER BY coalesce(a.queued_at, a.seen_at), a.id`, ArticlePending, Stamp(since))
 }
 
+// ArticleRepeats reports whether a source has recorded an article at the address and under
+// the title given already: the same article, which its feed gave another guid.  An address or
+// a title that is empty matches none.
+func (s *Store) ArticleRepeats(source, url, title string) (bool, error) {
+	if url == "" || title == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRow(`SELECT count(*) FROM article WHERE source = ? AND url = ? AND title = ?`,
+		source, url, title).Scan(&n)
+	return n > 0, err
+}
+
 // SharedAddress reports whether more than one article of a source links to the address,
 // which is then a page listing them rather than any one's own.
 func (s *Store) SharedAddress(source, url string) (bool, error) {

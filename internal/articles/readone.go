@@ -15,6 +15,10 @@ var ErrAlreadyRead = errors.New("the model has already read this article")
 // could not answer while it answered nothing else: it stays pending, no attempt counted.
 var ErrRefused = errors.New("the model server cannot read it for now: the article stays pending, to be read later")
 
+// ErrSharedPage marks failed a pending article its feed no longer lists, whose page is a
+// listing other articles of its source link to as well: nothing of its own is left to read.
+var ErrSharedPage = errors.New("its feed no longer lists it, and its page lists other articles: there is nothing of its own to read")
+
 // ErrNothingToRead answers a request to read an article whose page gave no text, which is
 // then marked failed: read again, it would give none again.
 var ErrNothingToRead = errors.New("the article's page gave nothing to read: it is marked failed")

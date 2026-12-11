@@ -529,7 +529,10 @@ a source reads the articles published in the last three days and records the old
 seen.  When the feed carries only a summary, the article's page is read instead, as text,
 unless other items of the source link to the same page: that page lists them all, an index
 of upcoming advisories, and each is read from what the feed carries of it.  One the feed no
-longer lists, with nothing of its own to read, is not read from the backlog.  A pending
+longer lists, with nothing of its own to read, is not read from the backlog: it is marked
+failed rather than left pending for good.  A feed that gives an article a new guid at each
+reading, as CrowdStrike's does, has it recorded once: an item at the address and under the
+title of one its source recorded already is that article.  A pending
 article whose page gives no text, a page a script builds or one gone, is marked failed at
 once rather than left pending for good: read again, it would give none again.  A page, or a
 template's record, that does not answer within 45 seconds skips the article, the attempt
