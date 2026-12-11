@@ -84,8 +84,8 @@ func TestItemsLinkingToOneListingAreReadFromTheFeed(t *testing.T) {
 		}
 	}
 
-	// Put back to be read, and no longer in the feed, they wait rather than read the
-	// listing.
+	// Put back to be read, and no longer in the feed, they are given up rather than read
+	// from the listing: nothing of their own is left to read.
 	if _, err := s.RequeueArticles(time.Now().Add(-time.Hour), "another prompt"); err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +100,8 @@ func TestItemsLinkingToOneListingAreReadFromTheFeed(t *testing.T) {
 		t.Errorf("the backlog read the listing: fetched %d, read %v", fetched, x.read)
 	}
 	for _, guid := range []string{"a", "b"} {
-		if _, state, _, _, _ := s.ArticleState("zdi", guid); state != store.ArticlePending {
-			t.Errorf("article %s is %s, want pending", guid, state)
+		if _, state, _, _, _ := s.ArticleState("zdi", guid); state != store.ArticleFailed {
+			t.Errorf("article %s is %s, want failed", guid, state)
 		}
 	}
 }

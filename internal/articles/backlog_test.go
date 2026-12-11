@@ -2,6 +2,7 @@ package articles
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,4 +83,66 @@ func readTimeoutFor(t *testing.T, d time.Duration) {
 	kept := readTimeout
 	readTimeout = d
 	t.Cleanup(func() { readTimeout = kept })
+}
+
+// A pending article its feed no longer lists, whose page other articles of its source link
+// to as well, is not read from that page, which lists them all: nothing of its own is left
+// to read, so it is given up rather than left pending for good.
+func TestABacklogArticleOnASharedPageEndsFailed(t *testing.T) {
+	w, s, _, x, _ := setup(t)
+	ctx := context.Background()
+	w.Poll(ctx) // the first reading of an empty feed
+	listing := strings.TrimSuffix(w.Sources[0].URL, "/feed") + "/upcoming"
+	var ids []int64
+	for _, guid := range []string{"ZDI-CAN-1", "ZDI-CAN-2"} {
+		id, err := s.AddArticle(store.Article{Source: "oss", GUID: guid, URL: listing, Title: guid + ": Acme",
+			State: store.ArticlePending})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if err := w.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(x.read) != 0 {
+		t.Errorf("the model read %v from a page listing them all", x.read)
+	}
+	for _, id := range ids {
+		if a, _ := s.Article(id); a.State != store.ArticleFailed || !strings.Contains(a.Error, "lists other articles") {
+			t.Errorf("article %d is %s (%q), want failed for its shared page", id, a.State, a.Error)
+		}
+	}
+}
+
+// A feed that gives an article a new guid at each reading, as CrowdStrike's does, has it
+// recorded and read once; another article at the same address, under another title, as
+// an index of upcoming advisories lists them, is its own.
+func TestAnArticleGivenANewGuidIsNotRecordedAgain(t *testing.T) {
+	w, s, f, x, _ := setup(t)
+	ctx := context.Background()
+	w.Prefilter = false
+	w.Poll(ctx) // the first reading of an empty feed
+	f.base = strings.TrimSuffix(w.Sources[0].URL, "/feed")
+	post := func(guid string) string {
+		return fmt.Sprintf(`<item><guid>%s</guid><title>A post</title><link>%s/blog/a-post</link><pubDate>%s</pubDate>
+			<description>lodash is affected</description></item>`, guid, f.base, time.Now().Format(time.RFC1123Z))
+	}
+	f.items = []string{post("?p=1")}
+	x.answers["A post"] = store.Extraction{}
+	w.Poll(ctx)
+	f.items = []string{post("?p=2")}
+	w.Poll(ctx)
+	_, _, _, first, _ := s.ArticleState("oss", "?p=1")
+	_, _, _, second, _ := s.ArticleState("oss", "?p=2")
+	if !first || second || len(x.read) != 1 {
+		t.Errorf("recorded %v and %v, read %v; want the first only, read once", first, second, x.read)
+	}
+	other := strings.Replace(post("?p=3"), "<title>A post</title>", "<title>Another post</title>", 1)
+	f.items = []string{other}
+	x.answers["Another post"] = store.Extraction{}
+	w.Poll(ctx)
+	if _, _, _, third, _ := s.ArticleState("oss", "?p=3"); !third || len(x.read) != 2 {
+		t.Errorf("another title at the address = %v, read %v", third, x.read)
+	}
 }

@@ -44,10 +44,17 @@ func (w *Watcher) backlog(ctx context.Context, sources []Source, c *cycle) error
 		}
 		// The page other articles of its source link to as well is a listing, not this
 		// article, and the feed that carried its own text no longer lists it: there is
-		// nothing of it to read, and it waits until its window passes.
+		// nothing of it to read, now or later, so it is given up rather than left pending
+		// for good.
 		if shared, err := w.Store.SharedAddress(a.Source, a.URL); err != nil {
 			return err
 		} else if shared {
+			c.handled[a.ID] = true
+			w.Log.Warn("a pending article's feed no longer lists it, and its page lists others: it is marked failed",
+				"source", a.Source, "url", a.URL, "title", a.Title)
+			if err := w.Store.ArticleFailed(a.ID, ErrSharedPage, 1); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := c.room(ctx); err != nil {

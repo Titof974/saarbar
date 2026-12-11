@@ -128,3 +128,25 @@ func TestAnArticleSourceKeepsTheTemplateThatReadsIt(t *testing.T) {
 		t.Errorf("changing a source not kept = %v; want ErrNotFound", err)
 	}
 }
+
+func TestAnArticleRepeatsOneAtItsAddressUnderItsTitle(t *testing.T) {
+	s := open(t)
+	if _, err := s.AddArticle(Article{Source: "blog", GUID: "?p=1", URL: "https://example.org/post", Title: "A post",
+		State: ArticleExtracted}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		source, url, title string
+		want               bool
+	}{
+		{"blog", "https://example.org/post", "A post", true},
+		{"blog", "https://example.org/post", "Another post", false},
+		{"other", "https://example.org/post", "A post", false},
+		{"blog", "", "A post", false},
+		{"blog", "https://example.org/post", "", false},
+	} {
+		if got, err := s.ArticleRepeats(c.source, c.url, c.title); err != nil || got != c.want {
+			t.Errorf("ArticleRepeats(%q, %q, %q) = %v, %v; want %v", c.source, c.url, c.title, got, err, c.want)
+		}
+	}
+}

@@ -237,6 +237,16 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 			ids = append(ids, id)
 			continue
 		}
+		// A feed that gives an article a new guid at each reading, as CrowdStrike's does,
+		// would have it recorded and read again each time: the same address and title are
+		// the article already recorded.
+		if !seen {
+			if repeat, err := w.Store.ArticleRepeats(src.Name, item.URL, item.Title); err != nil {
+				return ids, err
+			} else if repeat {
+				continue
+			}
+		}
 		a := store.Article{Source: src.Name, GUID: item.GUID, URL: item.URL, Title: item.Title}
 		if !item.Published.IsZero() {
 			a.Published = store.Stamp(item.Published)
