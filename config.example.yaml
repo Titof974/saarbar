@@ -134,7 +134,9 @@ smtp:
 
 # Webhooks: a branch may post each message, as a JSON event, to an HTTPS address on one of
 # these hosts and no other, so that no one adding a webhook has the server post into its
-# own network.  Without hosts, no webhook can be added.
+# own network.  Without hosts, no webhook can be added.  Once an admin saves the hosts on
+# the settings page, under webhooks, the page's apply and these no longer do.  The
+# webhooks a forge sends, which check a branch as it is pushed, are set there alone.
 # webhooks:
 #   hosts: [hooks.example.org]
 #   # Signs each body: X-Saarbar-Signature is sha256=<hex HMAC-SHA256 of the body>.

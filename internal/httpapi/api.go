@@ -19,6 +19,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/notify"
 	"github.com/canarytech-io/saarbar/internal/quality"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
 // Trigger queues an immediate check of a branch.
@@ -36,8 +37,9 @@ type Server struct {
 	// MetricsToken is accepted by /metrics only, so a Prometheus server scraping it can
 	// read no finding.  The token above is accepted there too.
 	MetricsToken string
-	// WebhookHosts are the hosts a webhook target may point at; none, no webhook.
-	WebhookHosts []string
+	// Webhooks keeps the forges whose deliveries are read and where a webhook target may
+	// post, which the settings page changes; nil reads none and allows no webhook target.
+	Webhooks *webhooks.Keeper
 	// Channels are the chat services beside Google Chat a branch may post to: Slack, Teams,
 	// Discord, and Telegram when a bot is configured.
 	Channels []notify.Channel
@@ -162,6 +164,7 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/build", s.handleBuild)
 	mux.HandleFunc("POST /mcp", s.handleMCP)
 	mux.HandleFunc("POST /v1/checks", s.handleRequest)
+	mux.HandleFunc("POST /v1/webhooks/{forge}", s.handleForgeHook)
 	mux.HandleFunc("GET /v1/vulns", s.handleSummaries)
 	mux.HandleFunc("POST /v1/vulns/{repository}/{branch}/check", s.handleCheck)
 	mux.HandleFunc("POST /v1/vulns/{repository}/{branch}/disable", s.handleDisable)
@@ -278,6 +281,10 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("POST /v1/settings/articles/engines", s.handleAddArticleEngine)
 	mux.HandleFunc("PATCH /v1/settings/articles/engines/{name}", s.handleChangeArticleEngine)
 	mux.HandleFunc("DELETE /v1/settings/articles/engines/{name}", s.handleRemoveArticleEngine)
+	mux.HandleFunc("GET /v1/settings/webhooks", s.handleWebhookSettings)
+	mux.HandleFunc("PUT /v1/settings/webhooks/incoming/{forge}", s.handleSetIncomingWebhook)
+	mux.HandleFunc("DELETE /v1/settings/webhooks/incoming/{forge}", s.handleRemoveIncomingWebhook)
+	mux.HandleFunc("PUT /v1/settings/webhooks/outgoing", s.handleSetOutgoingWebhooks)
 	mux.HandleFunc("GET /v1/settings/repositories", s.handleRepositories)
 	mux.HandleFunc("POST /v1/settings/repositories", s.handleAddRepository)
 	mux.HandleFunc("PATCH /v1/settings/repositories/{name}", s.handleChangeRepository)
@@ -331,7 +338,9 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 // permits on a loopback address.  People sign in on the public listener.
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" {
+		// A forge's delivery carries no token: its signature lets it in, which its handler
+		// checks.  It is let through as no one, whatever else is configured.
+		if r.URL.Path == "/healthz" || isHook(r) {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -81,8 +81,9 @@ same, answering 409 when the server has no way to send that medium and 502 when 
 
 For another system to act on what Saarbar finds (a ticketing tool, an automation, a threat
 intelligence platform), a branch can post every message as JSON to an HTTPS address.  The
-server posts only to the hosts its configuration names, under `webhooks.hosts`; the
-"Notifications" dialog of a branch offers webhooks once one is named, and
+server posts only to the hosts an admin allows, on the settings page under **webhooks**, or
+in config.yaml under `webhooks.hosts` until the page saves its own; the "Notifications"
+dialog of a branch offers webhooks once one is allowed, and
 `POST /v1/vulns/<repository>/<branch>/notify/webhook` adds one.  Like a Chat webhook, the URL
 is never shown again, only its host and its last characters.
 
@@ -102,7 +103,8 @@ Each request is a POST of:
 `change` or `digest` (with `threats`: each threat's state as the ledger records it, a change
 naming the notice before it in `previous_id`), `escalation` (with `alerts`), or `test` (a
 test asked for, with nothing else), and is also sent
-as `X-Saarbar-Event`.  With `webhooks.secret` set, `X-Saarbar-Signature` is
+as `X-Saarbar-Event`.  With a secret, which the settings page makes and shows once, or
+`webhooks.secret` until the page saves its own, `X-Saarbar-Signature` is
 `sha256=` and the hex HMAC-SHA256 of the body under it, for the receiver to check.  A
 delivery answered other than 2xx is a failed notification, as an e-mail refused is;
 redirects are not followed.
