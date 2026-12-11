@@ -10,6 +10,7 @@ import (
 
 	"github.com/canarytech-io/saarbar/internal/models"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
 // ModelSettings keeps the model providers and the model each task uses, which the settings
@@ -259,6 +260,14 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
+	if s.Webhooks != nil {
+		overview, err := s.Webhooks.Overview()
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		view.Webhooks, view.Origin = &overview, origin(r)
+	}
 	if s.Models == nil {
 		view.Warning = "This server keeps no model settings."
 		s.render(w, r, "settings.html", view)
@@ -326,6 +335,10 @@ type settingsView struct {
 	// Repositories is the section of the repositories added by hand, nil where the server
 	// adds none.
 	Repositories *repositorySettingsView
+	// Webhooks is the section of the webhooks, nil where the server keeps none; Origin is
+	// the address a forge delivers to, before the path.
+	Webhooks *webhooks.Overview
+	Origin   string
 }
 
 type providerView struct {

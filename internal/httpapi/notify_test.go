@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
 // put replaces the addresses a branch notifies, with the body given.
@@ -201,7 +202,7 @@ func TestJSONWebhookTargets(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	seed(t, s, "acme-api", "https://git.example.org/acme/api", "main")
-	srv := &Server{Store: s, Token: token, WebhookHosts: []string{"hooks.example.org"}, DefaultPeriod: time.Hour,
+	srv := &Server{Store: s, Token: token, Webhooks: &webhooks.Keeper{Store: s, Hosts: []string{"hooks.example.org"}}, DefaultPeriod: time.Hour,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
