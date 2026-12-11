@@ -200,6 +200,10 @@ exploitation:
 #     - {name: oss-security, url: "https://seclists.org/rss/oss-sec.rss"}
 #     - {name: the-hacker-news, url: "https://feeds.feedburner.com/TheHackersNews"}
 #     - {name: aikido, url: "https://www.aikido.dev/blog/rss.xml"}
+#     # A template reads an advisory's own record with no model asked: osv, cve, msrc,
+#     # redhat-csaf, cisa-csaf, ubuntu-usn or gentoo-glsa.  The settings page's catalog
+#     # carries some seventy sources, these among them, ready to take.
+#     - {name: debian, url: "https://www.debian.org/security/dsa", template: osv}
 #   # Unset, the model reads every article, so that the library holds every vulnerability
 #   # reported.  Set, only the articles naming an installed package are read: fewer tokens.
 #   # prefilter: true

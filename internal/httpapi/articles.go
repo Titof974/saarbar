@@ -34,6 +34,8 @@ type ArticleKeeper interface {
 	AddSource(ctx context.Context, in articles.SourceInput, by string) error
 	ChangeSource(ctx context.Context, name string, in articles.SourceInput, by string) error
 	RemoveSource(name string) error
+	Export() (articles.SourceFile, error)
+	Import(f articles.SourceFile, by string) (articles.Imported, error)
 	AddEngine(ctx context.Context, in articles.EngineInput, by string) error
 	ChangeEngine(ctx context.Context, name string, in articles.EngineInput, by string) error
 	RemoveEngine(name string) error

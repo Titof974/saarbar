@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"regexp"
 	"time"
 
@@ -65,12 +64,24 @@ type SettingsInput struct {
 	RatePerMinute  int    `json:"rate_per_minute"`
 }
 
-// SourceInput is a source added, or a change of one: its address, or whether it is paused.
-// Name is a new source's only.
+// SourceInput is a source added, or a change of one: its address, whether it is paused, or
+// the template that reads it, empty for the model.  Name is a new source's only.
 type SourceInput struct {
-	Name   string `json:"name"`
-	URL    string `json:"url"`
-	Paused *bool  `json:"paused"`
+	Name     string  `json:"name"`
+	URL      string  `json:"url"`
+	Paused   *bool   `json:"paused"`
+	Template *string `json:"template"`
+}
+
+// template is the template a change names, refused when this server has none of the name.
+func (in SourceInput) template() (string, error) {
+	if in.Template == nil || *in.Template == "" {
+		return "", nil
+	}
+	if _, ok := TemplateNamed(*in.Template); !ok {
+		return "", refuse("there is no template %q: the model reads a source with none", *in.Template)
+	}
+	return *in.Template, nil
 }
 
 // Load is what the watch reads now: the sources not paused, and how.
@@ -87,7 +98,7 @@ func (k Kept) Load() (Settings, error) {
 		Budget: Budget{Articles: kept.BudgetArticles, Tokens: kept.BudgetTokens}, RatePerMinute: kept.RatePerMinute}
 	for _, s := range sources {
 		if s.PausedAt == "" {
-			out.Sources = append(out.Sources, Source{Name: s.Name, URL: s.URL})
+			out.Sources = append(out.Sources, Source{Name: s.Name, URL: s.URL, Template: s.Template})
 		}
 	}
 	out.Engines, err = k.engines()
@@ -144,21 +155,34 @@ func (k Kept) AddSource(ctx context.Context, in SourceInput, by string) error {
 	if !sourceName.MatchString(in.Name) {
 		return refuse("a source's name is up to 60 letters, digits, dots, dashes and underscores")
 	}
+	template, err := in.template()
+	if err != nil {
+		return err
+	}
 	if err := k.check(ctx, in.URL); err != nil {
 		return err
 	}
-	if err := k.Store.AddArticleSource(store.ArticleSource{Name: in.Name, URL: in.URL, AddedBy: by}); err != nil {
+	if err := k.Store.AddArticleSource(store.ArticleSource{Name: in.Name, URL: in.URL, Template: template, AddedBy: by}); err != nil {
 		return err
 	}
 	k.wake()
 	return nil
 }
 
-// ChangeSource gives a source another address, once it answers a feed, or pauses or resumes
-// it.  store.ErrNotFound answers a name not kept.
+// ChangeSource gives a source another address, once it answers a feed, another template,
+// or pauses or resumes it.  store.ErrNotFound answers a name not kept.
 func (k Kept) ChangeSource(ctx context.Context, name string, in SourceInput, by string) error {
-	if in.URL == "" && in.Paused == nil {
-		return refuse("give the source a url, or say whether it is paused")
+	if in.URL == "" && in.Paused == nil && in.Template == nil {
+		return refuse("give the source a url or a template, or say whether it is paused")
+	}
+	template, err := in.template()
+	if err != nil {
+		return err
+	}
+	if in.Template != nil {
+		if err := k.Store.SetArticleSourceTemplate(name, template); err != nil {
+			return err
+		}
 	}
 	if in.URL != "" {
 		if err := k.check(ctx, in.URL); err != nil {
@@ -190,7 +214,7 @@ func (k Kept) RemoveSource(name string) error {
 
 // check refuses an address that is no http address, or whose answer is no feed.
 func (k Kept) check(ctx context.Context, address string) error {
-	if u, err := url.Parse(address); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+	if !httpAddress(address) {
 		return refuse("%q is not an http address", address)
 	}
 	if k.Watch == nil {
