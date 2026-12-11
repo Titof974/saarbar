@@ -308,6 +308,9 @@ type Budget struct {
 type Source struct {
 	Name string `yaml:"name"`
 	URL  string `yaml:"url"`
+	// Template names the template that reads the source's articles with no model asked;
+	// empty, the model reads them.
+	Template string `yaml:"template"`
 }
 
 // Extractor is the model that reads an article and says which packages it reports

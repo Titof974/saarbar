@@ -555,7 +555,8 @@ func TestAnArticleIsReadAtOnceWhenAsked(t *testing.T) {
 	if err := w.ReadArticle(ctx, third); !errors.Is(err, ErrNothingToRead) {
 		t.Errorf("an empty page = %v", err)
 	}
-	if _, state, attempts, _, _ := s.ArticleState("oss", "3"); state != store.ArticlePending || attempts != 0 {
-		t.Errorf("third article = %q after %d attempts, want pending and untried", state, attempts)
+	// Read again, it would give nothing again: it is given up rather than left pending.
+	if _, state, attempts, _, _ := s.ArticleState("oss", "3"); state != store.ArticleFailed || attempts != 1 {
+		t.Errorf("third article = %q after %d attempts, want failed after one", state, attempts)
 	}
 }

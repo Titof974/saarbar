@@ -241,8 +241,21 @@ auth="Authorization: Bearer $SAARBAR_TOKEN"             # a personal token, or t
 curl -H "$auth" $SAARBAR_URL/v1/settings/articles
 curl -H "$auth" -X POST -d '{"name": "oss-security", "url": "https://seclists.org/rss/oss-sec.rss"}' $SAARBAR_URL/v1/settings/articles/sources
 curl -H "$auth" -X PATCH -d '{"paused": true}' $SAARBAR_URL/v1/settings/articles/sources/oss-security
+curl -H "$auth" -X PATCH -d '{"template": "osv"}' $SAARBAR_URL/v1/settings/articles/sources/debian
+curl -H "$auth" $SAARBAR_URL/v1/settings/articles/sources/export > sources.json
+curl -H "$auth" -X POST --data-binary @sources.json $SAARBAR_URL/v1/settings/articles/sources/import
 curl -H "$auth" -X PUT -d '{"period": "1h", "prefilter": true, "budget_articles": 20, "rate_per_minute": 15}' $SAARBAR_URL/v1/settings/articles
 ```
+
+A source is read by the model or by a template.  A template reads the advisory's own record,
+OSV, CSAF, a CVE record or Microsoft's API, rather than its prose: no model is asked, no token
+spent, and the budget does not bound it.  The settings page lists the sources a template
+reads apart from those the model reads, and each source's menu changes what reads it.  The
+templates are `osv` (Debian's DSA and DLA, GitHub's GHSA), `cve` (the CVE program's list,
+cvefeed), `msrc` (Microsoft's update guide), `redhat-csaf`, `cisa-csaf` (CISA's ICS
+advisories), `ubuntu-usn` and `gentoo-glsa`.  **Take sources from the catalog** offers the
+sources this binary carries, some seventy, advisory feeds marked with their template; **export
+the sources** saves a file that **import a file** takes on another server.
 
 Past a bound, the remaining articles wait, pending, for the next reading, read from their
 page if the feed has moved on; nothing is dropped.  `saarbar_llm_tokens_total` and

@@ -22,8 +22,9 @@ type cycle struct {
 	// refused counts the readings the server refused for now.
 	refused                    int
 	articles, tokens, deferred int
-	// unread counts the articles left pending for want of a model.
-	unread int
+	// unread counts the articles left pending for want of a model, templated those a
+	// template read.
+	unread, templated int
 	// running counts the readings under way, which the bound of articles counts already;
 	// most is the most there were at once, of the parallel the cycle may run.
 	running, most, parallel int
@@ -103,6 +104,11 @@ func (c *cycle) read(source string, reading func() error) {
 		defer c.wg.Done()
 		run()
 	}()
+}
+
+// fail keeps for done what failed of an article of the source given, read outside read.
+func (c *cycle) fail(source string, err error) {
+	c.count(func() { c.failures = append(c.failures, fmt.Errorf("%s: %w", source, err)) })
 }
 
 // done waits for the readings under way, and answers what failed among those ended since

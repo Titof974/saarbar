@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/articles"
@@ -109,8 +110,12 @@ func (s *Server) handleAddArticleSource(w http.ResponseWriter, r *http.Request) 
 		s.failArticleSettings(w, err)
 		return
 	}
-	s.Log.Info("article source added", "source", in.Name, "url", in.URL, "by", s.who(r))
-	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("source %s added at %s", in.Name, in.URL))
+	template := ""
+	if in.Template != nil {
+		template = *in.Template
+	}
+	s.Log.Info("article source added", "source", in.Name, "url", in.URL, "template", template, "by", s.who(r))
+	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("source %s added at %s, read by %s", in.Name, in.URL, readBy(template)))
 	s.answerArticleSettings(w, http.StatusCreated)
 }
 
@@ -136,7 +141,11 @@ func (s *Server) handleChangeArticleSource(w http.ResponseWriter, r *http.Reques
 	if in.Paused != nil {
 		done = append(done, map[bool]string{true: "paused", false: "resumed"}[*in.Paused])
 	}
-	s.Log.Info("article source changed", "source", name, "url", in.URL, "paused", in.Paused, "by", s.who(r))
+	if in.Template != nil {
+		done = append(done, "read by "+readBy(*in.Template))
+	}
+	s.Log.Info("article source changed", "source", name, "url", in.URL, "paused", in.Paused,
+		"template", in.Template, "by", s.who(r))
 	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("source %s %s", name, joinAnd(done)))
 	s.answerArticleSettings(w, http.StatusOK)
 }
@@ -157,15 +166,20 @@ func (s *Server) handleRemoveArticleSource(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// joinAnd joins two changes with "and".
+// joinAnd joins changes, the last with "and".
 func joinAnd(parts []string) string {
-	if len(parts) == 2 {
-		return parts[0] + " and " + parts[1]
+	if len(parts) < 2 {
+		return strings.Join(parts, "")
 	}
-	if len(parts) == 1 {
-		return parts[0]
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+// readBy says what reads a source's articles: its template, or the model.
+func readBy(template string) string {
+	if template == "" {
+		return "the model"
 	}
-	return ""
+	return "the template " + template
 }
 
 // articleSettingsView is the settings page's article section.
@@ -179,6 +193,47 @@ type articleSettingsView struct {
 	// Retrospective is how new inventories are matched against the articles already read,
 	// nil where they are not.
 	Retrospective *retrospectiveView
+	// Templates are those a source may name; SourceGroups the sources, those a template
+	// reads apart from those the model reads.
+	Templates    []articles.Template
+	SourceGroups []sourceGroup
+}
+
+// knownTemplate reports whether this binary has the template a source names, for the page.
+func knownTemplate(name string) bool {
+	_, ok := articles.TemplateNamed(name)
+	return ok
+}
+
+// sourceGroup is the sources of one kind of reading, with what the page says of it.
+type sourceGroup struct {
+	Title, Note, Empty string
+	Sources            []store.ArticleSource
+}
+
+// sourceGroups parts the sources into those a template this binary has reads, and those the
+// model reads, a template it does not know among them.
+func sourceGroups(sources []store.ArticleSource, engines bool) []sourceGroup {
+	templated := sourceGroup{Title: "Sources read by a template",
+		Note:  "advisories whose own record says what they report; no model asked, no token spent",
+		Empty: "No source is read by a template.  Take one from the catalog, or give a source one below."}
+	modelled := sourceGroup{Title: "Sources read by the model",
+		Note:  "articles in prose, which the model reading articles reads; a change applies at the next reading",
+		Empty: "No source is read by the model."}
+	if len(sources) == 0 {
+		modelled.Empty = "The article watch is off: no source is read.  Add one below, or an engine, to start it, without a restart."
+		if engines {
+			modelled.Empty = "No source: only the engines below read for this server."
+		}
+	}
+	for _, s := range sources {
+		if _, ok := articles.TemplateNamed(s.Template); ok {
+			templated.Sources = append(templated.Sources, s)
+		} else {
+			modelled.Sources = append(modelled.Sources, s)
+		}
+	}
+	return []sourceGroup{templated, modelled}
 }
 
 type periodChoice struct {
@@ -205,7 +260,8 @@ func (s *Server) articleSettings() (*articleSettingsView, error) {
 	if err != nil {
 		return nil, err
 	}
-	view := &articleSettingsView{Overview: overview, Drift: s.ArticleWatch.Drift, Quality: assessed.Sources}
+	view := &articleSettingsView{Overview: overview, Drift: s.ArticleWatch.Drift, Quality: assessed.Sources,
+		Templates: articles.Templates(), SourceGroups: sourceGroups(overview.Sources, len(overview.Engines) > 0)}
 	if view.Retrospective, err = s.retrospectiveSettings(); err != nil {
 		return nil, err
 	}
