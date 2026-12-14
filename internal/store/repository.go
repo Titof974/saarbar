@@ -9,11 +9,14 @@ import (
 // request created is checked when asked, left alone by the scheduler, and dropped once
 // retention has taken its checks.  An SBOM subject is checked from the SBOM last uploaded
 // for it, on a period as well: it stands for what the server cannot clone, an image or a
-// vendor's software.
+// vendor's software.  An image's branch is a tag, or a digest, an image watch follows: it is
+// pulled from its registry and scanned on a period, and added or deleted as the registry's
+// tags change.
 const (
 	SourceDashboard = "dashboard"
 	SourceRequest   = "request"
 	SourceSBOM      = "sbom"
+	SourceImage     = "image"
 	// Monitored is no source but a filter of them: the branches the server watches on
 	// its own, every one but a request's.
 	Monitored = "monitored"

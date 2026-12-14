@@ -725,6 +725,33 @@
     });
   }
 
+  // The registries' logins.  The secret is sent once and never comes back: changing a login
+  // with the field left empty keeps the one kept, checked again with the user given.
+  const login = document.getElementById("registry-login");
+  login?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const host = login.elements.host.value.trim();
+    const body = {username: login.elements.username.value.trim()};
+    if (login.elements.secret.value) body.secret = login.elements.secret.value;
+    send(login.querySelector("button[type=submit]"), "PUT", `/v1/settings/registries/${encodeURIComponent(host)}`, body);
+  });
+  for (const row of document.querySelectorAll("tr.registry-login")) {
+    row.querySelector(".change-login").addEventListener("click", () => {
+      login.elements.host.value = row.dataset.host;
+      login.elements.username.value = row.dataset.username;
+      login.elements.secret.value = "";
+      login.elements.secret.placeholder = "left empty, the one kept stays";
+      login.elements.username.focus();
+    });
+    row.querySelector(".remove-login").addEventListener("click", async (e) => {
+      const button = e.currentTarget;
+      if (await confirmAction({title: ["Remove the login for ", {name: row.dataset.host}, "?"],
+        detail: "Its images are read anonymously from now on: a private one's checks fail.", action: "Remove"})) {
+        send(button, "DELETE", `/v1/settings/registries/${encodeURIComponent(row.dataset.host)}`);
+      }
+    });
+  }
+
   const outgoing = document.getElementById("outgoing-webhooks");
   outgoing?.addEventListener("submit", (e) => {
     e.preventDefault();

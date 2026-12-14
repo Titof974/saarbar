@@ -230,7 +230,9 @@ func (s *Store) SetBranchDisabled(branchID int64, disabled bool) error {
 // DeleteBranch removes a branch and everything recorded against it.  The repository goes
 // with its last branch, nothing naming it afterwards; whether it did is reported, the
 // checkouts on disk being the caller's to drop.  A repository added by hand stays, with its
-// key or its credentials, until it is removed itself: it can be given branches again.
+// key or its credentials, until it is removed itself: it can be given branches again.  So
+// does an image watched, whose next reading of the tags adds the branch again while the
+// watch follows its tag.
 func (s *Store) DeleteBranch(branchID int64) (repositoryRemoved bool, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -243,8 +245,9 @@ func (s *Store) DeleteBranch(branchID int64) (repositoryRemoved bool, err error)
 	}
 	res, err := tx.Exec(`DELETE FROM repository WHERE id = ?
 		AND NOT EXISTS (SELECT 1 FROM branch WHERE repository_id = ?)
-		AND NOT EXISTS (SELECT 1 FROM repository_access WHERE repository_id = ?)`,
-		repositoryID, repositoryID, repositoryID)
+		AND NOT EXISTS (SELECT 1 FROM repository_access WHERE repository_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM image_watch WHERE repository_id = ?)`,
+		repositoryID, repositoryID, repositoryID, repositoryID)
 	if err != nil {
 		return false, err
 	}

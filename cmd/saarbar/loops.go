@@ -19,6 +19,7 @@ func (s *subsystems) loops() []func(context.Context) {
 		s.watchAdvisories,
 		s.watchExploitation,
 		s.watchArticles,
+		s.watchImages,
 		s.reconcileArticles,
 		s.runResearch,
 		s.buildThreatGraph,
@@ -66,6 +67,11 @@ func (s *subsystems) watchExploitation(ctx context.Context) {
 	}
 	s.log.Info("watching exploitation", "period", cfg.Exploitation.Period, "kev", watch.KEV, "epss", watch.EPSS)
 	watch.Run(ctx)
+}
+
+func (s *subsystems) watchImages(ctx context.Context) {
+	s.log.Info("watching images", "period", s.images.Period)
+	s.images.Run(ctx)
 }
 
 func (s *subsystems) watchArticles(ctx context.Context) {

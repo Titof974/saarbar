@@ -138,7 +138,7 @@ func TestEveryDialogIsAModal(t *testing.T) {
 		}
 		for _, m := range button.FindAllString(page, -1) {
 			if !regexp.MustCompile(`class="[^"]*\b(btn|icon-btn|link|fold|row-add)\b`).MatchString(m) &&
-				!regexp.MustCompile(`id="(sidebar-toggle|finder-open|projects-toggle|account-open|sidebar-collapse|older|newer|reload-notice)"|role="(tab|menuitem)"|data-view=|data-kind=|data-method=`).MatchString(m) {
+				!regexp.MustCompile(`id="(sidebar-toggle|finder-open|projects-toggle|account-open|sidebar-collapse|older|newer|reload-notice)"|role="(tab|menuitem)"|data-view=|data-kind=|data-method=|data-mode=`).MatchString(m) {
 				t.Errorf("%s: %s takes none of the button classes", path, m)
 			}
 		}

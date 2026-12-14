@@ -103,24 +103,46 @@ type Report struct {
 // Licenses, a scan that fails for another reason than a checkout with nothing to scan is made
 // again without them, and the report says why it holds none.
 func (s *Scanner) Scan(ctx context.Context, dir string) (Report, error) {
+	return s.withLicenses(ctx, func(licenses bool) (Report, error) {
+		// --all-packages lists the packages without vulnerabilities as well, which is what
+		// the inventory is made of.  The findings are read from the same output.
+		report, err := s.run(ctx, dir, licenses, "scan", "source", "--recursive", ".")
+		if err == nil {
+			markBuildOnly(dir, report.Packages)
+		}
+		return report, err
+	})
+}
+
+// ScanImage scans an image written as the tarball `docker save` makes.  The paths it reports
+// are the image's own, from its root.
+func (s *Scanner) ScanImage(ctx context.Context, archive string) (Report, error) {
+	return s.withLicenses(ctx, func(licenses bool) (Report, error) {
+		return s.run(ctx, "", licenses, "scan", "image", "--archive", archive)
+	})
+}
+
+// withLicenses makes a scan with the licences when asked, and again without them when that
+// fails for another reason than nothing to scan.
+func (s *Scanner) withLicenses(ctx context.Context, scan func(licenses bool) (Report, error)) (Report, error) {
 	if !s.Licenses {
-		return s.scan(ctx, dir, false)
+		return scan(false)
 	}
-	report, err := s.scan(ctx, dir, true)
+	report, err := scan(true)
 	if err == nil || errors.Is(err, ErrNothingToScan) || ctx.Err() != nil {
 		return report, err
 	}
-	report, again := s.scan(ctx, dir, false)
+	report, again := scan(false)
 	if again == nil {
 		report.LicensesError = err
 	}
 	return report, again
 }
 
-func (s *Scanner) scan(ctx context.Context, dir string, licenses bool) (Report, error) {
-	// --all-packages lists the packages without vulnerabilities as well, which is what
-	// the inventory is made of.  The findings are read from the same output.
-	args := []string{"scan", "source", "--format", "json", "--recursive", "--all-packages"}
+// run runs the scanner with the command given, its last argument what is scanned, in dir.
+func (s *Scanner) run(ctx context.Context, dir string, licenses bool, command ...string) (Report, error) {
+	target := command[len(command)-1]
+	args := append(command[:len(command)-1:len(command)-1], "--format", "json", "--all-packages")
 	if s.EmptyConfig != "" {
 		args = append(args, "--config", s.EmptyConfig)
 	}
@@ -128,7 +150,7 @@ func (s *Scanner) scan(ctx context.Context, dir string, licenses bool) (Report, 
 		// With no allowlist, the scanner lists each package's licences and judges none.
 		args = append(args, "--licenses")
 	}
-	cmd := exec.CommandContext(ctx, s.Path, append(args, ".")...)
+	cmd := exec.CommandContext(ctx, s.Path, append(args, target)...)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -158,7 +180,6 @@ func (s *Scanner) scan(ctx context.Context, dir string, licenses bool) (Report, 
 	if err != nil {
 		return Report{}, err
 	}
-	markBuildOnly(dir, packages)
 	trimmed, err := withoutCleanPackages(raw)
 	if err != nil {
 		return Report{}, err

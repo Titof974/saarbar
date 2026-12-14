@@ -14,6 +14,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/gitaccess"
 	"github.com/canarytech-io/saarbar/internal/github"
 	"github.com/canarytech-io/saarbar/internal/graph"
+	"github.com/canarytech-io/saarbar/internal/images"
 	"github.com/canarytech-io/saarbar/internal/logging"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/notify"
@@ -114,6 +115,10 @@ type Server struct {
 	// Repositories reaches the repositories an admin adds by hand, on any git host, with
 	// their own keys or credentials; nil adds none.
 	Repositories *gitaccess.Keeper
+	// Images reads the tags of the images watched; nil watches none.  Logins keeps the
+	// logins registries are read with, which the settings page changes; nil keeps none.
+	Images *images.Watcher
+	Logins *images.Logins
 	// MCPTools are the tools `saarbar mcp` serves, which the API page lists; Skills holds the
 	// Claude Code skills it serves, a directory each.  Nil for none.
 	MCPTools []MCPTool
@@ -200,6 +205,10 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/organization/repositories", s.handleOrgRepositories)
 	mux.HandleFunc("GET /v1/organization/repositories/{repository}/branches", s.handleOrgBranches)
 	mux.HandleFunc("POST /v1/branches", s.handleAddBranches)
+	mux.HandleFunc("GET /v1/images", s.handleImageWatches)
+	mux.HandleFunc("GET /v1/images/{name}", s.handleImageWatch)
+	mux.HandleFunc("PUT /v1/images/{name}", s.handlePutImageWatch)
+	mux.HandleFunc("DELETE /v1/images/{name}", s.handleDeleteImageWatch)
 	mux.HandleFunc("GET /v1/inventory", s.handleInventory)
 	mux.HandleFunc("GET /v1/advisories", s.handleAdvisories)
 	mux.HandleFunc("GET /v1/articles", s.handleArticles)
@@ -290,6 +299,9 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("PUT /v1/settings/webhooks/incoming/{forge}", s.handleSetIncomingWebhook)
 	mux.HandleFunc("DELETE /v1/settings/webhooks/incoming/{forge}", s.handleRemoveIncomingWebhook)
 	mux.HandleFunc("PUT /v1/settings/webhooks/outgoing", s.handleSetOutgoingWebhooks)
+	mux.HandleFunc("GET /v1/settings/registries", s.handleRegistryLogins)
+	mux.HandleFunc("PUT /v1/settings/registries/{host}", s.handleSetRegistryLogin)
+	mux.HandleFunc("DELETE /v1/settings/registries/{host}", s.handleRemoveRegistryLogin)
 	mux.HandleFunc("GET /v1/settings/repositories", s.handleRepositories)
 	mux.HandleFunc("POST /v1/settings/repositories", s.handleAddRepository)
 	mux.HandleFunc("PATCH /v1/settings/repositories/{name}", s.handleChangeRepository)

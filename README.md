@@ -24,16 +24,16 @@
 <img src="guide/images/dashboard-light.webp" alt="The dashboard: every monitored branch in a card per project, each with its findings by severity, a row of filters over each card's branches, under tiles counting the threats, the known exploited, those of high maturity, the open alerts and what is not triaged yet.">
 
 It checks the branches of your repositories with [osv-scanner](https://github.com/google/osv-scanner),
-on a period or when a pipeline asks, and monitors from their SBOM what it cannot clone, such
-as container images.  Between checks it reads the advisory, exploitation and article feeds,
+on a period or when a pipeline asks, pulls the container images you watch from their registry,
+and monitors from their SBOM what it can neither clone nor pull.  Between checks it reads the advisory, exploitation and article feeds,
 and matches them against what each branch installs.  It ranks what it finds by how far the
 evidence can be relied on, lets people triage it per project, and tells them what matters.
 
 ## What it does
 
-- **Checks** branches, uploaded SBOMs and the packages a virtual machine or a server
-  reports with one command, keeps the history of every check, and says what changed since
-  the last one.
+- **Checks** branches, the tags of container images, uploaded SBOMs and the packages a
+  virtual machine or a server reports with one command, keeps the history of every check,
+  and says what changed since the last one.
 - **Watches** OSV advisories, CISA's known exploited vulnerabilities, EPSS, and security
   articles read by a model of your choice, local or not, so a branch hears of a threat
   before its next check.
@@ -130,10 +130,11 @@ It has to be an organization: a personal account's repositories are not listed. 
 repository, on GitLab, Gitea, Forgejo, a personal GitHub account or a plain git server, is
 added by an admin on the settings page, with a deploy key the server makes or a token; the
 organization is then optional.  See
-[Repositories on any git host](guide/access.md#repositories-on-any-git-host).  What no
-repository holds, such as a container image, is checked by uploading its SBOM, and a Debian,
+[Repositories on any git host](guide/access.md#repositories-on-any-git-host).  A container
+image is watched from the dashboard, which pulls the tags it follows from their registry; what
+neither a repository nor a registry holds is checked by uploading its SBOM, and a Debian,
 Ubuntu or Alpine machine by running the command its page on **machines** gives: see
-[Checks, SBOMs and VEX](guide/checks.md).
+[Checks, images, SBOMs and VEX](guide/checks.md).
 
 From source, with Go and `git`, for one person on their own machine, which needs no token and
 no sign-in.  osv-scanner goes on `PATH` at the version the image pins, since what it reads
@@ -165,7 +166,7 @@ The guide covers each subject in turn:
 |---|---|
 | [Installing and running](guide/running.md) | building, the container, the log, checking the deployment itself |
 | [Access](guide/access.md) | one person, tokens, owners, signing in, projects and roles, private repositories |
-| [Checks, SBOMs and VEX](guide/checks.md) | asking for a check from CI or by a forge's webhook, monitoring an SBOM or a machine, suppressing a finding, Dependency-Track |
+| [Checks, images, SBOMs and VEX](guide/checks.md) | asking for a check from CI or by a forge's webhook, watching a container image, monitoring an SBOM or a machine, suppressing a finding, Dependency-Track |
 | [Threats and intelligence](guide/threats.md) | threats and triage, known exploited, the advisory and article watches, the graph, asking |
 | [Models](guide/models.md) | which model reads, answers and embeds, and the providers, cloud or local |
 | [Notifications](guide/notifications.md) | what is told and when, each medium, webhooks |

@@ -15,6 +15,7 @@ import (
 
 	"github.com/canarytech-io/saarbar/internal/git"
 	"github.com/canarytech-io/saarbar/internal/ignores"
+	"github.com/canarytech-io/saarbar/internal/images"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/sbom"
 	"github.com/canarytech-io/saarbar/internal/scanner"
@@ -62,6 +63,13 @@ type Checker struct {
 	// Inventoried is given each inventory a check stored, to match it against the articles
 	// already read; nil, none is.
 	Inventoried Inventoried
+	// Images pulls the image a branch of an image watched names; nil, such a branch fails.
+	Images Images
+}
+
+// Images pulls the image a branch of an image watched names, as the tarball the scanner reads.
+type Images interface {
+	Pull(ctx context.Context, b store.Branch) (images.Pulled, error)
 }
 
 // Inventoried matches the inventory a succeeded check stored.
@@ -146,8 +154,11 @@ func (c *Checker) RunAt(ctx context.Context, checkID int64, b store.Branch, comm
 }
 
 func (c *Checker) scan(ctx context.Context, b store.Branch, commit string) (store.Result, error) {
-	if b.Source == store.SourceSBOM {
+	switch b.Source {
+	case store.SourceSBOM:
 		return c.scanSBOM(ctx, b)
+	case store.SourceImage:
+		return c.scanImage(ctx, b)
 	}
 	auth := git.Auth{GitHubToken: c.GitHubToken}
 	if c.Access != nil {
@@ -255,6 +266,44 @@ func (c *Checker) scanSBOM(ctx context.Context, b store.Branch) (store.Result, e
 	}
 	return store.Result{
 		Revision:       doc.Digest,
+		CommitTags:     tags,
+		ScannerVersion: version,
+		Findings:       report.Findings,
+		Packages:       report.Packages,
+		RawOutput:      report.Raw,
+	}, nil
+}
+
+// scanImage pulls the image a branch of an image watched names and scans it.  The digest its
+// tag points to is the revision checked, and the tag its tag.  An image carries no scanner
+// configuration or VEX document the server reads, so no finding of it is suppressed.
+func (c *Checker) scanImage(ctx context.Context, b store.Branch) (store.Result, error) {
+	if c.Images == nil {
+		return store.Result{}, errors.New("this server pulls no image")
+	}
+	version, err := c.Scanner.Version(ctx)
+	if err != nil {
+		return store.Result{}, err
+	}
+	pulled, err := c.Images.Pull(ctx, b)
+	if err != nil {
+		return store.Result{}, err
+	}
+	report, err := c.Scanner.ScanImage(ctx, pulled.Archive)
+	if errors.Is(err, scanner.ErrNothingToScan) {
+		return store.Result{}, errors.New("the scanner found no package it knows in the image: " +
+			"neither a distribution's package database nor a language's manifest or binary")
+	}
+	if err != nil {
+		return store.Result{}, err
+	}
+	c.licensesMissed(b, report)
+	var tags []string
+	if pulled.Tag != "" {
+		tags = []string{pulled.Tag}
+	}
+	return store.Result{
+		Revision:       pulled.Digest,
 		CommitTags:     tags,
 		ScannerVersion: version,
 		Findings:       report.Findings,

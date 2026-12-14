@@ -4,6 +4,7 @@
 <div class="segmented" role="group" aria-label="how they are listed">{{range .Groupings}}<a href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
 <span class="bar-actions">
 {{if .Organization}}<button id="add" type="button" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
+{{if .WatchesImages}}<button id="image-open" type="button" class="btn" title="pull a container image from its registry and check its tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.7 1.7 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.7 1.7 0 0 0 1.8 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg>watch image</button>{{end}}
 <button id="sbom-open" type="button" class="btn" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
 </span>
 </div>
@@ -75,6 +76,58 @@
   </div>
   </section>
 </dialog>
+{{if .WatchesImages}}
+<dialog id="image-watcher" class="modal">
+  <h2 id="image-title">Watch a container image</h2>
+  <section id="image-form">
+  <p class="muted">The image is pulled from its registry and scanned: each tag it follows is a branch, checked on every
+  period and matched by every watch like one.  The tags are read again every quarter of an hour.  A private registry
+  needs its login, which an admin keeps in the settings.</p>
+  <label class="field project-field" hidden>Project, for an image not watched yet
+    <select id="image-project" class="project-choice" data-permission="branches"></select>
+  </label>
+  <label class="field">Image
+    <input id="image-reference" autocomplete="off" spellcheck="false" placeholder="ghcr.io/team/api">
+  </label>
+  <label class="field">Name on the dashboard
+    <input id="image-name" autocomplete="off" spellcheck="false" placeholder="api" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*">
+  </label>
+  <div class="field"><span id="image-modes-label">Tags followed</span>
+    <div id="image-modes" class="segmented" role="group" aria-labelledby="image-modes-label">
+      <button type="button" data-mode="all" aria-pressed="false">every tag</button>
+      <button type="button" data-mode="pattern" aria-pressed="true">matching</button>
+      <button type="button" data-mode="tag" aria-pressed="false">one tag</button>
+      <button type="button" data-mode="digest" aria-pressed="false">one digest</button>
+    </div>
+  </div>
+  <label class="field" id="image-pattern-field"><span id="image-pattern-label">Regular expression</span>
+    <input id="image-pattern" autocomplete="off" spellcheck="false">
+  </label>
+  <p id="image-mode-note" class="muted"></p>
+  <label class="field">Platform
+    <input id="image-platform" autocomplete="off" spellcheck="false" value="linux/amd64">
+  </label>
+  <label class="field">Notify by e-mail
+    <textarea id="image-notify" rows="2" placeholder="one address per line"></textarea>
+  </label>
+  <label class="field">Post to Google Chat (webhook URLs)
+    <textarea id="image-chat" rows="2" placeholder="one URL per line"></textarea>
+  </label>
+  <p id="image-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="image-stop" type="button" class="btn quiet destructive" hidden>Stop watching</button>
+    <button id="image-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="image-send" type="button" class="btn quiet">Watch</button>
+  </div>
+  </section>
+  <section id="image-landed" hidden>
+  <p id="image-landed-what" role="status"></p>
+  <div class="actions">
+    <button id="image-landed-close" type="button" class="btn quiet">Close</button>
+  </div>
+  </section>
+</dialog>
+{{end}}
 <dialog id="notifier" class="modal wide">
   <h2 id="notifier-what"></h2>
   <div id="notifier-tabs" class="segmented" role="group" aria-label="the means of notification"></div>
@@ -139,8 +192,9 @@
     <a href="/dashboard?project={{.Project.Slug}}{{with $.Source}}&amp;source={{.}}{{end}}">{{.Project.Name}}</a>
     <small class="muted">{{if eq .Project.ID 0}}in no project: seen by the owners and admins alone{{else}}{{with .Project.Description}}{{.}}{{else}}{{.Project.Slug}}{{end}}{{end}}</small>
   </div>
-  {{$branch := and .AddBranch $.Organization}}{{if or $branch .UploadSBOM}}{{$slug := ""}}{{$name := ""}}{{$label := "no project"}}{{if .Project.ID}}{{$slug = .Project.Slug}}{{$name = .Project.Name}}{{$label = .Project.Name}}{{end}}<div class="project-actions">
+  {{$branch := and .AddBranch $.Organization}}{{if or $branch .UploadSBOM (and .AddBranch $.WatchesImages)}}{{$slug := ""}}{{$name := ""}}{{$label := "no project"}}{{if .Project.ID}}{{$slug = .Project.Slug}}{{$name = .Project.Name}}{{$label = .Project.Name}}{{end}}<div class="project-actions">
     {{if $branch}}<button class="row-add icon-btn" type="button" data-open="adder" data-project="{{$slug}}" data-name="{{$name}}" aria-label="add a branch to {{$label}}" title="add a branch to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg></button>{{end}}
+    {{if and .AddBranch $.WatchesImages}}<button class="row-add icon-btn" type="button" data-open="image" data-project="{{$slug}}" data-name="{{$name}}" aria-label="watch an image in {{$label}}" title="watch an image in {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.7 1.7 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.7 1.7 0 0 0 1.8 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg></button>{{end}}
     {{if .UploadSBOM}}<button class="row-add icon-btn" type="button" data-open="sbom" data-project="{{$slug}}" data-name="{{$name}}" aria-label="upload an SBOM to {{$label}}" title="upload an SBOM to {{$label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>{{end}}
   </div>{{end}}
   <div class="project-totals">
@@ -160,7 +214,7 @@
 {{range .Rows}}
 {{$b := .Branch}}{{$c := .Latest}}
 <tr{{if .Pending}} data-pending{{end}}>
-  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}</td>
+  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}{{if fromImage $b}} <span class="tag" title="pulled from its registry, a tag of an image watched">image</span>{{end}}</td>
   <td class="checked">
     {{- if not $c}}<span class="muted">never</span>
     {{- else if inprogress $c}}<span class="progress">in progress</span>
@@ -191,6 +245,8 @@
           >{{if $b.Disabled}}Enable{{else}}Disable{{end}}</button>
         <button class="notify" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Notifications</button>
+        {{if and (fromImage $b) $.WatchesImages}}<button class="image-watch" type="button" role="menuitem" tabindex="-1"
+          data-repository="{{$b.Repository}}">Image watch</button>{{end}}
         <button class="delete destructive" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
       </span>
