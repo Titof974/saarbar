@@ -63,6 +63,12 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/machines/{repository}/{branch}/script", "The script a machine reports with, its token written in.  The machine's token alone lets it in."},
 		{"POST /v1/machines/{repository}/{branch}/report", "What the script sends, the machine's operating system and packages, which becomes the SBOM it is checked from; waits for the check.  The machine's token alone lets it in, and Accept: text/plain answers in words."},
 	}},
+	{"Container images", []Route{
+		{"GET /v1/images", "The images watched in the projects the caller sees, each with the tags it follows as branches."},
+		{"GET /v1/images/{name}", "One of them."},
+		{"PUT /v1/images/{name}", "Watches an image under a name, or changes its watch, {\"image\", \"mode\": all, pattern, tag or digest, \"pattern\", \"platform\", \"project\", \"notify\", \"google_chat\"}, and reads its tags at once.  Answers 201 for a watch made."},
+		{"DELETE /v1/images/{name}", "Stops watching it: its branches go, with everything recorded against them."},
+	}},
 	{"Notifications", []Route{
 		{"GET /v1/vulns/{repository}/{branch}/notify", "The targets a branch notifies, a webhook by its label, never its address."},
 		{"PUT /v1/vulns/{repository}/{branch}/notify", "Replaces the e-mail addresses it notifies."},
@@ -169,6 +175,9 @@ var apiRoutes = []RouteGroup{
 		{"PUT /v1/settings/webhooks/incoming/{forge}", "Reads the deliveries of github, gitlab or gitea, {\"events\": [push, pull_request], \"new_secret\"}: the first time, or with new_secret, the answer holds the secret to give the forge, the only one that does."},
 		{"DELETE /v1/settings/webhooks/incoming/{forge}", "No longer reads them."},
 		{"PUT /v1/settings/webhooks/outgoing", "Sets where the webhook targets may post, {\"hosts\", \"secret\": keep, new or none}, in place of config.yaml's webhooks: a new secret is answered once."},
+		{"GET /v1/settings/registries", "The logins container registries are read with, never a secret: an admin's."},
+		{"PUT /v1/settings/registries/{host}", "Keeps the login of a registry, {\"username\", \"secret\"}, once the registry took it; a secret left out keeps the one kept."},
+		{"DELETE /v1/settings/registries/{host}", "Removes it: the registry's images are read anonymously."},
 		{"GET /v1/settings/repositories", "The repositories added by hand, on any git host, with their public keys and host keys, never a secret: an admin's."},
 		{"POST /v1/settings/repositories", "Adds one, {\"address\", \"method\": ssh, token or password, \"host\": github, gitlab, gitea or forgejo, \"username\", \"secret\", \"name\", \"project\"}.  Over SSH it answers the public key to give the host; over HTTPS it checks the credentials first and answers the branches.  Answers 201."},
 		{"POST /v1/settings/repositories/{name}/connect", "Checks that the server reaches it, keeping an SSH host's keys at the first contact, and answers its branches."},

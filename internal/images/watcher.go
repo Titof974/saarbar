@@ -1,0 +1,202 @@
+package images
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/canarytech-io/saarbar/internal/periodic"
+	"github.com/canarytech-io/saarbar/internal/registry"
+	"github.com/canarytech-io/saarbar/internal/store"
+)
+
+// DefaultPeriod is how often the registries' tags are read.
+const DefaultPeriod = 15 * time.Minute
+
+// MaxSize is the most an image's blobs may weigh, compressed, for the server to pull it.
+const MaxSize int64 = 8 << 30
+
+// Watcher reads the tags of the images watched, and pulls the image a branch names.
+type Watcher struct {
+	Store    *store.Store
+	Registry *registry.Client
+	Period   time.Duration
+	// Dir holds the images pulled, one per branch, kept while its digest is the one its tag
+	// points to.
+	Dir string
+	Log *slog.Logger
+}
+
+// Run reads every watch's tags at once, then on every period, until the context ends.
+func (w *Watcher) Run(ctx context.Context) {
+	periodic.Run(ctx, w.Period, func() {
+		if err := w.ListAll(ctx); err != nil && ctx.Err() == nil {
+			w.Log.Error("image watch", "err", err)
+		}
+	})
+}
+
+// ListAll reads the tags of every image watched, each whatever the others did, then drops
+// the images pulled for a branch that is gone.
+func (w *Watcher) ListAll(ctx context.Context) error {
+	watches, err := w.Store.ImageWatches(store.Everywhere)
+	if err != nil {
+		return err
+	}
+	for _, watch := range watches {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, _, err := w.List(ctx, watch); err != nil {
+			return err
+		}
+	}
+	return w.prune()
+}
+
+// List reads the tags of one image watched, and gives the watch a branch per tag it follows,
+// deleting those of the tags it no longer follows.  A registry that could not be read is
+// recorded on the watch and changes no branch; only a failure of the store is returned.
+func (w *Watcher) List(ctx context.Context, watch store.ImageWatch) (added, removed []string, err error) {
+	listing := w.listing(ctx, watch)
+	if listing.Error != "" {
+		w.Log.Warn("reading an image's tags", "repository", watch.Repository, "image", watch.Reference, "err", listing.Error)
+	}
+	added, removed, err = w.Store.SetImageBranches(watch.RepositoryID, listing)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(added) > 0 || len(removed) > 0 {
+		w.Log.Info("image tags followed", "repository", watch.Repository, "image", watch.Reference,
+			"added", added, "removed", removed)
+	}
+	return added, removed, nil
+}
+
+func (w *Watcher) listing(ctx context.Context, watch store.ImageWatch) store.Listing {
+	ref, err := registry.Parse(watch.Reference)
+	if err != nil {
+		return store.Listing{Error: err.Error()}
+	}
+	switch watch.Mode {
+	case store.WatchTag, store.WatchDigest:
+		// One version is followed: the registry has only to hold it.
+		if _, err := w.Registry.Digest(ctx, ref.At(watch.Pattern)); err != nil {
+			return store.Listing{Error: err.Error()}
+		}
+		return store.Listing{Branches: []string{watch.Pattern}}
+	}
+	tags, truncated, err := w.Registry.Tags(ctx, ref)
+	if err != nil {
+		return store.Listing{Error: err.Error()}
+	}
+	followed, note, err := Select(watch, tags, truncated)
+	if err != nil {
+		return store.Listing{Error: err.Error()}
+	}
+	if len(followed) == 0 && note == "" {
+		note = fmt.Sprintf("none of the %d tags the registry lists matches", len(tags))
+	}
+	return store.Listing{Branches: followed, Note: note}
+}
+
+// Pulled is an image pulled for a branch's check.
+type Pulled struct {
+	// Archive is the image as the tarball `docker save` makes.
+	Archive string
+	// Digest is what the branch's tag points to, or the branch's digest.
+	Digest string
+	// Tag is the branch's tag, empty for a digest.
+	Tag string
+}
+
+// Pull pulls the image a branch of an image watched names, for its platform, unless the
+// image pulled for it before is still the one its tag points to.
+func (w *Watcher) Pull(ctx context.Context, b store.Branch) (Pulled, error) {
+	watch, err := w.Store.ImageWatchNamed(b.Repository)
+	if errors.Is(err, store.ErrNotFound) {
+		return Pulled{}, fmt.Errorf("%s is no longer an image watched", b.Repository)
+	}
+	if err != nil {
+		return Pulled{}, err
+	}
+	ref, err := registry.Parse(watch.Reference)
+	if err != nil {
+		return Pulled{}, err
+	}
+	ref = ref.At(b.Name)
+	platform, err := registry.ParsePlatform(watch.Platform)
+	if err != nil {
+		return Pulled{}, err
+	}
+	digest, err := w.Registry.Digest(ctx, ref)
+	if err != nil {
+		return Pulled{}, err
+	}
+	dir := filepath.Join(w.Dir, strconv.FormatInt(b.ID, 10))
+	// The platform is in the name: an image read for another before is another image.
+	name := strings.TrimPrefix(digest, "sha256:") + "-" + strings.ReplaceAll(platform.String(), "/", "-") + ".tar"
+	pulled := Pulled{Archive: filepath.Join(dir, name), Digest: digest, Tag: ref.Tag}
+	if _, err := os.Stat(pulled.Archive); err == nil {
+		return pulled, nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return Pulled{}, err
+	}
+	// What the tag pointed to before is of no further use.
+	if old, err := os.ReadDir(dir); err == nil {
+		for _, e := range old {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+	// Read by the digest found, so that the image pulled is the one the revision names even
+	// if the tag moves meanwhile.
+	im, err := w.Registry.Resolve(ctx, ref.At(digest), platform)
+	if err != nil {
+		return Pulled{}, err
+	}
+	im.Reference = ref
+	if err := w.Registry.Pull(ctx, im, pulled.Archive, MaxSize); err != nil {
+		return Pulled{}, err
+	}
+	return pulled, nil
+}
+
+// prune drops the images pulled for branches that no longer exist.
+func (w *Watcher) prune() error {
+	entries, err := os.ReadDir(w.Dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	watches, err := w.Store.ImageWatches(store.Everywhere)
+	if err != nil {
+		return err
+	}
+	keep := map[string]bool{}
+	for _, watch := range watches {
+		for _, name := range watch.Branches {
+			b, err := w.Store.FindBranch(watch.Repository, name)
+			if err != nil {
+				return err
+			}
+			keep[strconv.FormatInt(b.ID, 10)] = true
+		}
+	}
+	for _, e := range entries {
+		if !keep[e.Name()] {
+			if err := os.RemoveAll(filepath.Join(w.Dir, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

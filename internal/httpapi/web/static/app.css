@@ -1285,6 +1285,8 @@ td.threat .summary { margin-top: .2rem; }
 }
 .modal .field :where(input:not([type="checkbox"], [type="file"]), textarea) { margin-bottom: .65rem; }
 .modal .field textarea { resize: vertical; }
+/* A switch in a dialog sits under its label, as a field does, and wraps on a phone. */
+.modal .field > .segmented { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: .25rem 0 .65rem; }
 .modal .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
 .modal form[method="dialog"] { display: flex; justify-content: flex-end; }
 /* A field whose list is being read shows a spinner at the right end of its input. */

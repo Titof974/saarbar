@@ -260,6 +260,14 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
+	if s.Logins != nil {
+		logins, err := s.Store.RegistryLogins()
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		view.Registries = &registrySettingsView{Encryption: s.Logins.Sealer != nil, Logins: logins}
+	}
 	if s.Webhooks != nil {
 		overview, err := s.Webhooks.Overview()
 		if err != nil {
@@ -335,6 +343,8 @@ type settingsView struct {
 	// Repositories is the section of the repositories added by hand, nil where the server
 	// adds none.
 	Repositories *repositorySettingsView
+	// Registries is the section of the registries' logins, nil where the server keeps none.
+	Registries *registrySettingsView
 	// Webhooks is the section of the webhooks, nil where the server keeps none; Origin is
 	// the address a forge delivers to, before the path.
 	Webhooks *webhooks.Overview
@@ -343,6 +353,13 @@ type settingsView struct {
 	// call, none where the server was started without the list.
 	Connect connectView
 	Tools   []MCPTool
+}
+
+// registrySettingsView is the settings page's section of the logins registries are read
+// with.  Encryption says whether the server has a secret key, without which it keeps none.
+type registrySettingsView struct {
+	Encryption bool
+	Logins     []store.RegistryLogin
 }
 
 type providerView struct {

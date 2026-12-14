@@ -213,6 +213,12 @@ applyFolds();
       openNotifier(notifies);
       return;
     }
+    const watched = e.target.closest("button.image-watch");
+    if (watched) {
+      closeMenus(null);
+      imageWatch?.edit(watched.dataset.repository);
+      return;
+    }
     const remove = e.target.closest("button.delete");
     if (!remove) return;
     closeMenus(null);
@@ -758,6 +764,163 @@ function addingDialog(dialog, prefix, to, landedTo) {
       send.textContent = "Upload";
     }
   });
+})();
+
+// Watching a container image: which of its tags are followed, read from the registry as soon
+// as the watch is saved, the answer saying what it found.  From a branch's menu, the dialog
+// shows the watch of its image, to change or to stop.
+const imageWatch = (() => {
+  const dialog = document.getElementById("image-watcher");
+  if (!dialog) return null;
+  const $ = (id) => document.getElementById(id);
+  const [reference, name, pattern, platform, notify, chat, error, send, stop, title, modes, note] = ["image-reference",
+    "image-name", "image-pattern", "image-platform", "image-notify", "image-chat", "image-error", "image-send",
+    "image-stop", "image-title", "image-modes", "image-mode-note"].map($);
+  const projectField = $("image-project").closest(".project-field");
+  const row = addingDialog(dialog, "image", "Watch an image in", "Watched in");
+  const say = (message) => { error.textContent = message; error.hidden = !message; };
+  const kinds = {
+    all: {label: "", note: "Every tag the registry lists, the 50 highest versions at most.  An image tagged by " +
+      "each commit is better followed by a pattern."},
+    pattern: {label: "Regular expression", placeholder: "^1\\.27\\.", note: "The tags the expression matches, " +
+      "the 50 highest versions at most, followed as they are pushed and dropped as they go."},
+    tag: {label: "Tag", placeholder: "stable", note: "One tag, wherever it is moved: each check reads the image " +
+      "it points to then."},
+    digest: {label: "Digest", placeholder: "sha256:…", note: "One image, which never changes: its checks follow " +
+      "the advisories alone."},
+  };
+  let mode = "pattern";
+  let editing = null; // the name of the watch shown, null for a new one
+  let named = false;  // whether the reader typed the name, which then no longer follows the image
+  const choose = (m) => {
+    mode = m;
+    for (const b of modes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+    $("image-pattern-field").hidden = m === "all";
+    $("image-pattern-label").textContent = kinds[m].label;
+    pattern.placeholder = kinds[m].placeholder ?? "";
+    note.textContent = kinds[m].note;
+  };
+  modes.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-mode]");
+    if (b) choose(b.dataset.mode);
+  });
+  name.addEventListener("input", () => { named = name.value !== ""; });
+  // The name follows the image's last part, as nginx for docker.io/library/nginx:1.27.
+  reference.addEventListener("input", () => {
+    if (named || editing) return;
+    const last = reference.value.trim().split("/").pop().split("@")[0].split(":")[0];
+    name.value = last.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "");
+  });
+  const lines = (field) => field.value.split("\n").map((l) => l.trim()).filter(Boolean);
+  const reset = () => {
+    editing = null;
+    named = false;
+    for (const field of [reference, name, pattern, notify, chat]) field.value = "";
+    platform.value = "linux/amd64";
+    reference.readOnly = name.readOnly = false;
+    stop.hidden = true;
+    send.textContent = "Watch";
+    projectField.hidden = $("image-project").options.length < 2;
+    choose("pattern");
+    say("");
+  };
+  const open = (button) => {
+    reset();
+    row.opening(button);
+    dialog.showModal();
+  };
+  $("image-open").addEventListener("click", () => open(null));
+  // One listener on the list, so a row the refresh replaced keeps working.
+  $("list").addEventListener("click", (e) => {
+    const button = e.target.closest('button.row-add[data-open="image"]');
+    if (button) open(button);
+  });
+  $("image-cancel").addEventListener("click", () => dialog.close());
+
+  send.addEventListener("click", async () => {
+    const n = name.value.trim(), image = reference.value.trim();
+    if (!image || !n) {
+      say("Name the image, and what the dashboard calls it.");
+      return;
+    }
+    if (mode !== "all" && !pattern.value.trim()) {
+      say(`Give the ${kinds[mode].label.toLowerCase()}.`);
+      return;
+    }
+    const back = busy(send, "reading the tags…");
+    say("");
+    try {
+      await row.settled();
+      const project = $("image-project").value;
+      const body = {image, mode, pattern: pattern.value.trim(), platform: platform.value.trim(),
+        notify: lines(notify), google_chat: lines(chat)};
+      if (!editing) body.project = project;
+      const said = await apiCall("PUT", `/v1/images/${encodeURIComponent(n)}`, body);
+      back();
+      // The watch is kept even when the registry could not be read, or it follows no tag; the
+      // dialog says why, and closing it shows the watch on the dashboard.
+      const kept = said.image;
+      if (kept.list_error || kept.branches.length === 0) {
+        editing = n;
+        name.readOnly = true;
+        send.textContent = "Save";
+        say(kept.list_error
+          ? `Kept, but the registry's tags could not be read: ${kept.list_error}.  The next reading, within a quarter of an hour, tries again.`
+          : `Kept, but it follows no tag yet: ${kept.list_note || "the registry lists none"}.`);
+        dialog.addEventListener("close", () => location.reload(), {once: true});
+        return;
+      }
+      row.succeeded(said, project, `The image ${n}`, () => location.reload());
+    } catch (err) {
+      back();
+      say(err.message);
+    }
+  });
+
+  stop.addEventListener("click", async () => {
+    const n = editing;
+    if (!await confirmAction({title: ["Stop watching ", {name: n}, "?"],
+      detail: "Its branches go, with the whole check history of each.  This cannot be undone.",
+      action: "Stop watching"})) return;
+    const back = busy(stop);
+    try {
+      await apiCall("DELETE", `/v1/images/${encodeURIComponent(n)}`);
+    } catch (err) {
+      back();
+      say(err.message);
+      return;
+    }
+    location.reload();
+  });
+
+  return {
+    // Shows the watch of an image, to change or to stop.
+    async edit(n) {
+      let watch;
+      try {
+        watch = await apiCall("GET", `/v1/images/${encodeURIComponent(n)}`);
+      } catch (err) {
+        notice(`Cannot read the watch of ${n}: ${err.message}`);
+        return;
+      }
+      open(null);
+      editing = n;
+      title.textContent = `The watch of ${n}`;
+      reference.value = watch.image;
+      name.value = n;
+      name.readOnly = true;
+      pattern.value = watch.pattern ?? "";
+      platform.value = watch.platform;
+      notify.value = watch.targets.filter((t) => t.medium === "email").map((t) => t.address).join("\n");
+      chat.value = watch.targets.filter((t) => t.medium === "google_chat").map((t) => t.address).join("\n");
+      projectField.hidden = true;
+      stop.hidden = false;
+      send.textContent = "Save";
+      choose(watch.mode);
+      const read = watch.list_error ? `The last reading failed: ${watch.list_error}.` : watch.list_note ?? "";
+      if (read) note.textContent = `${note.textContent}  ${read}`;
+    },
+  };
 })();
 
 // One project among the choices.

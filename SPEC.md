@@ -1485,6 +1485,12 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `PUT /v1/settings/webhooks/incoming/<forge>`        | Read a forge's deliveries.  Admin.                 |
 | `DELETE /v1/settings/webhooks/incoming/<forge>`     | Stop reading them.  Admin.                         |
 | `PUT /v1/settings/webhooks/outgoing`                | Where the webhook targets may post.  Admin.        |
+| `GET /v1/settings/registries`                       | The registries' logins, no secret.  Admin.         |
+| `PUT /v1/settings/registries/<host>`                | Keep a registry's login, once it took it.  Admin.  |
+| `DELETE /v1/settings/registries/<host>`             | Remove it.  Admin.                                 |
+| `GET /v1/images[/<name>]`                           | The images watched, or one.  See [Watched images](#watched-images). |
+| `PUT /v1/images/<name>`                             | Watch an image, or change its watch.  201 when new. |
+| `DELETE /v1/images/<name>`                          | Stop watching it, its branches going with it.      |
 | `GET /v1/vulns/<repository>/<branch>/checks`        | History, most recent first.  Paged.                |
 | `GET /v1/vulns/<repository>/<branch>/checks/latest` | Result of the most recent check.                   |
 | `GET /v1/vulns/<repository>/<branch>/checks/<id>`   | Result of one check.                               |
@@ -1552,8 +1558,8 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /healthz`                                      | Liveness, and the version of the running build.    |
 | `GET /metrics`                                      | Prometheus metrics.  See [Metrics](#metrics).      |
 
-The listings take `source=dashboard`, `source=request` or `source=sbom` to show one kind of
-branch, `source=monitored` for every one but a request's, and all of them when it is absent.
+The listings take `source=dashboard`, `source=request`, `source=sbom` or `source=image` to show
+one kind of branch, `source=monitored` for every one but a request's, and all of them when it is absent.
 
 `GET /v1/inventory` searches the inventory.  `package` is required; `contains=true` matches
 any name holding it; `ecosystem`, `introduced` and `fixed` narrow the answer as described
@@ -1955,13 +1961,14 @@ of what the reader may see.
 The global dashboard opens on the overview: the threats affecting the branches by severity,
 and tiles for what is known exploited, of high maturity, under an open alert, not triaged
 and told by articles alone, each a link to those threats.  A control beside it uploads an
-SBOM.  The monitored branches follow, in a card per project with what is unassigned last,
+SBOM, and another, for those holding `branches` somewhere, watches a container image (see
+[Watched images](#watched-images)).  The monitored branches follow, in a card per project with what is unassigned last,
 each card heading the findings of its branches added up, or, with `one list`, in one table.
 A card folds, and stays folded in that browser, until its project is opened on its own, as
 from the sidebar, which unfolds it.  A card's heading carries two controls for
 a reader who may use them, each in the HTML only then: one adds a branch, for those holding
-`branches` where an organization is configured, and one uploads an SBOM, for those holding
-`sbom`.  The heading of what is in no project, an owner's or an admin's, carries them too, and
+`branches` where an organization is configured, one watches an image, for those holding
+`branches`, and one uploads an SBOM, for those holding `sbom`.  The heading of what is in no project, an owner's or an admin's, carries them too, and
 adds to no project.  Each opens the same dialog as the control at the top of the page, starting
 on that project and naming it in its heading, which follows a later change of the choice.
 Closing it puts the choice back.  When the answer says that what was added landed in another
@@ -2143,6 +2150,75 @@ repository, its branches and what was recorded against them, its key or credenti
 checkouts, answering 204.  Every route is an admin's alone: the keys and credentials reach
 other systems.  A repository added by hand outlives its last branch, keeping its key, and goes
 only when removed.  Every change is in the audit log, with who made it and never a secret.
+
+## Watched images
+
+A container image is watched from its registry: **watch image** on the dashboard, or the same
+button on a project's row, for those holding `branches`, or `PUT /v1/images/<name>`.  A watch
+names the image without a tag, as `nginx`, `ghcr.io/team/api` or
+`registry.example.org:5000/team/api`, read as docker reads it, an image of Docker Hub's
+library under `library/`; the name the dashboard shows it under, at most 100 letters, digits,
+`.`, `_` and `-`, unique among the repositories and the SBOM subjects; the platform a
+multi-platform image is read for, `linux/amd64` unless another, as `linux/arm64`, is given;
+and which tags it follows:
+
+- `all`, every tag the registry lists;
+- `pattern`, the tags a regular expression matches, in Go's syntax, as `^1\.27\.`;
+- `tag`, one tag, wherever it is moved;
+- `digest`, one image by its `sha256:` digest, which never changes.
+
+An image named with a tag or a digest and no mode follows that one.  A watch of every tag or
+of a pattern follows the 50 highest versions at most, the tags compared with their runs of
+digits as numbers, and says how many it left out; a registry listing more than 10,000 tags is
+read only that far.
+
+A watch makes a repository with no address, in the project the request names, or the
+caller's only one: its branches, of source `image`, are the tags it follows, or its digest.
+The registry's tags are read when the watch is made or changed, the answer saying what they
+gave, then every 15 minutes: a tag followed that has no branch is given one, with the
+addresses and Google Chat webhooks the watch names, and the branch of a tag no longer followed,
+gone from the registry or no longer matching, is deleted with everything recorded against
+it.  A reading that fails changes no branch, and the watch says why: an image, a tag or a
+digest the registry does not hold, a login it refused.  A branch disabled stays disabled; one
+deleted comes back at the next reading while the watch follows its tag.  An image's
+branches are listed under **images** among the kinds of branch, each marked **image**, and the
+menu of each opens its watch, to change or to stop.
+
+A branch is then a branch like another: checked on the default period, its packages matched
+by the advisory, article and exploitation watches, its threats triaged, its targets notified.
+A check asks the registry which digest the tag points to, by a `HEAD` that Docker Hub does not
+count against its limit on pulls, and pulls the image for the platform unless the one pulled
+before is still it: its configuration and its layers, each held to its digest, written as
+the tarball `docker save` makes, beside the checkouts in the working directory, one per
+branch.  The scanner reads it with `scan image --archive`, which finds the distribution's
+packages, Alpine's, Debian's, Red Hat's and others', and those of the languages' manifests
+and binaries.  No Docker daemon is needed.  The revision checked is the digest the tag points
+to, an index's for a multi-platform image, and its tag the tag.  An image whose blobs weigh
+more than 8 GiB, compressed, is not pulled, and the check fails saying so; so does an image in
+which the scanner finds no package it knows.  A finding's file is the image's own, as
+`/lib/apk/db/installed`.
+
+A registry is reached over HTTPS alone.  It is read anonymously, unless a login is kept for
+its host: an admin keeps one on the settings page's **registries** tab, a user and a password
+or a token, `docker.io` for Docker Hub.  The registry is asked for a token with it before it
+is kept, and one it refuses is answered 422, saying what it said.  The secret is sealed under
+the server's secret key, as a repository's credentials are, and without one keeping a login is
+refused with 409; it is never answered, logged or recorded, and the tab shows its last four
+characters, when it is at least sixteen long.  A changed login left without a secret keeps the
+one kept.  The login goes to the registry's token service, or to the registry itself where it
+asks for Basic authentication, and never to the host a layer is redirected to.
+
+`GET /v1/images` answers the watches in the projects the caller sees, each with `image`,
+`mode`, `pattern`, `platform`, `targets`, `branches`, and how the last reading went:
+`listed_at`, `list_error` and `list_note`.  `PUT /v1/images/<name>` takes `{"image", "mode",
+"pattern", "platform", "project", "notify", "google_chat"}` and answers 201 with the watch,
+in `image`, and `project`, when it made it, 200 when it changed it; 400 for anything refused,
+409 for a name a git repository or an SBOM subject holds.  A watch held is changed by those
+holding `branches` on its project, whichever project the request names; the targets changed
+are given to the branches added from then on.  `DELETE /v1/images/<name>` stops the watch,
+answering 204.  `GET /v1/settings/registries`, `PUT` and `DELETE
+/v1/settings/registries/<host>`, `{"username", "secret"}`, are an admin's.  Every change is in
+the audit log, kind `images` or `registries`, with who made it and never a secret.
 
 ## Checks
 

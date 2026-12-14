@@ -1,6 +1,6 @@
-# Checks, SBOMs and VEX
+# Checks, images, SBOMs and VEX
 
-What a check reads and reports, how a pipeline asks for one, how a forge's webhook does, how an image is monitored from its SBOM, how a finding is suppressed, and how Dependency-Track is read.
+What a check reads and reports, how a pipeline asks for one, how a forge's webhook does, how a container image is watched from its registry or monitored from its SBOM, how a machine reports its packages, how a finding is suppressed, and how Dependency-Track is read.
 
 ## Asking for a check
 
@@ -127,6 +127,41 @@ from the row under them.  A check reads each package's licences from deps.dev, w
 check's SBOM then carries; `scanner_licenses: false` in the configuration turns that off for a
 server that may not reach deps.dev, and a check made while deps.dev is out of reach succeeds
 without them.
+
+### Watching a container image
+
+A container image is pulled from its registry and scanned, with no Docker daemon: **watch
+image** on the dashboard, or the same button on a project's row, for whoever may add branches
+there.  Name the image without a tag, `nginx`, `ghcr.io/team/api` or
+`registry.example.org:5000/team/api`, the name the dashboard shows it under, and which tags
+to follow:
+
+| Tags followed | Follows | Example |
+|---|---|---|
+| every tag | each tag the registry lists, the 50 highest versions | a small image tagged by release |
+| matching | the tags a regular expression matches, the 50 highest | `^1\.27\.`, `-alpine$` |
+| one tag | one tag, wherever it is moved | `stable`, `latest` |
+| one digest | one image, which never changes | `sha256:51b6…` |
+
+Each tag followed is a branch, marked **image** and listed under **images**: checked on the
+default period, matched by every watch, notified like a branch.  The registry's tags are read
+when the watch is saved and every quarter of an hour: a tag pushed that the watch follows
+becomes a branch, and one deleted, or no longer matching, goes with its history.  A check asks
+which image the tag points to, and pulls it again only when it moved; its revision is the
+image's digest.  A multi-platform image is read for `linux/amd64` unless the watch names
+another platform, as `linux/arm64`.  The branch's menu opens the watch, to change or to stop.
+
+```sh
+curl -sf -X PUT -H "Authorization: Bearer $SAARBAR_PERSONAL_TOKEN" -H "Content-Type: application/json" \
+  -d '{"image": "ghcr.io/team/api", "mode": "pattern", "pattern": "^2\\.", "project": "shop"}' \
+  https://saarbar.example.org/v1/images/api
+```
+
+A private registry needs a login, which an admin keeps on the settings page's **registries**
+tab: the registry's host, `docker.io` for Docker Hub, a user, and a password or a token that
+may only read.  The registry has to take it before it is kept, sealed under the server's
+secret key.  A login for Docker Hub also raises its limit on pulls, which an anonymous server
+shares with everything else behind its address.
 
 ### Monitoring an SBOM
 

@@ -49,7 +49,8 @@ var ErrNotSBOMSubject = errors.New("not an SBOM subject")
 
 // EnsureSBOMBranch returns the SBOM subject a repository and branch name, creating either
 // when absent, a repository created in the project given.  The repository of one has no
-// address; a repository git clones, or a branch of another source, is refused.
+// address; a repository git clones, an image watched, or a branch of another source, is
+// refused.
 func (s *Store) EnsureSBOMBranch(project int64, repository, branch string) (Branch, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -83,11 +84,14 @@ func (s *Store) EnsureSBOMBranch(project int64, repository, branch string) (Bran
 }
 
 // sbomRepository returns the id of the repository an SBOM subject's branches belong to,
-// creating it in the project given when absent.  A repository git clones is refused.
+// creating it in the project given when absent.  A repository git clones is refused, and so
+// is an image watched, whose branches are its tags: neither an upload nor a machine is one.
 func sbomRepository(tx *sql.Tx, project int64, repository string) (int64, error) {
 	var repositoryID int64
 	var address string
-	err := tx.QueryRow(`SELECT id, repo_url FROM repository WHERE name = ?`, repository).Scan(&repositoryID, &address)
+	var image bool
+	err := tx.QueryRow(`SELECT id, repo_url, EXISTS (SELECT 1 FROM image_watch WHERE repository_id = repository.id)
+		FROM repository WHERE name = ?`, repository).Scan(&repositoryID, &address, &image)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		res, err := tx.Exec(`INSERT INTO repository (name, repo_url, project_id) VALUES (?, '', ?)`, repository, project)
@@ -99,6 +103,8 @@ func sbomRepository(tx *sql.Tx, project int64, repository string) (int64, error)
 		return 0, err
 	case address != "":
 		return 0, fmt.Errorf("%s: %w: it is the git repository at %s", repository, ErrNotSBOMSubject, address)
+	case image:
+		return 0, fmt.Errorf("%s: %w: it is an image watched", repository, ErrNotSBOMSubject)
 	}
 	return repositoryID, nil
 }
