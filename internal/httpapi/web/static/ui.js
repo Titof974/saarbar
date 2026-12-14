@@ -1,5 +1,6 @@
 // What every page's script does alike, defined once: build an element, ask the API, show that
-// a button is at work, ask before an action that cannot be taken back, and switch tabs.  It is
+// a button is at work, ask before an action that cannot be taken back, copy a block of code,
+// and switch tabs.  It is
 // loaded before layout.js and the page's own script, so each of them may use it.
 
 // make builds an element: its attributes, "class" and "text" among them, then its children,
@@ -31,6 +32,22 @@ function makeSvg(tag, attrs = {}, text) {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
   if (text !== undefined) n.textContent = text;
   return n;
+}
+
+// copyable gives a block of code, a .code holding its pre, the button over its corner that
+// copies what the pre holds when pressed, whatever it holds by then.
+function copyable(block) {
+  const button = make("button", {type: "button", class: "btn copy", text: "copy"});
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(block.querySelector("pre").textContent);
+      button.textContent = "copied";
+    } catch {
+      button.textContent = "not copied";
+    }
+    setTimeout(() => { button.textContent = "copy"; }, 1500);
+  });
+  block.append(button);
 }
 
 // notice says what went wrong, or what the reader should know, in the page's own dialog,

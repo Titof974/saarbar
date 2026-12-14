@@ -249,7 +249,7 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 	if !s.adminOnly(w, r) {
 		return
 	}
-	view := settingsView{pageHead: s.pageHead()}
+	view := settingsView{pageHead: s.pageHead(), Origin: origin(r), Connect: s.connectView(r), Tools: s.MCPTools}
 	articles, err := s.articleSettings()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
@@ -266,7 +266,7 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 			s.fail(w, http.StatusInternalServerError, err)
 			return
 		}
-		view.Webhooks, view.Origin = &overview, origin(r)
+		view.Webhooks = &overview
 	}
 	if s.Models == nil {
 		view.Warning = "This server keeps no model settings."
@@ -339,6 +339,10 @@ type settingsView struct {
 	// the address a forge delivers to, before the path.
 	Webhooks *webhooks.Overview
 	Origin   string
+	// Connect is the MCP tab's tokens and commands, and Tools what an agent connected may
+	// call, none where the server was started without the list.
+	Connect connectView
+	Tools   []MCPTool
 }
 
 type providerView struct {

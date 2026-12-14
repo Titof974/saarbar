@@ -1,12 +1,14 @@
 {{template "head" page "settings" .Timezone .Warning}}
 <p class="page-intro">The repositories added by hand, on any git host, the models the server asks and the
-providers that serve them, local or not, the article watch, and the webhooks.  A change applies at once, without a
-restart.  Every change is in the audit log, with who made it.</p>
+providers that serve them, local or not, the article watch, the webhooks, and the tokens a coding agent connects to
+the MCP server with.  A change applies at once, without a restart.  Every change is in the audit log, with who made
+it.</p>
 <nav class="page-tabs branch-tabs settings-tabs" role="tablist" aria-label="the settings">
   {{if .Repositories}}<button type="button" role="tab" data-tab="repositories" aria-selected="false">repositories</button>{{end}}
   <button type="button" role="tab" data-tab="models" aria-selected="false">models</button>
   {{if .Articles}}<button type="button" role="tab" data-tab="articles" aria-selected="false">articles</button>{{end}}
   {{if .Webhooks}}<button type="button" role="tab" data-tab="webhooks" aria-selected="false">webhooks</button>{{end}}
+  <button type="button" role="tab" data-tab="mcp" aria-selected="false">MCP</button>
 </nav>
 {{with .Repositories}}
 <section class="access-section" id="repositories" data-panel="repositories" role="tabpanel">
@@ -281,6 +283,26 @@ secret, <code>X-Saarbar-Signature</code> is <code>sha256=</code> and the HMAC-SH
   </div>
 </dialog>
 {{end}}
+<section class="access-section mcp-settings" id="mcp" data-panel="mcp" role="tabpanel">
+<h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9l3 3-3 3M13 15h3"/></svg>Connect a coding agent</h2>
+<div class="inset">{{template "mcp-connect" .Connect}}</div>
+<h3 class="sub-title">What an agent may call <span class="muted">with what you may do, no more</span></h3>
+{{with .Tools}}
+<div class="wrap inset routes">
+  {{range .}}
+  <div class="tool">
+    <h4><code>{{.Name}}</code> {{if .ReadOnly}}<span class="tool-kind">reads</span>{{else}}<span class="tool-kind acts">acts</span>{{end}}</h4>
+    <p>{{.Description}}</p>
+  </div>
+  {{end}}
+</div>
+{{else}}
+<p class="muted inset">This server was started without the list of tools.</p>
+{{end}}
+<p class="muted inset">Each tool's parameters, <code>saarbar mcp</code> for a client that starts its servers itself, and
+the Claude Code skills built on these tools are on <a href="/api#mcp">the API page</a>.  Your tokens are yours alone:
+another admin sees and revokes only theirs.</p>
+</section>
 {{if .Articles}}
 <dialog id="source-catalog" class="modal wide" aria-labelledby="source-catalog-title">
   <h2 id="source-catalog-title">Take sources from the catalog</h2>
@@ -361,6 +383,7 @@ secret, <code>X-Saarbar-Signature</code> is <code>sha256=</code> and the HMAC-SH
   </div>
 </dialog>
 {{end}}
+<script defer src="/static/connect.js"></script>
 <script defer src="/static/settings.js"></script>
 {{template "foot"}}
 {{define "fallback-row"}}<tr class="model-fallback" data-task="{{.Task}}">

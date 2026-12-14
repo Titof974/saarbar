@@ -219,6 +219,61 @@ func TestAServerWithoutSettings(t *testing.T) {
 	if res.StatusCode != 200 || !strings.Contains(string(raw), "keeps no model settings") {
 		t.Errorf("the page = %d", res.StatusCode)
 	}
+	// The MCP tab is there all the same: connecting an agent needs no model.
+	for _, want := range []string{`data-tab="mcp"`, `id="token-form"`, "started without the list of tools"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("the page of a server without settings lacks %s", want)
+		}
+	}
+}
+
+// The settings' MCP tab offers an admin signed in the tokens a coding agent connects with,
+// and what the agent may call; an admin who came by the server's token is told to sign in.
+func TestTheSettingsConnectAnAgent(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	who := &signer{store: s}
+	srv := &Server{Store: s, Trigger: &trigger{}, DefaultPeriod: time.Hour, Timezone: "UTC", Token: token,
+		Owners: []string{owner}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		MCPTools: []MCPTool{
+			{Name: "check", Description: "Has the saarbar server check a branch."},
+			{Name: "findings", Description: "Returns the latest check of a branch.", ReadOnly: true},
+		}}
+	public := who.serve(t, srv)
+	main := httptest.NewServer(srv.Handler())
+	t.Cleanup(main.Close)
+
+	who.user = as(owner)
+	code, page := tokenWorld{}.call(t, public, "GET", "/settings", "", "")
+	who.user = nil
+	if code != http.StatusOK {
+		t.Fatalf("GET /settings = %d", code)
+	}
+	for _, want := range []string{
+		`<button type="button" role="tab" data-tab="mcp" aria-selected="false">MCP</button>`,
+		`<section class="access-section mcp-settings" id="mcp" data-panel="mcp" role="tabpanel">`,
+		`<form class="form-inline token-form" id="token-form">`, `<code id="connect-claude">`, `<tbody id="tokens">`,
+		`<code><span class="origin">http`, `</span>/mcp</code>`,
+		`<code>findings</code> <span class="tool-kind">reads</span>`,
+		`<code>check</code> <span class="tool-kind acts">acts</span>`,
+		`<a href="/api#mcp">`,
+		`<script defer src="/static/connect.js"></script>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the settings lack %s", want)
+		}
+	}
+	if found := inlineCode(page); len(found) > 0 {
+		t.Errorf("the settings hold %v", found)
+	}
+
+	code, page = tokenWorld{}.call(t, main, "GET", "/settings", token, "")
+	if code != http.StatusOK || strings.Contains(page, `id="token-form"`) || !strings.Contains(page, "sign in on this server's") {
+		t.Errorf("the settings by the server's token = %d, offering a personal token or not saying where to get one", code)
+	}
 }
 
 func TestAnAdminGivesATaskModelsToFallBackOn(t *testing.T) {

@@ -6,45 +6,7 @@
 
   <section class="docs-section" id="connect">
     <h2 class="list-title">Connect an agent</h2>
-    <p>Claude Code, Codex and any other MCP client reach this server's tools at
-      <code><span class="origin">{{.Origin}}</span>/mcp</code>, over HTTP.  An agent connected
-      with your personal token sees what you see, and what it does is recorded as yours.</p>
-    {{if .SignedIn}}
-    <form class="form-inline token-form" id="token-form">
-      <label>what it is for <input name="name" type="text" placeholder="Claude Code" maxlength="60" autocomplete="off"></label>
-      <button type="submit" class="btn">make a token</button>
-    </form>
-    <div class="token-made" id="token-made" hidden>
-      <p class="token-once">The token is shown this once: copy the command for your agent now.
-        Revoke it below when you no longer use it.</p>
-      <h3>Claude Code</h3>
-      <div class="code"><pre><code id="connect-claude"></code></pre></div>
-      <h3>Codex</h3>
-      <p>Add the server to <code>~/.codex/config.toml</code>, and export the token where Codex
-        starts, in your shell profile for one:</p>
-      <div class="code"><pre><code id="connect-codex"></code></pre></div>
-      <div class="code"><pre><code id="connect-codex-env"></code></pre></div>
-      <h3>Another MCP client</h3>
-      <p>Streamable HTTP at <code><span class="origin">{{.Origin}}</span>/mcp</code>, with the
-        header <code>Authorization: Bearer</code> and the token.</p>
-    </div>
-    <h3>Your tokens</h3>
-    <div class="wrap">
-      <table class="grid tokens">
-        <thead><tr><th>for</th><th>token</th><th>made</th><th>last used</th><th></th></tr></thead>
-        <tbody id="tokens"></tbody>
-      </table>
-    </div>
-    <p class="muted" id="no-tokens" hidden>You have no token.</p>
-    {{else if .Open}}
-    <p>This server asks for no token, so an agent on this machine connects with the address
-      alone:</p>
-    <div class="code"><pre><code>claude mcp add --transport http --scope user saarbar <span class="origin">{{.Origin}}</span>/mcp</code></pre></div>
-    {{else}}
-    <p class="muted">A personal token is made by someone signed in: sign in on this server's
-      public address to make one.  A program holding a token of the server's connects with it
-      in the same header.</p>
-    {{end}}
+    {{template "mcp-connect" .Connect}}
   </section>
 
   <section class="docs-section" id="api">
@@ -200,5 +162,6 @@ EOF
     {{end}}
   </section>
 </div>
+<script defer src="/static/connect.js"></script>
 <script defer src="/static/api.js"></script>
 {{template "foot"}}
