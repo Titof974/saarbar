@@ -814,6 +814,25 @@ form.new-project strong { margin-right: .5rem; }
   .incoming-webhooks tr + tr { border-top: 1px solid var(--line); }
   .incoming-webhooks tr { padding: .4rem 0; }
 }
+/* A machine to a row, its last report under its time; on a phone a block of its own, as a
+   repository added by hand is.  The command a machine reports with wraps rather than
+   scrolls, so that it is read whole before it is run. */
+.grid.machines tbody td { vertical-align: top; }
+.grid.machines tbody td.action { white-space: nowrap; }
+/* Its two buttons stand one over the other, as wide as each other, so that the row keeps to
+   the page's width; on a phone they stand side by side. */
+.machines .row-actions { display: grid; gap: .35rem; }
+.machine-command pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.machine-command p { font-size: var(--text-md); }
+@media (max-width: 700px) {
+  .machines thead { display: none; }
+  .machines, .machines tbody, .machines tr, .machines td { display: block; width: auto; }
+  .grid.machines tbody td:nth-child(n) { border: 0; padding: .2rem .75rem; background: none; }
+  .grid.machines tbody td.action { white-space: normal; padding-bottom: .5rem; }
+  .machines .row-actions { grid-auto-flow: column; justify-content: start; }
+  .machines tr + tr { border-top: 1px solid var(--line); }
+  .machines tr { padding: .4rem 0; }
+}
 /* The public key is read and copied, never typed: in the fixed-width face, and not resized. */
 #repository-setter textarea { font: var(--text-sm)/1.4 var(--mono); resize: none; overflow-wrap: anywhere; }
 #repository-setter .key-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
@@ -1949,15 +1968,15 @@ details.about p + p { padding-top: calc(1em - .2rem); }
 .docs-section { scroll-margin-top: calc(var(--header-height, 0px) + 4rem); }
 .docs-section h3, .mcp-connect h3 { margin: 1.5rem 0 .4rem; font-size: var(--text-base); }
 .docs-section p, .docs-section li, .mcp-connect p { line-height: 1.6; }
-/* A block of code, with its copy button over its top right corner: on the API page, and in
-   how an agent connects, which the settings show too. */
-:is(.docs, .mcp-connect) .code { position: relative; margin: .5rem 0 1rem; }
-:is(.docs, .mcp-connect) pre {
+/* A block of code, with its copy button over its top right corner: on the API page, in how an
+   agent connects, which the settings show too, and in the command a machine reports with. */
+:is(.docs, .mcp-connect, .machine-command) .code { position: relative; margin: .5rem 0 1rem; }
+:is(.docs, .mcp-connect, .machine-command) pre {
   margin: 0; padding: .7rem .85rem; padding-right: 4.5rem; overflow-x: auto; font-size: var(--mono-size);
   line-height: 1.5; border: 1px solid var(--line); border-radius: var(--box-radius);
   background: color-mix(in srgb, var(--fg) 5%, var(--bg));
 }
-:is(.docs, .mcp-connect) .copy { position: absolute; top: .4rem; right: .4rem; font-size: var(--text-xs);
+:is(.docs, .mcp-connect, .machine-command) .copy { position: absolute; top: .4rem; right: .4rem; font-size: var(--text-xs);
   padding: .15rem .55rem; }
 /* Making a personal token, a form of the page's like the others, on the text's margin. */
 .form-inline.token-form { padding: .25rem 0 .75rem; }

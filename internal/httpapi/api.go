@@ -191,6 +191,11 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("PUT /v1/vulns/{repository}/{branch}/vex", s.handlePutVEX)
 	mux.HandleFunc("GET /v1/vulns/{repository}/{branch}/vex", s.handleGetVEX)
 	mux.HandleFunc("DELETE /v1/vulns/{repository}/{branch}/vex", s.handleDeleteVEX)
+	mux.HandleFunc("GET /v1/machines", s.handleMachines)
+	mux.HandleFunc("POST /v1/machines", s.handleAddMachine)
+	mux.HandleFunc("POST /v1/machines/{repository}/{branch}/token", s.handleMachineToken)
+	mux.HandleFunc("GET /v1/machines/{repository}/{branch}/script", s.handleMachineScript)
+	mux.HandleFunc("POST /v1/machines/{repository}/{branch}/report", s.handleMachineReport)
 	mux.HandleFunc("/v1/vulns/{rest...}", s.unrouted)
 	mux.HandleFunc("GET /v1/organization/repositories", s.handleOrgRepositories)
 	mux.HandleFunc("GET /v1/organization/repositories/{repository}/branches", s.handleOrgBranches)
@@ -339,8 +344,10 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A forge's delivery carries no token: its signature lets it in, which its handler
-		// checks.  It is let through as no one, whatever else is configured.
-		if r.URL.Path == "/healthz" || isHook(r) {
+		// checks.  A machine reporting carries its own token, which its handler checks
+		// against the machine its path names.  Both are let through as no one, whatever else
+		// is configured.
+		if r.URL.Path == "/healthz" || isHook(r) || isMachineCall(r) {
 			next.ServeHTTP(w, r)
 			return
 		}

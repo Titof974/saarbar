@@ -1,0 +1,294 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/canarytech-io/saarbar/internal/machines"
+	"github.com/canarytech-io/saarbar/internal/store"
+)
+
+// report is what the script sends from a Debian machine: two binaries of openssl, and bash.
+const report = machines.Header + `
+hostname: web-01.example.org
+[os-release]
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+ID=debian
+[dpkg]
+ii ` + "\tlibssl3\t3.0.11-1~deb12u2\tamd64\topenssl\t3.0.11-1~deb12u2" + `
+ii ` + "\topenssl\t3.0.11-1~deb12u2\tamd64\topenssl\t3.0.11-1~deb12u2" + `
+ii ` + "\tbash\t5.2.15-2+b2\tamd64\tbash\t5.2.15-2" + `
+`
+
+// sendAs sends a request with a bearer token and the headers given, as a machine's script.
+func sendAs(t *testing.T, method, url, bearer, body string, header map[string]string) (*http.Response, string) {
+	t.Helper()
+	req, err := http.NewRequest(method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for k, v := range header {
+		req.Header.Set(k, v)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	return res, string(raw)
+}
+
+var asText = map[string]string{"Accept": "text/plain", "Content-Type": "text/plain"}
+
+// madeOf reads the token and the commands an answer made.
+func madeOf(t *testing.T, raw string) madeMachine {
+	t.Helper()
+	var said struct {
+		Made madeMachine `json:"made"`
+	}
+	if err := json.Unmarshal([]byte(raw), &said); err != nil || said.Made.Token == "" {
+		t.Fatalf("answer = %s, %v", raw, err)
+	}
+	return said.Made
+}
+
+func TestAMachineReportsAndIsChecked(t *testing.T) {
+	ts, s, rq := requestServer(t)
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	script := ts.URL + "/v1/machines/web-01/production/script"
+	if made.Machine != "web-01/production" || !strings.HasPrefix(made.Token, machinePrefix) ||
+		made.ScriptURL != script || made.Command != machines.Command(script, made.Token, false) ||
+		made.Daily != machines.Command(script, made.Token, true) {
+		t.Errorf("made = %+v", made)
+	}
+	b, err := s.FindBranch("web-01", "production")
+	if err != nil || b.Source != store.SourceSBOM || b.ProjectID != store.Unassigned {
+		t.Fatalf("branch = %+v, %v", b, err)
+	}
+
+	// The script is the machine's token's alone: not the main token's, nor anyone's without it.
+	for _, bearer := range []string{"", token, "ci-token", pipelineToken, machinePrefix + "guessed"} {
+		if res, _ := send(t, "GET", script, bearer, ""); res.StatusCode != http.StatusUnauthorized {
+			t.Errorf("script with %q = %d, want 401", bearer, res.StatusCode)
+		}
+	}
+	res, text := sendAs(t, "GET", script, made.Token, "", nil)
+	if res.StatusCode != http.StatusOK || res.Header.Get("Cache-Control") != "no-store" ||
+		!strings.Contains(text, "token="+machines.Quote(made.Token)) ||
+		!strings.Contains(text, "url="+machines.Quote(ts.URL+"/v1/machines/web-01/production/report")) {
+		t.Errorf("script = %d %q\n%s", res.StatusCode, res.Header.Get("Cache-Control"), text)
+	}
+
+	// The report becomes the SBOM the machine is checked from, and the script is told in
+	// words what the check found.
+	res, text = sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
+	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/plain") {
+		t.Fatalf("report = %d %s", res.StatusCode, text)
+	}
+	for _, want := range []string{
+		"saarbar: web-01/production reported 3 packages of Debian GNU/Linux 12 (bookworm), built from 2 source packages.",
+		"saarbar: the check found 0 critical, 0 high, 0 medium, 0 low and 0 unrated vulnerabilities.",
+		"saarbar: " + ts.URL + "/dashboard/web-01/production",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the answer lacks %q:\n%s", want, text)
+		}
+	}
+	if rq.branch.ID != b.ID {
+		t.Errorf("checked %+v", rq.branch)
+	}
+	doc, err := s.SBOMOf(b.ID, true)
+	if err != nil || doc.Format != "cyclonedx" || doc.Name != "Debian GNU/Linux" || doc.Components != 2 ||
+		doc.UploadedBy != "machine web-01.example.org" ||
+		!strings.Contains(string(doc.Body), "pkg:deb/debian/openssl@3.0.11-1~deb12u2?distro=debian-12") {
+		t.Errorf("SBOM = %+v, %v", doc, err)
+	}
+
+	// Asked without text, it answers as an upload does.
+	res, raw = send(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report)
+	var said struct {
+		SBOM  store.SBOM  `json:"sbom"`
+		Check store.Check `json:"check"`
+	}
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &said) != nil || said.SBOM.Components != 2 || said.Check.ID == 0 {
+		t.Errorf("report as JSON = %d %s", res.StatusCode, raw)
+	}
+	// What is no report, or from a machine the server cannot check, is refused in words.
+	res, text = sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, "hello", asText)
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.HasPrefix(text, "saarbar: not a machine report") {
+		t.Errorf("no report = %d %s", res.StatusCode, text)
+	}
+	res, raw = send(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token,
+		machines.Header+"\n[os-release]\nID=fedora\n")
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "this server checks the packages of Debian, Ubuntu and Alpine") {
+		t.Errorf("a Fedora report = %d %s", res.StatusCode, raw)
+	}
+
+	// The list says what each machine last reported, and its check.
+	res, raw = send(t, "GET", ts.URL+"/v1/machines", token, "")
+	var listed struct {
+		Machines []struct {
+			store.Machine
+			Latest *store.Check `json:"latest"`
+		} `json:"machines"`
+	}
+	if res.StatusCode != http.StatusOK || json.Unmarshal(raw, &listed) != nil || len(listed.Machines) != 1 {
+		t.Fatalf("list = %d %s", res.StatusCode, raw)
+	}
+	if m := listed.Machines[0]; m.Report == nil || m.Report.Components != 2 || m.Latest == nil ||
+		m.TokenHint != made.Token[:machineHint] || strings.Contains(string(raw), made.Token) {
+		t.Errorf("listed = %s", raw)
+	}
+
+	// A new token stops the one before at once.
+	res, raw = send(t, "POST", ts.URL+"/v1/machines/web-01/production/token", token, "")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("new token = %d %s", res.StatusCode, raw)
+	}
+	renewed := madeOf(t, string(raw))
+	if res, _ := send(t, "GET", script, made.Token, ""); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the token before = %d, want 401", res.StatusCode)
+	}
+	if res, _ := send(t, "GET", script, renewed.Token, ""); res.StatusCode != http.StatusOK {
+		t.Errorf("the new token = %d", res.StatusCode)
+	}
+
+	// One machine's token reports no other.
+	res, raw = send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"db-01","environment":"staging"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("second machine = %d %s", res.StatusCode, raw)
+	}
+	other := madeOf(t, string(raw))
+	if res, _ := send(t, "POST", ts.URL+"/v1/machines/web-01/production/report", other.Token, report); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("another machine's token = %d, want 401", res.StatusCode)
+	}
+
+	// What exists already is no machine to make, and a name is held to what a subject's is.
+	for body, want := range map[string]int{
+		`{"name":"web-01"}`:                      http.StatusConflict,
+		`{"name":"widgets","environment":"vm"}`:  http.StatusConflict,
+		`{"name":"-web"}`:                        http.StatusBadRequest,
+		`{"name":"web","environment":"a/b"}`:     http.StatusBadRequest,
+		`{"name":"web","unknown":"field"}`:       http.StatusBadRequest,
+		`{"name":"api-image","environment":"x"}`: http.StatusCreated,
+	} {
+		if res, raw := send(t, "POST", ts.URL+"/v1/machines", token, body); res.StatusCode != want {
+			t.Errorf("make %s = %d %s, want %d", body, res.StatusCode, raw, want)
+		}
+	}
+	// An uploaded subject is given no token: it is no machine.
+	if res, _ := send(t, "PUT", ts.URL+"/v1/vulns/api-image/production/sbom", pipelineToken, cdx); res.StatusCode != http.StatusOK {
+		t.Fatalf("upload = %d", res.StatusCode)
+	}
+	if res, raw := send(t, "POST", ts.URL+"/v1/machines/api-image/production/token", token, ""); res.StatusCode != http.StatusNotFound ||
+		!strings.Contains(string(raw), "is no machine") {
+		t.Errorf("a token for an uploaded subject = %d %s", res.StatusCode, raw)
+	}
+	// The request token makes no machine: it reaches every project.
+	if res, _ := send(t, "POST", ts.URL+"/v1/machines", "ci-token", `{"name":"ci-made"}`); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the request token = %d, want 401", res.StatusCode)
+	}
+
+	// Removed, a machine reports no more.
+	if res, _ := send(t, "DELETE", ts.URL+"/v1/vulns/web-01/production", token, ""); res.StatusCode != http.StatusNoContent && res.StatusCode != http.StatusOK {
+		t.Fatalf("delete = %d", res.StatusCode)
+	}
+	if res, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", renewed.Token, report, asText); res.StatusCode != http.StatusUnauthorized ||
+		!strings.Contains(text, "saarbar: no machine of that name holds this token") {
+		t.Errorf("a removed machine = %d %s", res.StatusCode, text)
+	}
+}
+
+func TestADisabledMachineKeepsItsReport(t *testing.T) {
+	ts, s, _ := requestServer(t)
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	if res, _ := send(t, "POST", ts.URL+"/v1/vulns/web-01/production/disable", token, ""); res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent {
+		t.Fatalf("disable = %d", res.StatusCode)
+	}
+	res, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
+	if res.StatusCode != http.StatusConflict || !strings.Contains(text, "the checks of this machine are disabled") {
+		t.Errorf("report = %d %s", res.StatusCode, text)
+	}
+	b, _ := s.FindBranch("web-01", "production")
+	if doc, err := s.SBOMOf(b.ID, false); err != nil || doc.Components != 2 {
+		t.Errorf("the report was not kept: %+v, %v", doc, err)
+	}
+}
+
+// A person makes a machine in a project they may upload SBOMs to, and sees no other's.  The
+// machine reports through the public listener with its token alone.
+func TestMachinesKeepToTheirProjects(t *testing.T) {
+	w := isolation(t)
+	if code, raw := w.as(t, analyst, "POST", "/v1/machines", map[string]string{"name": "web-01"}); code != http.StatusForbidden {
+		t.Errorf("an analyst, who uploads no SBOM = %d %s", code, raw)
+	}
+	code, raw := w.as(t, secAdmin, "POST", "/v1/machines", map[string]string{"name": "web-01"})
+	var landed struct {
+		Project landedProject `json:"project"`
+	}
+	if code != http.StatusCreated || json.Unmarshal([]byte(raw), &landed) != nil || landed.Project.Slug != "databridge" {
+		t.Fatalf("a security admin = %d %s", code, raw)
+	}
+	made := madeOf(t, raw)
+	if !strings.HasPrefix(made.ScriptURL, w.ts.URL+"/v1/machines/web-01/production/script") {
+		t.Errorf("script URL = %s", made.ScriptURL)
+	}
+	// Nor may anyone make a machine of another project's repository, which they do not see.
+	if code, raw := w.as(t, secAdmin, "POST", "/v1/machines", map[string]string{"name": "secret-app"}); code != http.StatusNotFound {
+		t.Errorf("another project's repository = %d %s", code, raw)
+	}
+
+	// The machine reports with no session, through the proxy.
+	w.who.user = nil
+	res, text := sendAs(t, "POST", w.ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
+	if res.StatusCode != http.StatusOK || !strings.Contains(text, "saarbar: web-01/production reported 3 packages") {
+		t.Errorf("report through the public listener = %d %s", res.StatusCode, text)
+	}
+
+	// The project's reader sees it; another project's analyst sees nothing of it.
+	if code, raw := w.as(t, reader, "GET", "/v1/machines", nil); code != http.StatusOK || !strings.Contains(raw, `"repository": "web-01"`) {
+		t.Errorf("the reader's list = %d %s", code, raw)
+	}
+	if code, raw := w.as(t, reader, "POST", "/v1/machines/web-01/production/token", nil); code != http.StatusForbidden {
+		t.Errorf("the reader making a token = %d %s", code, raw)
+	}
+	if code, raw := w.as(t, outsider, "GET", "/v1/machines", nil); code != http.StatusOK || strings.Contains(raw, "web-01") ||
+		!strings.Contains(raw, `"machines": []`) {
+		t.Errorf("the outsider's list = %d %s", code, raw)
+	}
+	if code, _ := w.as(t, outsider, "POST", "/v1/machines/web-01/production/token", nil); code != http.StatusNotFound {
+		t.Errorf("the outsider making a token = %d, want 404", code)
+	}
+	if code, page := w.as(t, outsider, "GET", "/machines", nil); code != http.StatusOK ||
+		strings.Contains(page, "web-01") || strings.Contains(page, `id="machine-open"`) {
+		t.Errorf("the outsider's page = %d", code)
+	}
+	code, page := w.as(t, secAdmin, "GET", "/machines", nil)
+	if code != http.StatusOK || !strings.Contains(page, `data-repository="web-01"`) ||
+		!strings.Contains(page, `id="machine-open"`) || !strings.Contains(page, `class="btn new-token"`) ||
+		!strings.Contains(page, "Debian GNU/Linux 12") {
+		t.Errorf("the security admin's page = %d", code)
+	}
+	if code, page := w.as(t, reader, "GET", "/machines", nil); code != http.StatusOK ||
+		!strings.Contains(page, `data-repository="web-01"`) || strings.Contains(page, `class="btn new-token"`) ||
+		strings.Contains(page, `class="btn destructive remove-machine"`) {
+		t.Errorf("the reader's page = %d", code)
+	}
+}

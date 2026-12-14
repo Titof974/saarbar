@@ -56,6 +56,13 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/vulns/{repository}/{branch}/vex", "That document, as it was uploaded."},
 		{"DELETE /v1/vulns/{repository}/{branch}/vex", "Removes it, and checks the subject without it."},
 	}},
+	{"Machines", []Route{
+		{"GET /v1/machines", "The machines the caller sees: what each last reported, its token's first characters, and its last check."},
+		{"POST /v1/machines", "Makes a machine, {\"name\", \"environment\", \"project\"}, a branch of an SBOM subject, for whoever may upload SBOMs there: the only answer holding its token, with the commands it reports with.  Answers 201."},
+		{"POST /v1/machines/{repository}/{branch}/token", "Gives a machine a new token, which the one before stops at once, and answers it with the commands."},
+		{"GET /v1/machines/{repository}/{branch}/script", "The script a machine reports with, its token written in.  The machine's token alone lets it in."},
+		{"POST /v1/machines/{repository}/{branch}/report", "What the script sends, the machine's operating system and packages, which becomes the SBOM it is checked from; waits for the check.  The machine's token alone lets it in, and Accept: text/plain answers in words."},
+	}},
 	{"Notifications", []Route{
 		{"GET /v1/vulns/{repository}/{branch}/notify", "The targets a branch notifies, a webhook by its label, never its address."},
 		{"PUT /v1/vulns/{repository}/{branch}/notify", "Replaces the e-mail addresses it notifies."},

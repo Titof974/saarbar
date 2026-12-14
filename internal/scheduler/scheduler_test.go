@@ -332,6 +332,37 @@ func TestScheduleLeavesRequestedBranchesAlone(t *testing.T) {
 	}
 }
 
+// An SBOM subject with nothing to check it from, as a machine that has not reported yet, is
+// left alone until it has.
+func TestScheduleWaitsForAnSBOM(t *testing.T) {
+	s, _ := newStore(t, "main")
+	b, err := s.EnsureSBOMBranch(store.Unassigned, "web-01", "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &counter{}
+	sch := New(s, r, time.Hour, 2, discard())
+	sch.Interval = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	go sch.Run(ctx)
+	defer cancel()
+
+	waitFor(t, func() bool { return r.n.Load() >= 1 })
+	time.Sleep(80 * time.Millisecond)
+	if checks, _ := s.ListChecks(b.ID, "", 100); len(checks) != 0 {
+		t.Fatalf("the scheduler checked a subject with no SBOM %d times", len(checks))
+	}
+
+	if err := s.PutSBOM(b.ID, store.SBOM{Format: "cyclonedx", SpecVersion: "1.6", Digest: "d",
+		UploadedAt: store.Now(), Body: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		checks, _ := s.ListChecks(b.ID, "", 100)
+		return len(checks) > 0
+	})
+}
+
 // waiter finishes a check when released, so a request's wait is observable.
 type waiter struct {
 	release chan struct{}

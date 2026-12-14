@@ -1496,6 +1496,11 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `PUT /v1/vulns/<subject>/<version>/vex`             | Apply a VEX document to it, and check it.          |
 | `GET /v1/vulns/<subject>/<version>/vex`             | The VEX document uploaded, as it was sent.         |
 | `DELETE /v1/vulns/<subject>/<version>/vex`          | Stop applying it, and check the subject without.   |
+| `GET /v1/machines`                                  | The machines.  See [Monitored machines](#monitored-machines). |
+| `POST /v1/machines`                                 | Make a machine, and answer its token once.          |
+| `POST /v1/machines/<name>/<environment>/token`      | Make it a new token, which stops the one before.    |
+| `GET /v1/machines/<name>/<environment>/script`      | The script it reports with.  Its token alone.       |
+| `POST /v1/machines/<name>/<environment>/report`     | What it reports, and its check.  Its token alone.   |
 | `GET /v1/inventory?package=<name>`                  | Where a package is installed.  See below.          |
 | `GET /v1/advisories`                                | What the advisory watch matched.  See below.       |
 | `GET /v1/articles`                                  | What the article watch read and matched.           |
@@ -1806,6 +1811,7 @@ check queued is answered 202 with its `check_id`.  A forge's ping is answered 20
 | `GET /dashboard/<repository>/<branch>` | Same, for one branch                              |
 | `GET /threats`, `/threats/<id>`        | The threats, and one in full                      |
 | `GET /inventory`                       | Where a package is installed                      |
+| `GET /machines`                        | The machines, and the command one reports with    |
 | `GET /advisories`, `/articles`, `/research` | What the watches and the campaigns found     |
 | `GET /graph`                           | The threat graph                                  |
 | `GET /ask`                             | Questions about the threats                       |
@@ -1820,7 +1826,7 @@ Every action of a page that takes something away, or changes who sees what, asks
 dialog of the page's own that names what it acts on and says what goes with it, the safe
 answer holding the focus: deleting a branch, removing a person, a role, a group or one of its
 members, a grant, a project, a project's icon, a provider, an article source, a repository
-added by hand, a VEX, a conversation or a token; moving a repository to another project;
+added by hand, a VEX, a conversation, a token or a machine's token; moving a repository to another project;
 making someone an admin or no longer one; making a new key for a repository and forgetting its
 host's keys.  A button that sends a change is greyed until the answer, so that it is not sent
 twice, and a refusal is said in the API's own words.
@@ -2226,8 +2232,9 @@ its targets notified, its checks answered as CycloneDX.  A check writes the SBOM
 uploaded, alone, under the name the scanner recognises its format by (`bom.cdx.json`,
 `bom.spdx.json`), and scans that; the scanner matches each package a purl names, the
 distributions' among them (`pkg:deb`, `pkg:apk`, `pkg:rpm`), and skips the rest.  The
-revision checked is the SHA-256 of the SBOM, and its tag the version the SBOM describes.  A
-subject checked before any upload fails, saying so.
+revision checked is the SHA-256 of the SBOM, and its tag the version the SBOM describes.  The
+period leaves a subject with nothing uploaded yet alone, as a machine that has not reported,
+and its first upload checks it; one asked for before any upload fails, saying so.
 
 The upload records the format, what the SBOM describes, how many packages it lists and how
 many of them a purl names, when, and by whom: the person signed in, or which token.  A
@@ -2245,6 +2252,76 @@ whichever one the request named, so this can differ from what was asked for.  Th
 token gets no field: it may upload to any project and reads nothing, so it is told neither a
 name nor null.  A name refused with 409 because it is a git repository landed nothing and
 carries none.  A failed read of the project leaves the field out and the status as it was.
+
+### Monitored machines
+
+A virtual machine or a server, which the server can neither clone nor pull, reports the
+packages installed on it.  The machines page, `/machines`, under *monitor* in the sidebar,
+lists the machines the reader sees: each with its project, the operating system it last
+reported, its source packages, when it reported and from which host, what its last check
+found, and the first characters of its token.  Whoever holds `sbom` on a project, or an admin,
+adds a machine from **add machine**, by a name and an environment, `production` unless another
+is given, each at most 100 letters, digits, `.`, `_` and `-`, starting with a letter or a
+digit.  It is a new branch of an SBOM subject, `<name>/<environment>`, of source `sbom`: it
+is checked on its period, matched by every watch and notified as any subject is, and its page
+is a branch's.  A name already monitored, whatever its source, is refused with 409, so that no
+one makes a machine of what another uploads, and so is a repository git clones.
+
+Adding a machine makes its token, `sbrm_` and 43 characters, kept as a hash with its first
+nine characters to tell it apart, and answers it once, in two commands for the machine to run:
+
+```sh
+curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
+curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
+```
+
+The address is the one the request reached, as the browser addressed the server.  The first
+command reads the machine's script and runs it, as any user: the script sends what
+`/etc/os-release` says and what dpkg or apk lists as installed, in plain text, and prints what
+the server answered, failing when it refused.  It needs nothing on the machine but `curl` and
+what a minimal Debian, Ubuntu or Alpine has.  The second, as root, also writes a job to
+`/etc/cron.daily`, or `/etc/periodic/daily` on Alpine, readable by root alone since it holds
+the token, which runs the first command every day; deleting the job stops it.  The page shows
+both, waits for the machine's report and says what its check found.  **new command** on a
+machine's row makes another token and answers it the same way, and the one before stops at
+once, in a job installed with it too.  Removing a machine is deleting its branch, for whoever
+holds `branches`, which stops its token.  Making a machine and making it a new token are in
+the audit log, kind `machines`.
+
+`GET /v1/machines/<name>/<environment>/script` and `POST …/report` are let in by the
+machine's token alone, on either listener, compared by its hash: no other credential opens
+them, and an unknown machine and a wrong token are both answered 401, so that a caller learns
+nothing of which machines exist.  The script is served with the token written in, every value
+quoted for the shell, under `Cache-Control: no-store`.  The report, at most 16 MiB, is read
+for:
+
+- the distribution, by `ID` and `VERSION_ID`: Debian, Ubuntu or Alpine.  Any other, a
+  derivative such as Linux Mint included, and a release that names no version, as Debian
+  testing, is refused with 422 saying so, since the advisories are kept by distribution and
+  release.  An RPM distribution is not offered: the scanner matches no `pkg:rpm` package of an
+  SBOM;
+- its packages: dpkg's, a package removed with its configuration kept left out, or apk's;
+- each source package once, at its source version, with the binary packages built from it,
+  since the distributions' advisories name the source: `libssl3` and `openssl` are
+  `pkg:deb/debian/openssl@3.0.11-1~deb12u2?distro=debian-12`.  Debian's release is its major
+  version, Alpine's its major and minor, Ubuntu's as it is, which is how the scanner reads
+  them.
+
+The server writes that as a CycloneDX 1.6 SBOM describing the operating system, with the
+machine's host name, records it as the subject's SBOM, uploaded by `machine <hostname>`, and
+checks it, waiting as an upload does.  The SBOM holds no time, so a machine reporting the
+same packages writes the same SBOM, which its checks record as the same revision.  The answer
+is an upload's; asked with `Accept: text/plain`, as the script asks, it is what the script
+prints: how many packages of which system, what the check found by severity, and the
+machine's page.
+
+`GET /v1/machines` lists the machines the caller sees, with what each last reported, its
+token's first characters and its last check.  `POST /v1/machines` with `{"name",
+"environment", "project"}` makes one, the project chosen as for a new SBOM subject, and
+answers 201 with `made`, the machine, the token, `command`, `daily_command` and `script_url`,
+beside the project it landed in.  `POST /v1/machines/<name>/<environment>/token` makes it a
+new token, for whoever holds `sbom` on its project, and answers the same `made`; a subject
+that is no machine is answered 404.
 
 ### Reading an SBOM
 

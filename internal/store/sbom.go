@@ -56,22 +56,9 @@ func (s *Store) EnsureSBOMBranch(project int64, repository, branch string) (Bran
 		return Branch{}, err
 	}
 	defer tx.Rollback()
-	var repositoryID int64
-	var address string
-	err = tx.QueryRow(`SELECT id, repo_url FROM repository WHERE name = ?`, repository).Scan(&repositoryID, &address)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		res, err := tx.Exec(`INSERT INTO repository (name, repo_url, project_id) VALUES (?, '', ?)`, repository, project)
-		if err != nil {
-			return Branch{}, err
-		}
-		if repositoryID, err = res.LastInsertId(); err != nil {
-			return Branch{}, err
-		}
-	case err != nil:
+	repositoryID, err := sbomRepository(tx, project, repository)
+	if err != nil {
 		return Branch{}, err
-	case address != "":
-		return Branch{}, fmt.Errorf("%s: %w: it is the git repository at %s", repository, ErrNotSBOMSubject, address)
 	}
 	var source string
 	err = tx.QueryRow(`SELECT source FROM branch WHERE repository_id = ? AND name = ?`,
@@ -93,6 +80,27 @@ func (s *Store) EnsureSBOMBranch(project int64, repository, branch string) (Bran
 		return Branch{}, err
 	}
 	return b, tx.Commit()
+}
+
+// sbomRepository returns the id of the repository an SBOM subject's branches belong to,
+// creating it in the project given when absent.  A repository git clones is refused.
+func sbomRepository(tx *sql.Tx, project int64, repository string) (int64, error) {
+	var repositoryID int64
+	var address string
+	err := tx.QueryRow(`SELECT id, repo_url FROM repository WHERE name = ?`, repository).Scan(&repositoryID, &address)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		res, err := tx.Exec(`INSERT INTO repository (name, repo_url, project_id) VALUES (?, '', ?)`, repository, project)
+		if err != nil {
+			return 0, err
+		}
+		return res.LastInsertId()
+	case err != nil:
+		return 0, err
+	case address != "":
+		return 0, fmt.Errorf("%s: %w: it is the git repository at %s", repository, ErrNotSBOMSubject, address)
+	}
+	return repositoryID, nil
 }
 
 // PutSBOM records the SBOM a subject is checked from, replacing the one before.

@@ -167,6 +167,35 @@ dashboard shows it above the findings, an upload's answer carries it as `changes
 `GET /v1/vulns/<subject>/<version>/checks/latest/changes` answers it, `?since=<check id>` to
 compare with another check.  It works the same for a branch, between commits.
 
+### Monitoring a machine
+
+A virtual machine or a server reports the packages installed on it.  On **machines**, under
+*monitor* in the sidebar, **add machine** asks for its name, its environment, `production`
+unless you give another, and its project, and answers two commands holding the machine's
+token, shown this once:
+
+```sh
+curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
+curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
+```
+
+Run the first on the machine, as any user: it sends `/etc/os-release` and the packages dpkg
+or apk lists, and prints what the check found, with the machine's page.  The dialog that
+showed the command says so too once the machine has reported.  The second, as root, also
+writes `/etc/cron.daily/saarbar-web-01-production` (`/etc/periodic/daily` on Alpine), which
+reports every day: the server checks the machine on its period between reports, so a new
+advisory against what is installed is found without one, and the daily report keeps up with
+upgrades.  Delete the file to stop it.  The script needs nothing but `curl`; read it first
+with the first command's `curl` alone, without `| sh`.
+
+Debian, Ubuntu and Alpine are checked, by source package and release, which is how their
+advisories are kept.  Another distribution, a derivative such as Linux Mint, Debian testing,
+or an RPM distribution, is refused with the reason, and the command fails.  The machine is
+then a subject like an uploaded SBOM: its page shows the SBOM written from its report, what
+changed since the one before, and takes a VEX.  **new command** on its row makes a new token,
+which stops the old one at once, a daily job's included: run the new daily command to install
+it again.  **remove** deletes it with its checks.
+
 ## Suppressed vulnerabilities
 
 A checkout's own `osv-scanner.toml` files are read by the server, not by the scanner: the
