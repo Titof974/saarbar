@@ -1,0 +1,72 @@
+{{template "head" page "machines" .Timezone .Warning}}
+<div class="bar">
+<span class="bar-actions">
+{{if .MayAdd}}<button id="machine-open" type="button" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>add machine</button>{{end}}
+</span>
+</div>
+<p class="page-intro">A virtual machine or a server reports the packages installed on it, and is checked from them as a branch is:
+on its period, against the advisories, the articles and the exploitation catalog, its targets notified.
+Add the machine here, then run the command it gives on the machine.  Debian, Ubuntu and Alpine are checked.</p>
+<div class="wrap inset scrolls wide"><table class="grid machines">
+<thead><tr><th>Machine</th><th>Project</th><th>System</th><th>Last report</th><th>Findings</th><th class="action"></th></tr></thead>
+<tbody>
+{{range .Machines}}
+<tr data-repository="{{.Branch.Repository}}" data-branch="{{.Branch.Name}}"{{with .Report}} data-reported="{{.UploadedAt}}"{{end}}>
+  <td><a href="{{dashboardPath .Branch.Repository .Branch.Name}}">{{.Branch.Repository}}</a> <span class="mono muted">{{.Branch.Name}}</span>{{if .Branch.Disabled}} <span class="muted">disabled</span>{{end}}
+    <div class="muted" title="its token's first characters, made by {{.TokenMadeBy}}">token <span class="mono">{{.TokenHint}}…</span></div></td>
+  <td>{{with .Branch.Project}}{{.}}{{else}}<span class="muted">no project</span>{{end}}</td>
+  {{- with .Report}}
+  <td>{{.Name}} {{.Version}}<div class="muted">{{.Components}} source packages</div></td>
+  <td><time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time><div class="muted">{{.UploadedBy}}</div></td>
+  {{- else}}
+  <td colspan="2" class="muted">waiting for its first report</td>
+  {{- end}}
+  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}</td>
+  <td class="action"><div class="row-actions">{{if .MayToken}}<button type="button" class="btn new-token">new command</button>{{end}}{{if .MayRemove}}<button type="button" class="btn destructive remove-machine">remove</button>{{end}}</div></td>
+</tr>
+{{else}}
+<tr><td colspan="6" class="muted">No machine yet.{{if $.MayAdd}}  Add one, then run the command it gives on the machine.{{end}}</td></tr>
+{{end}}
+</tbody>
+</table></div>
+{{if .MayAdd}}
+<dialog id="machine-adder" class="modal" aria-labelledby="machine-title">
+  <h2 id="machine-title">Add a machine</h2>
+  <form id="machine-form">
+  <p class="muted">The dashboard lists it as its name and its environment, as it does a repository and its branch.</p>
+  <label class="field project-field" hidden>Project
+    <select id="machine-project" class="project-choice" data-permission="sbom"></select>
+  </label>
+  <label class="field">Name
+    <input id="machine-name" autocomplete="off" placeholder="web-01" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" required>
+  </label>
+  <label class="field">Environment
+    <input id="machine-environment" autocomplete="off" value="production" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" required>
+  </label>
+  <p id="machine-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="machine-cancel" type="button" class="btn quiet">Cancel</button>
+    <button type="submit" class="btn quiet">Add</button>
+  </div>
+  </form>
+</dialog>
+{{end}}
+<dialog id="machine-command" class="modal wide" aria-labelledby="command-title">
+  <h2 id="command-title">Report <span id="command-machine"></span></h2>
+  <p class="token-once">The command holds the machine's token, shown this once: copy it now.  <b>new command</b> on its row makes another, which stops this one.</p>
+  <section class="machine-command">
+    <h3>Report once</h3>
+    <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg or apk lists, and needs nothing installed but curl.</p>
+    <div class="code"><pre><code id="command-once"></code></pre></div>
+    <h3>Report now and every day</h3>
+    <p>As root, it also writes a job to <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that reports every day.  Deleting the job stops it.</p>
+    <div class="code"><pre><code id="command-daily"></code></pre></div>
+  </section>
+  <p id="command-status" class="muted" role="status"></p>
+  <div class="actions">
+    <a id="command-open" class="btn quiet" hidden>Open its page</a>
+    <button id="command-close" type="button" class="btn quiet">Close</button>
+  </div>
+</dialog>
+<script defer src="/static/machines.js"></script>
+{{template "foot"}}

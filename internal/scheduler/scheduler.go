@@ -117,7 +117,7 @@ func (s *Scheduler) queueDue(now time.Time) {
 		return
 	}
 	for _, sum := range summaries {
-		if sum.Branch.Disabled {
+		if sum.Branch.Disabled || !s.checkable(sum.Branch) {
 			continue
 		}
 		if !Due(sum, s.DefaultPeriod, s.RetryDelay, now) {
@@ -128,6 +128,21 @@ func (s *Scheduler) queueDue(now time.Time) {
 				"branch", sum.Branch.Name, "err", err)
 		}
 	}
+}
+
+// checkable reports whether there is anything to check a branch from.  An SBOM subject with
+// nothing uploaded yet, as a machine that has not reported, has nothing: a check would only
+// fail, so it waits for what it is checked from, whose arrival checks it.
+func (s *Scheduler) checkable(b store.Branch) bool {
+	if b.Source != store.SourceSBOM {
+		return true
+	}
+	_, err := s.Store.SBOMOf(b.ID, false)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.Log.Error("reading what an SBOM subject is checked from", "repository", b.Repository,
+			"branch", b.Name, "err", err)
+	}
+	return err == nil
 }
 
 // Due reports whether a branch's next check has come due.  A branch that has never been

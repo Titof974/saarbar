@@ -20,7 +20,9 @@ type navSection struct {
 const (
 	iconRepositories = "M3.5 5.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3.5 18.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0" +
 		"M15.5 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M6 8v8M18 10.5c0 4-5 4.5-10 6.5"
-	iconThreats  = "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"
+	iconThreats = "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"
+	// A machine is two servers in a rack, each with its light.
+	iconMachines = "M4 4h16v6H4zM4 14h16v6H4zM7 7h2M7 17h2"
 	iconGraph    = "M2.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M16.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M16.5 19a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M7.3 10.9l9.4-4.8M7.3 13.1l9.4 4.8"
 	iconPackages = "M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"
 	iconAsk      = "M4 5h16v11H9l-5 4z"
@@ -43,6 +45,7 @@ const (
 var navSections = []navSection{
 	{"monitor", []navItem{
 		{"/dashboard", "repositories", "all repositories", iconRepositories},
+		{"/machines", "machines", "machines", iconMachines},
 		{"/threats", "threats", "threats", iconThreats},
 		{"/graph", "graph", "threat graph", iconGraph},
 		{"/inventory", "packages", "packages", iconPackages},

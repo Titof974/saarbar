@@ -319,6 +319,7 @@ func (s *Server) routeDashboards(mux *router) {
 	mux.HandleFunc("GET /dashboard/{repository}/{branch}/sbom", s.handleSBOMDashboard)
 	// Outside /dashboard, where every name is a repository's.
 	mux.HandleFunc("GET /inventory", s.handleInventoryDashboard)
+	mux.HandleFunc("GET /machines", s.handleMachinesDashboard)
 	mux.HandleFunc("GET /advisories", s.handleAdvisoriesDashboard)
 	mux.HandleFunc("GET /articles", s.handleArticlesDashboard)
 	mux.HandleFunc("GET /reports/weekly", s.handleWeeklyReportDashboard)

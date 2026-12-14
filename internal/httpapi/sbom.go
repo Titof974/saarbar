@@ -94,16 +94,11 @@ func (s *Server) handlePutSBOM(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	stored := store.SBOM{Format: doc.Format, SpecVersion: doc.SpecVersion, Name: doc.Name,
-		Version: doc.Version, Components: doc.Components, Identified: doc.Identified,
-		Digest: store.Digest(body), UploadedAt: store.Now(), UploadedBy: s.who(r), Body: body}
-	if err := s.Store.PutSBOM(b.ID, stored); err != nil {
+	stored, err := s.putSBOM(b, body, doc, s.who(r))
+	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	s.Log.Info("SBOM uploaded", "repository", b.Repository, "branch", b.Name, "format", doc.Format,
-		"components", doc.Components, "identified", doc.Identified, "by", stored.UploadedBy)
-	stored.Body = nil
 	answer := map[string]any{"repository": b.Repository, "branch": b.Name, "sbom": stored}
 	// A subject held stays in its project, whichever one the request named.
 	if holder, err := s.Store.RepositoryProject(b.Repository); err != nil {
@@ -114,15 +109,42 @@ func (s *Server) handlePutSBOM(w http.ResponseWriter, r *http.Request) {
 	s.recheck(w, r, b, answer)
 }
 
+// putSBOM records the SBOM a subject is checked from, uploaded or written from a machine's
+// report, and answers it as recorded, without its body.
+func (s *Server) putSBOM(b store.Branch, body []byte, doc sbom.Document, by string) (store.SBOM, error) {
+	stored := store.SBOM{Format: doc.Format, SpecVersion: doc.SpecVersion, Name: doc.Name,
+		Version: doc.Version, Components: doc.Components, Identified: doc.Identified,
+		Digest: store.Digest(body), UploadedAt: store.Now(), UploadedBy: by, Body: body}
+	if err := s.Store.PutSBOM(b.ID, stored); err != nil {
+		return store.SBOM{}, err
+	}
+	s.Log.Info("SBOM uploaded", "repository", b.Repository, "branch", b.Name, "format", doc.Format,
+		"components", doc.Components, "identified", doc.Identified, "by", by)
+	stored.Body = nil
+	return stored, nil
+}
+
 // recheck checks an SBOM subject after what it is checked from changed, and answers with
 // what changed and the check, waiting for it as a request does.
 func (s *Server) recheck(w http.ResponseWriter, r *http.Request, b store.Branch, answer map[string]any) {
-	if b.Disabled {
-		answer["error"] = "stored, but the checks of this subject are disabled"
-		writeJSON(w, http.StatusConflict, answer)
+	status, err := s.checkChanged(r.Context(), b, answer)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), s.RequestWait)
+	writeJSON(w, status, answer)
+}
+
+// checkChanged checks an SBOM subject after what it is checked from changed, waiting for
+// the check as a request does, and adds to the answer the check and what changed.  It
+// returns the status to answer with: 409 when the subject's checks are disabled, 202 when
+// the check is not over, 200 when it is.
+func (s *Server) checkChanged(ctx context.Context, b store.Branch, answer map[string]any) (int, error) {
+	if b.Disabled {
+		answer["error"] = "stored, but the checks of this subject are disabled"
+		return http.StatusConflict, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.RequestWait)
 	defer cancel()
 	id, finished, err := s.Requester.Request(ctx, b, "", "")
 	answer["check_id"] = id
@@ -130,22 +152,18 @@ func (s *Server) recheck(w http.ResponseWriter, r *http.Request, b store.Branch,
 		// The SBOM is stored all the same, and the next check reads it.
 		answer["status"] = store.StatusRunning
 		answer["note"] = "a check of this subject was already under way: the next one reads what was stored"
-		writeJSON(w, http.StatusAccepted, answer)
-		return
+		return http.StatusAccepted, nil
 	}
 	if err != nil && id == 0 {
-		s.fail(w, http.StatusInternalServerError, err)
-		return
+		return 0, err
 	}
 	if !finished {
 		answer["status"] = store.StatusRunning
-		writeJSON(w, http.StatusAccepted, answer)
-		return
+		return http.StatusAccepted, nil
 	}
 	check, err := s.Store.Check(id)
 	if err != nil {
-		s.fail(w, http.StatusInternalServerError, err)
-		return
+		return 0, err
 	}
 	delete(answer, "check_id")
 	answer["check"] = check
@@ -155,16 +173,14 @@ func (s *Server) recheck(w http.ResponseWriter, r *http.Request, b store.Branch,
 		if from, err := s.Store.PreviousRevision(check); err == nil {
 			changes, err := s.Store.ChangesBetween(from, check)
 			if err != nil {
-				s.fail(w, http.StatusInternalServerError, err)
-				return
+				return 0, err
 			}
 			answer["changes"] = changes
 		} else if !errors.Is(err, store.ErrNotFound) {
-			s.fail(w, http.StatusInternalServerError, err)
-			return
+			return 0, err
 		}
 	}
-	writeJSON(w, http.StatusOK, answer)
+	return http.StatusOK, nil
 }
 
 // handleGetSBOM answers with the SBOM a subject is checked from, as it was uploaded.

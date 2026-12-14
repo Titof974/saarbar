@@ -246,6 +246,7 @@ func TestRenderedPagesHoldNoInlineCode(t *testing.T) {
 		"/articles":                    "",
 		"/reports/weekly":              "",
 		"/inventory":                   "",
+		"/machines":                    `id="machine-open"`,
 		"/research":                    "",
 		"/ask":                         "",
 		"/access":                      `id="roles-data"`,

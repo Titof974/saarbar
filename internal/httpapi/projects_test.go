@@ -104,7 +104,8 @@ func isolation(t *testing.T) isolated {
 		t.Fatal(err)
 	}
 	who := &signer{store: s}
-	srv := &Server{Store: s, Trigger: &trigger{}, DefaultPeriod: time.Hour, Timezone: "UTC", Graph: g,
+	srv := &Server{Store: s, Trigger: &trigger{}, Requester: &requester{store: s, finished: true},
+		RequestWait: time.Minute, DefaultPeriod: time.Hour, Timezone: "UTC", Graph: g,
 		Embeddings: &meaning{hits: []store.Hit{{Kind: "threat", Ref: "CVE-2026-300", Score: 0.9},
 			{Kind: "threat", Ref: "CVE-2026-100", Score: 0.8}}},
 		Owners: []string{owner},
