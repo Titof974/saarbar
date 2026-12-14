@@ -156,14 +156,25 @@ func (s *Server) handleSkill(w http.ResponseWriter, r *http.Request) {
 type apiView struct {
 	// Origin is the address the examples call, which the page replaces with the one the
 	// browser reached.
+	Origin  string
+	Connect connectView
+	Groups  []RouteGroup
+	Tools   []MCPTool
+	Skills  []Skill
+	pageHead
+}
+
+// connectView is what the "mcp-connect" block shows of how an agent connects, on the API
+// page and in the settings alike.
+type connectView struct {
 	Origin string
 	// SignedIn is a person signed in, who makes the tokens an agent connects with; Open is
 	// a server asking for no token, which an agent on the same machine connects to bare.
 	SignedIn, Open bool
-	Groups         []RouteGroup
-	Tools          []MCPTool
-	Skills         []Skill
-	pageHead
+}
+
+func (s *Server) connectView(r *http.Request) connectView {
+	return connectView{Origin: origin(r), SignedIn: via(r) == viaSession, Open: s.Token == ""}
 }
 
 // handleAPIDashboard is the API page: the routes, the MCP server and the skills, with how
@@ -174,7 +185,7 @@ func (s *Server) handleAPIDashboard(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	s.render(w, r, "api.html", apiView{Origin: origin(r), SignedIn: via(r) == viaSession, Open: s.Token == "",
+	s.render(w, r, "api.html", apiView{Origin: origin(r), Connect: s.connectView(r),
 		Groups: apiRoutes, Tools: s.MCPTools, Skills: skills, pageHead: s.pageHead()})
 }
 

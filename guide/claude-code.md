@@ -20,8 +20,9 @@ them reads only, apart from `check`, which queues a check.
 ## Connecting an agent
 
 The server serves the tools itself at `/mcp`, over streamable HTTP.  An agent connects with a
-personal token, made by someone signed in: **API** → **Connect an agent**, or **connect an
-agent** in the menu at the sidebar's foot.  Name what the token is for and make it: the page
+personal token, made by someone signed in: **API** → **Connect an agent**, **connect an
+agent** in the menu at the sidebar's foot, or, for an admin, **Settings** → **MCP**, which
+also lists the tools the agent may call.  Name what the token is for and make it: the page
 shows, once, the command for Claude Code and the configuration for Codex, with the token in
 them.
 

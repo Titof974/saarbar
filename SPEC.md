@@ -1330,9 +1330,11 @@ the configuration no longer names is refused.  Making and revoking one is audite
 `personal_token`.
 
 The API page makes them under **Connect an agent**, which the menu at the sidebar's foot
-links to: the token is shown once, in the command that registers the server with Claude
+links to, and so does the settings page's **MCP** tab, for an admin, beside the tools an agent
+may call: the token is shown once, in the command that registers the server with Claude
 Code and the configuration that does with Codex, and the page lists the person's tokens,
-each revoked with a click.
+each revoked with a click.  Either way the tokens are the person's own: an admin sees and
+revokes no one else's.
 
 A browser cannot set that header, so a dashboard link may carry the token as a `token` URL
 parameter: the server moves it into a cookie and redirects to the same URL without it, and
