@@ -139,7 +139,7 @@ func (s *Server) handleAddJSONWebhook(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &body) {
 		return
 	}
-	hosts, _, err := s.webhookHosts()
+	hosts, err := s.webhookHosts()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
@@ -256,7 +256,7 @@ func (s *Server) writeTargets(w http.ResponseWriter, b store.Branch) {
 			channels[i].Targets = append(channels[i].Targets, webhook{ID: t.ID, Label: notify.Label(t)})
 		}
 	}
-	hosts, _, err := s.webhookHosts()
+	hosts, err := s.webhookHosts()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return

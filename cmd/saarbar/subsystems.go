@@ -150,6 +150,33 @@ func (s *subsystems) buildNotifier(baseURL string) error {
 	return nil
 }
 
+// warnWebhooks says as the server starts what of the webhooks has no effect.  Once the
+// settings page saved where the targets post, its settings apply in place of config.yaml's,
+// and an edit of the file would otherwise go unseen; a forge whose deliveries are read but
+// that was given no host, as a Gitea kept before forges had hosts, acts on none.  It reads
+// the secrets, so it runs once the secret key is known.
+func (s *subsystems) warnWebhooks() {
+	overridden, hosts, err := s.webhooks.Overridden()
+	switch {
+	case err != nil:
+		s.log.Error("reading the outgoing webhook settings", "err", err)
+	case overridden:
+		s.log.Warn("config.yaml's webhooks are not read: the settings page saved its own, which apply; "+
+			"change them there", "config_hosts", s.cfg.Webhooks.Hosts, "settings_hosts", hosts)
+	}
+	overview, err := s.webhooks.Overview()
+	if err != nil {
+		s.log.Error("reading the incoming webhook settings", "err", err)
+		return
+	}
+	for _, f := range overview.Forges {
+		if f.Idle() {
+			s.log.Warn("a forge's webhook acts on no repository until the settings page names the hosts of its "+
+				"repositories", "forge", f.Name)
+		}
+	}
+}
+
 // buildChecks builds the checker, the scheduler that runs it, and the Dependency-Track
 // connector, which queues its checks through the scheduler.
 func (s *subsystems) buildChecks(scan *scanner.Scanner) {

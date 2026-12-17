@@ -1502,9 +1502,9 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `DELETE /v1/vulns/<repository>/<branch>/notify/webhook/<id>`     | Remove one.  Answers as `GET`.     |
 | `POST /v1/webhooks/<forge>`                         | A forge's delivery, signed.  See below.            |
 | `GET /v1/settings/webhooks`                         | The webhook settings, no secret.  Admin.           |
-| `PUT /v1/settings/webhooks/incoming/<forge>`        | Read a forge's deliveries.  Admin.                 |
+| `PUT /v1/settings/webhooks/incoming/<forge>`        | Read a forge's deliveries, for its hosts.  Admin.  |
 | `DELETE /v1/settings/webhooks/incoming/<forge>`     | Stop reading them.  Admin.                         |
-| `PUT /v1/settings/webhooks/outgoing`                | Where the webhook targets may post.  Admin.        |
+| `PUT /v1/settings/webhooks/outgoing`                | Where the webhook targets may post.  Owner.        |
 | `GET /v1/settings/registries`                       | The registries' logins, no secret.  Admin.         |
 | `PUT /v1/settings/registries/<host>`                | Keep a registry's login, once it took it.  Admin.  |
 | `DELETE /v1/settings/registries/<host>`             | Remove it.  Admin.                                 |
@@ -1789,11 +1789,17 @@ advisories matched since a check, the packages an article reports, the vulnerabi
 lists that the branch installs, a threat's change or the digest of those waiting, an
 alert's escalation, a test asked for), the repository, the branch, the dashboard's page and the
 findings or matches themselves, as the API answers them.  The address must be on a host an
-admin allows, so that whoever adds a webhook cannot have the server post into its own
+owner allows, so that whoever adds a webhook cannot have the server post into its own
 network; without one, no webhook is accepted.  The hosts and the secret are the settings
-page's once an admin saves them there, and config.yaml's `webhooks` until then; saving keeps
-config.yaml's secret, sealed, unless another is asked for.  They are read at each delivery,
-so a target on a host no longer allowed is refused as it is sent.  The address is kept like
+page's once an owner saves them there, and config.yaml's `webhooks` until then; saving keeps
+config.yaml's secret, sealed, unless another is asked for.  An admin reads them and does not
+change them.  A host the page saves is never `localhost`, a name under `.localhost`, or a
+loopback, private, link-local, shared (100.64.0.0/10) or unspecified address, and a target
+on one is posted to only where its name resolves outside this network, checked as each
+connection opens: config.yaml's hosts alone may lead inside, as whoever runs the server
+chose.  Once the page saved its own, the server says as it starts, with a warning naming
+both lists of hosts, that config.yaml's `webhooks` differ and are not read.  The hosts are
+read at each delivery, so a target on a host no longer allowed is refused as it is sent.  The address is kept like
 a Chat webhook's, never answered whole.  A secret signs each body with HMAC-SHA256.
 Redirects are not followed, and an answer other than 2xx fails the delivery.
 
@@ -1803,14 +1809,25 @@ A forge tells the server what was pushed, at `POST /v1/webhooks/<forge>`: `githu
 `gitlab`, or `gitea`, which reads Forgejo's deliveries too.  An admin turns each on from the
 settings page, which makes its secret, 64 hexadecimal characters, shows it once and keeps it
 sealed under the secret key: without one, no forge's deliveries are read.  A forge not turned
-on is answered 404.
+on is answered 404.  Only a `POST` to `/v1/webhooks/github`, `gitlab` or `gitea` is let in
+without a token: any other method or path under `/v1/webhooks/` is held to authentication
+like any other request.
+
+Each forge acts only for the repositories of the hosts the settings page names beside it,
+`github.com` for GitHub and `gitlab.com` for GitLab when it names none, and none for Gitea
+and Forgejo until it does: a signature says which forge sent a delivery, not that the
+repository it names is that forge's, so that one forge's secret has no repository of
+another host checked.  A host is a name, in any case, its port not counted: a forge serving
+git over SSH on another port is the same host.  A Gitea turned on before forges had hosts
+acts for none, which the settings page and a warning as the server starts say.
 
 A delivery carries no token.  Its signature is what lets it in, on either listener: GitHub's
 `X-Hub-Signature-256` and Gitea's `X-Gitea-Signature` or Forgejo's `X-Forgejo-Signature`,
 the HMAC-SHA256 of the body under the secret, and GitLab's `X-Gitlab-Token`, the secret
 itself, each compared in constant time.  A delivery that does not carry it is answered 401,
 one over 8 MiB 413, one that is not JSON 400.  Once let in it may ask for checks of any
-repository the server holds, as the request token may, and for nothing else.
+repository the server holds on its forge's hosts, as the request token may, and for nothing
+else.
 
 - A **push** to a branch the server monitors queues a check of it at once, as the
   dashboard's *check now* does.  A push to a branch nobody added, to a branch a request
@@ -1822,12 +1839,18 @@ repository the server holds, as the request token may, and for nothing else.
   fork is not checked, since the server never clones an address nobody entered.
 
 Each forge acts on both events, or on the one the settings page leaves ticked.  The
-repository is the one stored under any of the addresses the delivery gives, whatever its
-spelling.  What the server has nothing to do with, a branch nobody added, a repository it
-does not hold, an event it does not read or a check already under way, is answered 200 with
-`ignored` saying why, so that the forge records the delivery as received and an
-organization's webhook, which delivers every repository's events, raises no failure.  A
-check queued is answered 202 with its `check_id`.  A forge's ping is answered 200.
+repository is the one stored under any of the addresses the delivery gives on the forge's
+hosts, whatever its spelling.  What the server has nothing to do with, a branch nobody
+added, a repository it does not hold or on another host, an event it does not read, or a
+push while a check of the branch is still queued, which reads its latest commit as it
+starts, is answered 200 with `ignored` saying why, so that the forge records the delivery as
+received and an organization's webhook, which delivers every repository's events, raises no
+failure.  A check queued is answered 202 with its `check_id`.  A push while a check of the
+branch runs, or a pull request's new head while one is queued or running, has another
+queued once that one ends, in place of any other waiting to, so that the branch ends at the
+commit pushed last: it is answered 202 with `status` `following` and the `running_check_id`
+it follows.  What is to follow is kept in memory, and a restart forgets it, the branch's
+next period checking its latest commit.  A forge's ping is answered 200.
 
 ## Dashboards
 

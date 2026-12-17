@@ -721,7 +721,8 @@
         fail(new Error("Tick pushes, pull requests or both: to act on neither, remove the webhook."));
         return;
       }
-      change(button, "PUT", path, {events: events(), new_secret: newSecret}, row.dataset.address);
+      const hosts = row.querySelector("input[name=hosts]").value.split(/[\s,]+/).filter(Boolean);
+      change(button, "PUT", path, {events: events(), hosts, new_secret: newSecret}, row.dataset.address);
     };
     row.querySelector(".save-incoming")?.addEventListener("click", (e) => save(e.currentTarget, false));
     row.querySelector(".new-incoming-secret")?.addEventListener("click", async (e) => {

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -26,7 +27,6 @@ type hookWorld struct {
 	main, public *httptest.Server
 	store        *store.Store
 	trigger      *trigger
-	requester    *requester
 	keeper       *webhooks.Keeper
 	who          *signer
 }
@@ -43,9 +43,9 @@ func hookServer(t *testing.T) hookWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := hookWorld{store: s, trigger: &trigger{}, requester: &requester{store: s, id: 51},
+	w := hookWorld{store: s, trigger: &trigger{},
 		keeper: &webhooks.Keeper{Store: s, Sealer: sealer, Hosts: []string{"hooks.example.org"}}, who: &signer{store: s}}
-	srv := &Server{Store: s, Trigger: w.trigger, Requester: w.requester, Token: token, Webhooks: w.keeper,
+	srv := &Server{Store: s, Trigger: w.trigger, Requester: &requester{store: s, id: 51}, Token: token, Webhooks: w.keeper,
 		DefaultPeriod: time.Hour, RequestWait: time.Minute, Owners: []string{owner},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	w.public = w.who.serve(t, srv)
@@ -54,14 +54,45 @@ func hookServer(t *testing.T) hookWorld {
 	return w
 }
 
-// read has the server read a forge's deliveries, and answers the secret it made.
+// read has the server read a forge's deliveries, for its public host, and answers the secret
+// it made.
 func (w hookWorld) read(t *testing.T, forge string, events ...string) string {
 	t.Helper()
-	secret, err := w.keeper.SetIncoming(forge, webhooks.IncomingInput{Events: events}, owner)
+	return w.readFor(t, forge, nil, events...)
+}
+
+// readFor has the server read a forge's deliveries for the hosts given, and answers the
+// secret it made.  The repository the tests check is on github.com, which a test gives the
+// other forges to have them act on it.
+func (w hookWorld) readFor(t *testing.T, forge string, hosts []string, events ...string) string {
+	t.Helper()
+	in := webhooks.IncomingInput{Events: events}
+	if hosts != nil {
+		in.Hosts = &hosts
+	}
+	secret, err := w.keeper.SetIncoming(forge, in, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return secret
+}
+
+// call makes a request on the public listener as someone signed in, and answers its status,
+// its JSON and its body.
+func (w hookWorld) call(t *testing.T, login, method, path, body string) (int, map[string]any, string) {
+	t.Helper()
+	w.who.user = as(login)
+	req, _ := http.NewRequest(method, w.public.URL+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	var answer map[string]any
+	_ = json.Unmarshal(raw, &answer)
+	return res.StatusCode, answer, string(raw)
 }
 
 // deliver posts a delivery as a forge does: no token, its event in a header, signed.
@@ -137,11 +168,55 @@ func TestAPushHasTheBranchChecked(t *testing.T) {
 		t.Errorf("a refused delivery queued a check")
 	}
 
-	// A running check is said, and not queued again.
+	// A check queued, which reads the latest commit, leaves nothing to do; a push while one
+	// runs has another follow it.
 	w.trigger.busy = true
 	if status, answer := deliver(t, w.main, "github", "push", secret, githubPush("main")); status != http.StatusOK ||
 		answer["check_id"] != float64(7) || answer["ignored"] == nil {
-		t.Errorf("a push while busy = %d %v", status, answer)
+		t.Errorf("a push while queued = %d %v", status, answer)
+	}
+	w.trigger.busy, w.trigger.following = false, true
+	if status, answer := deliver(t, w.main, "github", "push", secret, githubPush("main")); status != http.StatusAccepted ||
+		answer["running_check_id"] != float64(7) || answer["status"] != "following" {
+		t.Errorf("a push while running = %d %v", status, answer)
+	}
+	if w.trigger.kind != store.TriggerManual || w.trigger.commit != "" {
+		t.Errorf("a push asked for a %s check at %q", w.trigger.kind, w.trigger.commit)
+	}
+}
+
+// Only a forge's delivery itself passes authentication by: another method, a deeper path or
+// a forge the server knows nothing of needs a token like any other request.
+func TestOnlyTheDeliveryRoutePassesAuthentication(t *testing.T) {
+	w := hookServer(t)
+	w.read(t, "github")
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/v1/webhooks/github"},
+		{"PUT", "/v1/webhooks/github"},
+		{"POST", "/v1/webhooks/github/push"},
+		{"POST", "/v1/webhooks/github%2Fpush"},
+		{"POST", "/v1/webhooks/bitbucket"},
+		{"POST", "/v1/webhooks/"},
+	} {
+		res, raw := send(t, r.method, w.main.URL+r.path, "", `{}`)
+		if res.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s %s without a token = %d %s, want 401", r.method, r.path, res.StatusCode, raw)
+		}
+	}
+	// The token lets the same request reach the router, which knows no such route.
+	if res, _ := send(t, "GET", w.main.URL+"/v1/webhooks/github", token, ""); res.StatusCode != http.StatusNotFound {
+		t.Errorf("GET with the token = %d, want 404", res.StatusCode)
+	}
+	// On the public listener, someone signed in is let in as anywhere else, and no one is
+	// let past signing in.
+	req, _ := http.NewRequest("GET", w.public.URL+"/v1/webhooks/github", nil)
+	res, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		t.Errorf("GET on the public listener reached the router without a session")
 	}
 }
 
@@ -168,7 +243,7 @@ func TestWhatADeliveryLeavesAlone(t *testing.T) {
 		t.Errorf("a ping = %d %v", status, answer)
 	}
 
-	all := w.read(t, "gitea")
+	all := w.readFor(t, "gitea", []string{"github.com", "gitea.example.org"})
 	for _, c := range []struct{ name, body, says string }{
 		{"a branch nobody added", `{"ref":"refs/heads/elsewhere","after":"` + hookCommit + `",
 			"repository":{"clone_url":"https://github.com/acme/widgets.git"}}`, "not a branch the server monitors"},
@@ -188,8 +263,8 @@ func TestWhatADeliveryLeavesAlone(t *testing.T) {
 		!strings.Contains(answer["ignored"].(string), "disabled") {
 		t.Errorf("a disabled branch = %d %v", status, answer)
 	}
-	if w.trigger.calls != 0 || w.requester.branch.Name != "" {
-		t.Errorf("checked %d, requested %+v", w.trigger.calls, w.requester.branch)
+	if w.trigger.calls != 0 {
+		t.Errorf("checked %d, asked for %+v", w.trigger.calls, w.trigger.branch)
 	}
 	for _, c := range []struct{ name, body string }{
 		{"no JSON", `not json`},
@@ -208,11 +283,12 @@ func TestAPullRequestHasItsHeadChecked(t *testing.T) {
 	w := hookServer(t)
 	secret := w.read(t, "github")
 	status, answer := deliver(t, w.main, "github", "pull_request", secret, githubPullRequest("opened"))
-	if status != http.StatusAccepted || answer["check_id"] != float64(51) || answer["branch"] != "fix-vulns" {
+	if status != http.StatusAccepted || answer["check_id"] != float64(42) || answer["branch"] != "fix-vulns" {
 		t.Fatalf("a pull request = %d %v", status, answer)
 	}
-	if w.requester.commit != hookCommit || w.requester.pullRequest != "https://github.com/acme/widgets/pull/3" {
-		t.Errorf("requested %q linked to %q", w.requester.commit, w.requester.pullRequest)
+	if w.trigger.kind != store.TriggerRequest || w.trigger.commit != hookCommit ||
+		w.trigger.pullRequest != "https://github.com/acme/widgets/pull/3" {
+		t.Errorf("asked for a %s check at %q linked to %q", w.trigger.kind, w.trigger.commit, w.trigger.pullRequest)
 	}
 	b, err := w.store.FindBranch("widgets", "fix-vulns")
 	if err != nil || b.Source != store.SourceRequest {
@@ -220,11 +296,11 @@ func TestAPullRequestHasItsHeadChecked(t *testing.T) {
 	}
 	// A push to it then is left to the pull request's deliveries.
 	if status, answer := deliver(t, w.main, "github", "push", secret, githubPush("fix-vulns")); status != http.StatusOK ||
-		answer["ignored"] == nil || w.trigger.calls != 0 {
+		answer["ignored"] == nil || w.trigger.calls != 1 {
 		t.Errorf("a push to a request's branch = %d %v", status, answer)
 	}
 
-	gitlab := w.read(t, "gitlab")
+	gitlab := w.readFor(t, "gitlab", []string{"github.com"})
 	status, answer = deliver(t, w.main, "gitlab", "Merge Request Hook", gitlab, `{"project":
 		{"git_ssh_url":"git@github.com:acme/widgets.git"},"object_attributes":{"action":"open","source_branch":"from-fork",
 		"source_project_id":5,"target_project_id":4,"last_commit":{"id":"`+hookCommit+`"}}}`)
@@ -235,8 +311,14 @@ func TestAPullRequestHasItsHeadChecked(t *testing.T) {
 	status, _ = deliver(t, w.main, "gitlab", "Merge Request Hook", gitlab, `{"project":
 		{"git_ssh_url":"git@github.com:acme/widgets.git"},"object_attributes":{"action":"open","source_branch":"other",
 		"source_project_id":4,"target_project_id":4,"url":"https://example.com/phish","last_commit":{"id":"`+hookCommit+`"}}}`)
-	if status != http.StatusAccepted || w.requester.branch.Name != "other" || w.requester.pullRequest != "" {
-		t.Errorf("a link elsewhere = %d, requested %+v linked to %q", status, w.requester.branch, w.requester.pullRequest)
+	if status != http.StatusAccepted || w.trigger.branch.Name != "other" || w.trigger.pullRequest != "" {
+		t.Errorf("a link elsewhere = %d, asked for %+v linked to %q", status, w.trigger.branch, w.trigger.pullRequest)
+	}
+	// A new head while the last one is checked is checked once that ends.
+	w.trigger.following = true
+	status, answer = deliver(t, w.main, "github", "pull_request", secret, githubPullRequest("synchronize"))
+	if status != http.StatusAccepted || answer["status"] != "following" || w.trigger.commit != hookCommit {
+		t.Errorf("a new head while checking = %d %v", status, answer)
 	}
 }
 
@@ -254,18 +336,7 @@ func TestAnAdminSetsTheWebhooks(t *testing.T) {
 	}
 	call := func(login, method, path, body string) (int, map[string]any, string) {
 		t.Helper()
-		w.who.user = as(login)
-		req, _ := http.NewRequest(method, w.public.URL+path, strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		raw, _ := io.ReadAll(res.Body)
-		var answer map[string]any
-		_ = json.Unmarshal(raw, &answer)
-		return res.StatusCode, answer, string(raw)
+		return w.call(t, login, method, path, body)
 	}
 	for _, r := range []struct{ method, path, body string }{
 		{"GET", "/v1/settings/webhooks", ""},
@@ -278,7 +349,7 @@ func TestAnAdminSetsTheWebhooks(t *testing.T) {
 		}
 	}
 
-	status, answer, _ := call(owner, "PUT", "/v1/settings/webhooks/incoming/gitlab", `{"events":["push"]}`)
+	status, answer, _ := call(owner, "PUT", "/v1/settings/webhooks/incoming/gitlab", `{"events":["push"],"hosts":["github.com"]}`)
 	secret, _ := answer["secret"].(string)
 	if status != http.StatusOK || len(secret) != 64 {
 		t.Fatalf("reading gitlab's = %d %v", status, answer)
@@ -328,6 +399,93 @@ func TestAnAdminSetsTheWebhooks(t *testing.T) {
 	status, _, page := call(owner, "GET", "/settings", "")
 	if status != http.StatusOK || !strings.Contains(page, `data-tab="webhooks"`) || !strings.Contains(page, "/v1/webhooks/github") {
 		t.Errorf("the settings page = %d", status)
+	}
+}
+
+// Where the server posts is an owner's to set: an admin reads the webhook settings and sets
+// the forges, but not the outgoing hosts, and the page offers them no form.  No one, an owner
+// included, names a host of this network from the page.
+func TestOnlyAnOwnerSetsTheOutgoingHosts(t *testing.T) {
+	w := hookServer(t)
+	const admin = "admin@example.org"
+	if _, err := w.store.SetAdmin(admin, true, owner); err != nil {
+		t.Fatal(err)
+	}
+	if status, _, raw := w.call(t, admin, "GET", "/v1/settings/webhooks", ""); status != http.StatusOK {
+		t.Errorf("the settings for an admin = %d %s", status, raw)
+	}
+	if status, _, raw := w.call(t, admin, "PUT", "/v1/settings/webhooks/incoming/github", `{}`); status != http.StatusOK {
+		t.Errorf("a forge set by an admin = %d %s", status, raw)
+	}
+	status, _, raw := w.call(t, admin, "PUT", "/v1/settings/webhooks/outgoing", `{"hosts":["automation.example.com"],"secret":"none"}`)
+	if status != http.StatusForbidden || !strings.Contains(raw, "owner") {
+		t.Errorf("the outgoing hosts set by an admin = %d %s", status, raw)
+	}
+	if _, _, saved, _ := w.keeper.Outgoing(); saved {
+		t.Error("an admin's change was saved")
+	}
+	_, _, page := w.call(t, admin, "GET", "/settings", "")
+	if strings.Contains(page, `id="outgoing-webhooks"`) || !strings.Contains(page, "hooks.example.org") ||
+		!strings.Contains(page, "Only an owner") {
+		t.Errorf("the page offers an admin the outgoing hosts")
+	}
+	_, _, page = w.call(t, owner, "GET", "/settings", "")
+	if !strings.Contains(page, `id="outgoing-webhooks"`) || strings.Contains(page, "Only an owner") {
+		t.Errorf("the page does not offer an owner the outgoing hosts")
+	}
+
+	for _, host := range []string{"127.0.0.1", "localhost", "169.254.169.254", "10.1.2.3"} {
+		status, _, raw := w.call(t, owner, "PUT", "/v1/settings/webhooks/outgoing", `{"hosts":["`+host+`"],"secret":"none"}`)
+		if status != http.StatusBadRequest || !strings.Contains(raw, "config.yaml") {
+			t.Errorf("%s set by an owner = %d %s, want 400", host, status, raw)
+		}
+	}
+	if status, _, raw := w.call(t, owner, "PUT", "/v1/settings/webhooks/outgoing", `{"hosts":["automation.example.com"],"secret":"none"}`); status != http.StatusOK {
+		t.Errorf("an owner's change = %d %s", status, raw)
+	}
+}
+
+// One forge's secret has checked only the repositories of the hosts its webhook acts for: a
+// delivery signed by GitHub naming a repository of a Gitea is left alone, and a Gitea whose
+// hosts were never set acts for none.
+func TestAForgeChecksOnlyTheRepositoriesOfItsHosts(t *testing.T) {
+	w := hookServer(t)
+	seed(t, w.store, "tools", "https://gitea.example.org/acme/tools.git", "main")
+	toolsPush := `{"ref":"refs/heads/main","after":"` + hookCommit + `","repository":
+		{"clone_url":"https://gitea.example.org/acme/tools.git","ssh_url":"git@gitea.example.org:acme/tools.git"}}`
+
+	github := w.read(t, "github")
+	status, answer := deliver(t, w.main, "github", "push", github, toolsPush)
+	if status != http.StatusOK || !strings.Contains(fmt.Sprint(answer["ignored"]), "none of the hosts") || w.trigger.calls != 0 {
+		t.Errorf("GitHub's secret for a Gitea repository = %d %v, checks %d", status, answer, w.trigger.calls)
+	}
+	gitea := w.readFor(t, "gitea", []string{"gitea.example.org"})
+	if status, answer := deliver(t, w.main, "gitea", "push", gitea, toolsPush); status != http.StatusAccepted || answer["repository"] != "tools" {
+		t.Errorf("Gitea's secret for its repository = %d %v", status, answer)
+	}
+	if status, answer := deliver(t, w.main, "gitea", "push", gitea, githubPush("main")); status != http.StatusOK ||
+		!strings.Contains(fmt.Sprint(answer["ignored"]), "none of the hosts") {
+		t.Errorf("Gitea's secret for a GitHub repository = %d %v", status, answer)
+	}
+
+	kept, err := w.store.IncomingWebhookOf("gitea")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept.Hosts = nil
+	if err := w.store.SetIncomingWebhook(kept); err != nil {
+		t.Fatal(err)
+	}
+	if status, answer := deliver(t, w.main, "gitea", "push", gitea, toolsPush); status != http.StatusOK ||
+		!strings.Contains(fmt.Sprint(answer["ignored"]), "acts for no host") {
+		t.Errorf("Gitea without hosts = %d %v", status, answer)
+	}
+	if w.trigger.calls != 1 {
+		t.Errorf("checks queued = %d, want 1", w.trigger.calls)
+	}
+	_, _, page := w.call(t, owner, "GET", "/settings", "")
+	if !strings.Contains(page, "acts for no repository") || !strings.Contains(page, `placeholder="github.com"`) {
+		t.Errorf("the page does not say Gitea acts for no repository, nor GitHub's public host")
 	}
 }
 

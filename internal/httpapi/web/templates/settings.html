@@ -283,18 +283,22 @@ anonymously.  Make one with <code>openssl rand -base64 32</code>, name its file 
 <p class="muted inset">A forge tells the server what was pushed.  A push to a branch the server monitors has it checked
 at once, rather than at its next period; a pull request, or a merge request, opened, reopened or given commits has its
 head checked, linked to it, as <code>POST /v1/checks</code> does.  A pull request from a fork is not checked, nor a
-branch the server has no repository for.  In the forge, add a webhook with the address below, the content type JSON,
-and the secret the server makes, which it shows once.</p>
+branch the server has no repository for.  A forge acts only for the repositories of the hosts named beside it: GitHub's
+and GitLab's public ones when none is, and none at all for Gitea and Forgejo until it is, so that one forge's secret has
+no other forge's repository checked.  In the forge, add a webhook with the address below, the content type JSON, and
+the secret the server makes, which it shows once.</p>
 {{if not .Encryption}}<p class="failed inset">No secret key is set, so no webhook secret can be kept, and no forge's
 deliveries read.  Make one with <code>openssl rand -base64 32</code>, name its file in <code>secrets.key_file</code> or
 set <code>SAARBAR_SECRET_KEY</code>, then restart the server.</p>{{end}}
 <div class="wrap inset scrolls wide"><table class="grid incoming-webhooks" data-plain>
-<thead><tr><th>Forge</th><th>Address to give it</th><th>Acts on</th><th>Secret</th><th class="action"></th></tr></thead>
+<thead><tr><th>Forge</th><th>Address to give it</th><th>Repositories on</th><th>Acts on</th><th>Secret</th><th class="action"></th></tr></thead>
 <tbody>
 {{range .Forges}}
 <tr class="incoming-webhook" data-forge="{{.Name}}" data-address="{{$.Origin}}{{.Path}}">
   <td><b>{{.Title}}</b>{{if .Read}}<div class="muted">set by {{.UpdatedBy}}, <time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></div>{{else}}<div class="muted">not read</div>{{end}}</td>
   <td class="mono">{{$.Origin}}{{.Path}}</td>
+  <td><input name="hosts" value="{{.HostList}}" aria-label="the hosts of {{.Title}}'s repositories" autocomplete="off" spellcheck="false" placeholder="{{with .PublicHosts}}{{.}}{{else}}gitea.example.org{{end}}">
+    {{if .Idle}}<div class="failed">acts for no repository until its hosts are named</div>{{end}}</td>
   <td><label class="check"><input type="checkbox" name="push"{{if .Acts "push"}} checked{{end}}> pushes</label>
     <label class="check"><input type="checkbox" name="pull_request"{{if .Acts "pull_request"}} checked{{end}}> pull requests</label></td>
   <td>{{if .Read}}<span class="mono">{{.SecretHint}}</span>{{else}}<span class="muted">none</span>{{end}}</td>
@@ -308,10 +312,12 @@ set <code>SAARBAR_SECRET_KEY</code>, then restart the server.</p>{{end}}
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg>Outgoing webhooks</h2>
 {{with .Outgoing}}
 <p class="muted inset">A branch's webhook targets receive every message it is sent as JSON, posted to an HTTPS address
-on one of these hosts and no other, so that no one adding a target has the server post into its own network.  With a
+on one of these hosts and no other, so that no one adding a target has the server post into its own network.  Hosts set
+here are held to the outside, whatever their names resolve to: only config.yaml's may lead inside.  With a
 secret, <code>X-Saarbar-Signature</code> is <code>sha256=</code> and the HMAC-SHA256 of the body under it.
 {{if eq .Origin "config"}}Until saved here, config.yaml's <code>webhooks</code> applies.{{else}}Set by {{.UpdatedBy}},
 <time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time>.{{end}}</p>
+{{if $.SetsOutgoing}}
 <form id="outgoing-webhooks" class="form-inline add-source">
   <label class="grow">hosts <input name="hosts" value="{{.HostList}}" autocomplete="off" spellcheck="false" placeholder="hooks.example.org, automation.example.com"></label>
   <label>signed <select name="secret">
@@ -321,6 +327,10 @@ secret, <code>X-Saarbar-Signature</code> is <code>sha256=</code> and the HMAC-SH
   </select></label>
   <button type="submit" class="btn">save</button>
 </form>
+{{else}}
+<p class="inset outgoing-hosts">{{range $i, $h := .Hosts}}{{if $i}}, {{end}}<span class="mono">{{$h}}</span>{{else}}<span class="muted">No host: no webhook target is posted to.</span>{{end}}</p>
+<p class="muted inset">Only an owner, whom the configuration names, changes these hosts.</p>
+{{end}}
 {{end}}
 </section>
 <dialog id="webhook-secret" class="modal" aria-labelledby="webhook-secret-title">

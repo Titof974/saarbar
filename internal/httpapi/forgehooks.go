@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/canarytech-io/saarbar/internal/forgehook"
@@ -23,9 +24,13 @@ const hookPrefix = "/v1/webhooks/"
 // and is read whole before anything is known of who sent it.
 const maxHookBody = 8 << 20
 
-// isHook reports whether a request is a forge's delivery, which no token lets in.
+// isHook reports whether a request is a forge's delivery, which no token lets in: a POST to
+// the one route, naming a forge the server reads.  Anything else under the prefix is held to
+// authentication like any other request, so that no route added there later is open by
+// mistake.
 func isHook(r *http.Request) bool {
-	return strings.HasPrefix(r.URL.Path, hookPrefix)
+	forge, ok := strings.CutPrefix(r.URL.Path, hookPrefix)
+	return ok && r.Method == http.MethodPost && slices.Contains(forgehook.Forges, forge)
 }
 
 // handleForgeHook acts on a forge's delivery: a push to a branch the server monitors queues
@@ -81,7 +86,7 @@ func (s *Server) handleForgeHook(w http.ResponseWriter, r *http.Request) {
 	case !hook.Acts(name):
 		ignore(w, event, "the configuration does not act on "+name+" events of "+forge)
 	default:
-		s.actOnHook(w, r, event)
+		s.actOnHook(w, r, forge, hook, event)
 	}
 }
 
@@ -91,8 +96,10 @@ func ignore(w http.ResponseWriter, event forgehook.Event, why string) {
 }
 
 // actOnHook checks the branch a push or a pull request names, in the repository the server
-// holds under one of the addresses the forge gives.
-func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, event forgehook.Event) {
+// holds under one of the addresses the forge gives, on a host the forge's webhook acts for.
+// The signature says which forge sent the delivery, not that the repository is that forge's:
+// held to its own hosts, one forge's secret has no repository of another host checked.
+func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, forge string, hook webhooks.Incoming, event forgehook.Event) {
 	if !store.ValidBranchName(event.Branch) {
 		s.fail(w, http.StatusBadRequest, fmt.Errorf("%q is not a branch name git takes", event.Branch))
 		return
@@ -101,7 +108,19 @@ func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, event forgeho
 		s.fail(w, http.StatusBadRequest, errors.New("the commit is not a hexadecimal object name"))
 		return
 	}
-	repositoryID, name, err := s.repositoryOf(event.Addresses)
+	if len(hook.Hosts) == 0 {
+		ignore(w, event, "the webhook of "+forge+" acts for no host: name the hosts of its repositories in the settings")
+		return
+	}
+	addresses := slices.DeleteFunc(slices.Clone(event.Addresses), func(a string) bool { return !hook.Covers(a) })
+	if len(addresses) == 0 && len(event.Addresses) > 0 {
+		s.Log.Warn("a delivery names a repository on a host its forge's webhook does not act for",
+			"forge", forge, "event", event.Name, "hosts", hook.Hosts)
+		ignore(w, event, "the repository is on none of the hosts the webhook of "+forge+" acts for: "+
+			strings.Join(hook.Hosts, ", "))
+		return
+	}
+	repositoryID, name, err := s.repositoryOf(addresses)
 	if errors.Is(err, store.ErrNotFound) {
 		// An organization's webhook delivers every repository's events, most of them of
 		// repositories nobody added.
@@ -119,7 +138,7 @@ func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, event forgeho
 		s.checkPushed(w, event, name)
 		return
 	}
-	s.checkPullRequest(w, r, event, repositoryID, name)
+	s.checkPullRequest(w, event, repositoryID, name)
 }
 
 // repositoryOf is the repository stored under any of the addresses.
@@ -149,13 +168,15 @@ func (s *Server) checkPushed(w http.ResponseWriter, event forgehook.Event, repos
 		ignore(w, event, fmt.Sprintf("%s/%s: the checks of this branch are disabled", repository, b.Name))
 		return
 	}
-	id, err := s.Trigger.Trigger(b)
+	// The check reads the branch's latest commit as it starts, so one already queued has
+	// nothing to add, and one running is followed by another.
+	id, err := s.Trigger.Follow(b, store.TriggerManual, "", "")
 	s.answerHookCheck(w, event, repository, b.Name, id, err)
 }
 
 // checkPullRequest checks a pull request's head, creating its branch as a request does.  It
 // does not wait for the check: a forge gives up on an answer after a few seconds.
-func (s *Server) checkPullRequest(w http.ResponseWriter, r *http.Request, event forgehook.Event, repositoryID int64, repository string) {
+func (s *Server) checkPullRequest(w http.ResponseWriter, event forgehook.Event, repositoryID int64, repository string) {
 	b, err := s.Store.EnsureBranch(repositoryID, event.Branch)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
@@ -171,19 +192,22 @@ func (s *Server) checkPullRequest(w http.ResponseWriter, r *http.Request, event 
 	if !belongsTo(page, b.RepoURL) {
 		page = ""
 	}
-	queued, cancel := context.WithCancel(r.Context())
-	cancel()
-	id, _, err := s.Requester.Request(queued, b, event.Commit, page)
+	id, err := s.Trigger.Follow(b, store.TriggerRequest, event.Commit, page)
 	s.answerHookCheck(w, event, repository, b.Name, id, err)
 }
 
-// answerHookCheck answers with the check queued, or the one already under way.
+// answerHookCheck answers with the check queued, the one under way that it is to follow, or
+// the one already queued that leaves it nothing to do.
 func (s *Server) answerHookCheck(w http.ResponseWriter, event forgehook.Event, repository, branch string, id int64, err error) {
 	switch {
+	case errors.Is(err, scheduler.ErrFollows):
+		writeJSON(w, http.StatusAccepted, map[string]any{"event": event.Name, "running_check_id": id,
+			"repository": repository, "branch": branch, "status": "following",
+			"detail": "a check is queued to follow the one under way, once it ends"})
 	case errors.Is(err, scheduler.ErrBusy):
 		writeJSON(w, http.StatusOK, map[string]any{"event": event.Name, "check_id": id,
 			"repository": repository, "branch": branch,
-			"ignored": "a check of this branch is already queued or running"})
+			"ignored": "a check of this branch is already queued, which reads its latest commit"})
 	case err != nil && id == 0:
 		s.fail(w, http.StatusInternalServerError, err)
 	default:

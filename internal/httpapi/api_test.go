@@ -23,6 +23,11 @@ import (
 type trigger struct {
 	calls int
 	busy  bool
+	// following has Follow answer that a check runs, which the one asked for follows.
+	following bool
+	// What Follow was last asked for.
+	branch                    store.Branch
+	kind, commit, pullRequest string
 }
 
 func (tr *trigger) Trigger(b store.Branch) (int64, error) {
@@ -31,6 +36,15 @@ func (tr *trigger) Trigger(b store.Branch) (int64, error) {
 		return 7, scheduler.ErrBusy
 	}
 	return 42, nil
+}
+
+func (tr *trigger) Follow(b store.Branch, kind, commit, pullRequest string) (int64, error) {
+	tr.branch, tr.kind, tr.commit, tr.pullRequest = b, kind, commit, pullRequest
+	if tr.following {
+		tr.calls++
+		return 7, scheduler.ErrFollows
+	}
+	return tr.Trigger(b)
 }
 
 const token = "s3cret"

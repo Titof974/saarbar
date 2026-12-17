@@ -174,9 +174,9 @@ var apiRoutes = []RouteGroup{
 	}},
 	{"Repositories added by hand", []Route{
 		{"GET /v1/settings/webhooks", "The forges whose deliveries are read and where a branch's webhook targets may post, never a secret: an admin's."},
-		{"PUT /v1/settings/webhooks/incoming/{forge}", "Reads the deliveries of github, gitlab or gitea, {\"events\": [push, pull_request], \"new_secret\"}: the first time, or with new_secret, the answer holds the secret to give the forge, the only one that does."},
+		{"PUT /v1/settings/webhooks/incoming/{forge}", "Reads the deliveries of github, gitlab or gitea, {\"events\": [push, pull_request], \"hosts\", \"new_secret\"}, acting for the repositories of the hosts named, github.com or gitlab.com where none is, which gitea must be given: the first time, or with new_secret, the answer holds the secret to give the forge, the only one that does."},
 		{"DELETE /v1/settings/webhooks/incoming/{forge}", "No longer reads them."},
-		{"PUT /v1/settings/webhooks/outgoing", "Sets where the webhook targets may post, {\"hosts\", \"secret\": keep, new or none}, in place of config.yaml's webhooks: a new secret is answered once."},
+		{"PUT /v1/settings/webhooks/outgoing", "Sets where the webhook targets may post, {\"hosts\", \"secret\": keep, new or none}, in place of config.yaml's webhooks, none of this network: a new secret is answered once.  An owner's."},
 		{"GET /v1/settings/registries", "The logins container registries are read with, never a secret: an admin's."},
 		{"PUT /v1/settings/registries/{host}", "Keeps the login of a registry, {\"username\", \"secret\"}, once the registry took it; a secret left out keeps the one kept."},
 		{"DELETE /v1/settings/registries/{host}", "Removes it: the registry's images are read anonymously."},

@@ -482,3 +482,104 @@ func TestRequestRecordsWhatAskedForIt(t *testing.T) {
 		t.Errorf("check records %q, want %q", check.PullRequestURL, url)
 	}
 }
+
+// recorder starts and completes each check in the store, as the checker does, holding it
+// running until released, and says the commit each ran at.
+type recorder struct {
+	store   *store.Store
+	release chan struct{}
+	commits chan string
+}
+
+func (r *recorder) RunAt(_ context.Context, checkID int64, _ store.Branch, commit string) error {
+	if err := r.store.StartCheck(checkID); err != nil {
+		return err
+	}
+	r.commits <- commit
+	<-r.release
+	return r.store.CompleteCheck(checkID, store.Result{Revision: commit})
+}
+
+// A check a forge asks for while one of the branch runs is queued once that one ends, and
+// only the last asked for: the branch ends at the commit pushed last.
+func TestFollowQueuesAfterTheCheckUnderWay(t *testing.T) {
+	s, _ := newStore(t)
+	b := requested(t, s)
+	r := &recorder{store: s, release: make(chan struct{}), commits: make(chan string, 4)}
+	sch := New(s, r, time.Hour, 2, discard())
+	sch.Interval = time.Hour
+	ctx, cancel := context.WithCancel(context.Background())
+	go sch.Run(ctx)
+	defer cancel()
+
+	first, err := sch.Follow(b, store.TriggerRequest, "aaa1111", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if commit := <-r.commits; commit != "aaa1111" {
+		t.Fatalf("ran at %q", commit)
+	}
+	// Two pushes while it runs: the second takes the place of the first.
+	for _, commit := range []string{"bbb2222", "ccc3333"} {
+		id, err := sch.Follow(b, store.TriggerRequest, commit, "https://example.org/pr/7")
+		if !errors.Is(err, ErrFollows) || id != first {
+			t.Fatalf("a push while running = %d, %v; want %d, ErrFollows", id, err, first)
+		}
+	}
+	r.release <- struct{}{}
+	if commit := <-r.commits; commit != "ccc3333" {
+		t.Errorf("followed at %q, want the commit pushed last", commit)
+	}
+	r.release <- struct{}{}
+	waitFor(t, func() bool {
+		latest, err := s.LatestCheck(b.ID)
+		return err == nil && latest.Status == store.StatusSucceeded && latest.ID != first
+	})
+	latest, _ := s.LatestCheck(b.ID)
+	if latest.PullRequestURL != "https://example.org/pr/7" {
+		t.Errorf("the check that followed = %+v", latest)
+	}
+	select {
+	case commit := <-r.commits:
+		t.Errorf("a third check ran, at %q", commit)
+	case <-time.After(80 * time.Millisecond):
+	}
+}
+
+// A check still queued reads the branch's latest commit as it starts, so asking for none
+// while it waits adds nothing; asking for a commit follows it, as it may be another's.
+func TestFollowWhileACheckIsQueued(t *testing.T) {
+	s, _ := newStore(t)
+	b := requested(t, s)
+	sch := New(s, &counter{}, time.Hour, 1, discard())
+	queued, err := sch.Follow(b, store.TriggerManual, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := sch.Follow(b, store.TriggerManual, "", ""); !errors.Is(err, ErrBusy) || id != queued {
+		t.Errorf("no commit while queued = %d, %v; want %d, ErrBusy", id, err, queued)
+	}
+	if id, err := sch.Follow(b, store.TriggerRequest, "ddd4444", ""); !errors.Is(err, ErrFollows) || id != queued {
+		t.Errorf("a commit while queued = %d, %v; want %d, ErrFollows", id, err, queued)
+	}
+	// Should another be queued by the time it ends, the one asked for follows that one.
+	if err := s.FailCheck(queued, errors.New("x")); err != nil {
+		t.Fatal(err)
+	}
+	other, err := sch.Trigger(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch.queueFollowUp(b.ID)
+	if latest, _ := s.LatestCheck(b.ID); latest.ID != other {
+		t.Errorf("queued over a check queued meanwhile: latest %d, want %d", latest.ID, other)
+	}
+	if err := s.FailCheck(other, errors.New("x")); err != nil {
+		t.Fatal(err)
+	}
+	sch.queueFollowUp(b.ID)
+	if latest, _ := s.LatestCheck(b.ID); latest.ID == other || latest.Trigger != store.TriggerRequest {
+		t.Errorf("the check that followed = %+v", latest)
+	}
+	sch.queueFollowUp(b.ID) // nothing left to follow
+}

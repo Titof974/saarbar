@@ -93,6 +93,7 @@ func run() error {
 	if err := s.buildModels(); err != nil {
 		return err
 	}
+	s.warnWebhooks()
 	if err := s.buildAPI(*watch); err != nil {
 		return err
 	}

@@ -249,7 +249,8 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 	if !s.adminOnly(w, r) {
 		return
 	}
-	view := settingsView{pageHead: s.pageHead(), Origin: origin(r), Connect: s.connectView(r), Tools: s.MCPTools}
+	view := settingsView{pageHead: s.pageHead(), Origin: origin(r), SetsOutgoing: callerOf(r).owner,
+		Connect: s.connectView(r), Tools: s.MCPTools}
 	articles, err := s.articleSettings()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
@@ -347,6 +348,9 @@ type settingsView struct {
 	// the address a forge delivers to, before the path.
 	Webhooks *webhooks.Overview
 	Origin   string
+	// SetsOutgoing is whether the reader may change where the webhook targets post: an
+	// owner alone may.
+	SetsOutgoing bool
 	// Connect is the MCP tab's tokens and commands, and Tools what an agent connected may
 	// call, none where the server was started without the list.
 	Connect connectView

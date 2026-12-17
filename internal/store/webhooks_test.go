@@ -19,15 +19,16 @@ func TestIncomingWebhooksAreKeptByForge(t *testing.T) {
 	}
 	// Kept again, it is replaced rather than added.
 	if err := s.SetIncomingWebhook(IncomingWebhook{Forge: "github", Secret: "resealed", SecretHint: "…ef01",
-		Events: []string{"push", "pull_request"}, UpdatedBy: "b@example.org"}); err != nil {
+		Events: []string{"push", "pull_request"}, Hosts: []string{"github.example.com", "github.com"}, UpdatedBy: "b@example.org"}); err != nil {
 		t.Fatal(err)
 	}
 	all, err := s.IncomingWebhooks()
-	if err != nil || len(all) != 2 || all[0].Forge != "github" || all[1].Events != nil {
+	if err != nil || len(all) != 2 || all[0].Forge != "github" || all[1].Events != nil || all[1].Hosts != nil {
 		t.Fatalf("IncomingWebhooks = %+v, %v", all, err)
 	}
 	h, err := s.IncomingWebhookOf("github")
 	if err != nil || h.Secret != "resealed" || h.SecretHint != "…ef01" || len(h.Events) != 2 ||
+		len(h.Hosts) != 2 || h.Hosts[0] != "github.example.com" ||
 		h.UpdatedBy != "b@example.org" || h.UpdatedAt == "" {
 		t.Errorf("github = %+v, %v", h, err)
 	}

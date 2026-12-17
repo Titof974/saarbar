@@ -14,8 +14,11 @@ type IncomingWebhook struct {
 	// SecretHint is the secret's last characters, which tell one secret from another.
 	SecretHint string   `json:"secret_hint"`
 	Events     []string `json:"events"`
-	UpdatedBy  string   `json:"updated_by"`
-	UpdatedAt  string   `json:"updated_at"`
+	// Hosts are those the forge's repositories are on, which its deliveries may have
+	// checked; none is the forge's public host, if it has one.
+	Hosts     []string `json:"hosts"`
+	UpdatedBy string   `json:"updated_by"`
+	UpdatedAt string   `json:"updated_at"`
 }
 
 // OutgoingWebhookSettings are where a branch's webhook targets may post, and the secret,
@@ -42,13 +45,13 @@ func list(column string) []string {
 
 func scanIncomingWebhook(row rowScanner) (IncomingWebhook, error) {
 	var h IncomingWebhook
-	var events string
-	err := row.Scan(&h.Forge, &h.Secret, &h.SecretHint, &events, &h.UpdatedBy, &h.UpdatedAt)
-	h.Events = list(events)
+	var events, hosts string
+	err := row.Scan(&h.Forge, &h.Secret, &h.SecretHint, &events, &hosts, &h.UpdatedBy, &h.UpdatedAt)
+	h.Events, h.Hosts = list(events), list(hosts)
 	return h, err
 }
 
-const incomingWebhookCols = `forge, secret, secret_hint, events, updated_by, updated_at`
+const incomingWebhookCols = `forge, secret, secret_hint, events, hosts, updated_by, updated_at`
 
 // IncomingWebhooks are the forges whose deliveries are read, by name.
 func (s *Store) IncomingWebhooks() ([]IncomingWebhook, error) {
@@ -67,10 +70,11 @@ func (s *Store) IncomingWebhookOf(forge string) (IncomingWebhook, error) {
 
 // SetIncomingWebhook keeps a forge's webhook, replacing the one kept.
 func (s *Store) SetIncomingWebhook(h IncomingWebhook) error {
-	_, err := s.db.Exec(`INSERT INTO incoming_webhook (`+incomingWebhookCols+`) VALUES (?, ?, ?, ?, ?, ?)
+	_, err := s.db.Exec(`INSERT INTO incoming_webhook (`+incomingWebhookCols+`) VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (forge) DO UPDATE SET secret = excluded.secret, secret_hint = excluded.secret_hint,
-		events = excluded.events, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		h.Forge, h.Secret, h.SecretHint, strings.Join(h.Events, ","), h.UpdatedBy, Now())
+		events = excluded.events, hosts = excluded.hosts, updated_by = excluded.updated_by,
+		updated_at = excluded.updated_at`,
+		h.Forge, h.Secret, h.SecretHint, strings.Join(h.Events, ","), strings.Join(h.Hosts, ","), h.UpdatedBy, Now())
 	return err
 }
 

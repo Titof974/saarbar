@@ -14,19 +14,23 @@ var errNoWebhookSettings = errors.New("this server keeps no webhook settings")
 
 // webhookHosts are where a webhook target may post, as the settings say now: none where the
 // server keeps no settings.
-func (s *Server) webhookHosts() ([]string, string, error) {
+func (s *Server) webhookHosts() ([]string, error) {
 	if s.Webhooks == nil {
-		return nil, "", nil
+		return nil, nil
 	}
-	return s.Webhooks.Outgoing()
+	hosts, _, _, err := s.Webhooks.Outgoing()
+	return hosts, err
 }
 
 // webhookSettingsOnly answers a request an admin did not make, or one to a server without
 // webhook settings, and reports whether it may go on.
 func (s *Server) webhookSettingsOnly(w http.ResponseWriter, r *http.Request) bool {
-	if !s.adminOnly(w, r) {
-		return false
-	}
+	return s.adminOnly(w, r) && s.keepsWebhookSettings(w)
+}
+
+// keepsWebhookSettings answers a request to a server without webhook settings, and reports
+// whether it may go on.
+func (s *Server) keepsWebhookSettings(w http.ResponseWriter) bool {
 	if s.Webhooks == nil {
 		s.fail(w, http.StatusNotFound, errNoWebhookSettings)
 		return false
@@ -119,9 +123,11 @@ func (s *Server) handleRemoveIncomingWebhook(w http.ResponseWriter, r *http.Requ
 }
 
 // handleSetOutgoingWebhooks changes where the webhook targets may post and what signs
-// their bodies: PUT /v1/settings/webhooks/outgoing.  A secret made is answered once.
+// their bodies: PUT /v1/settings/webhooks/outgoing.  A secret made is answered once.  Only
+// an owner may: the hosts are where the server itself posts, which config.yaml decides
+// otherwise, and an owner is whom config.yaml names.
 func (s *Server) handleSetOutgoingWebhooks(w http.ResponseWriter, r *http.Request) {
-	if !s.webhookSettingsOnly(w, r) {
+	if !s.ownerOnly(w, r) || !s.keepsWebhookSettings(w) {
 		return
 	}
 	var in webhooks.OutgoingInput
@@ -133,7 +139,7 @@ func (s *Server) handleSetOutgoingWebhooks(w http.ResponseWriter, r *http.Reques
 		s.failWebhookSettings(w, err)
 		return
 	}
-	hosts, signing, err := s.Webhooks.Outgoing()
+	hosts, signing, _, err := s.Webhooks.Outgoing()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return

@@ -9,9 +9,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"slices"
 	"strings"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/forgehook"
 	"github.com/canarytech-io/saarbar/internal/secrets"
 	"github.com/canarytech-io/saarbar/internal/store"
@@ -40,11 +43,37 @@ type Incoming struct {
 	Secret string
 	// Events are the events acted on; none is every one.
 	Events []string
+	// Hosts are those whose repositories a delivery may have checked, the forge's public
+	// host where none was set: none at all acts for no repository.
+	Hosts []string
 }
 
 // Acts reports whether deliveries of an event are acted on.
 func (i Incoming) Acts(event string) bool {
 	return len(i.Events) == 0 || slices.Contains(i.Events, event)
+}
+
+// Covers reports whether a repository's address, in any form a forge gives it, is on one of
+// the hosts the webhook acts for.  The port is not the host's: a forge serving git over SSH
+// on another port is the same forge.
+func (i Incoming) Covers(address string) bool {
+	host, _, _ := strings.Cut(store.NormaliseRepository(address), "/")
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return host != "" && slices.Contains(i.Hosts, host)
+}
+
+// PublicHosts are the hosts a forge's webhook acts for when it was given none: the forge's
+// own public service.  Gitea and Forgejo have none, each server being someone's own.
+var PublicHosts = map[string][]string{forgehook.GitHub: {"github.com"}, forgehook.GitLab: {"gitlab.com"}}
+
+// hostsFor are the hosts a forge's webhook acts for, those it was given or its public ones.
+func hostsFor(forge string, given []string) []string {
+	if len(given) > 0 {
+		return given
+	}
+	return PublicHosts[forge]
 }
 
 // Incoming is the webhook of a forge, and whether its deliveries are read.
@@ -63,25 +92,56 @@ func (k *Keeper) Incoming(forge string) (Incoming, bool, error) {
 	if err != nil {
 		return Incoming{}, false, fmt.Errorf("opening the secret of %s's webhook: %w", forge, err)
 	}
-	return Incoming{Secret: secret, Events: h.Events}, true, nil
+	return Incoming{Secret: secret, Events: h.Events, Hosts: hostsFor(forge, h.Hosts)}, true, nil
 }
 
 // Outgoing are where the webhook targets may post and what signs their bodies: the page's,
-// once it saved them, config.yaml's until then.
-func (k *Keeper) Outgoing() (hosts []string, secret string, err error) {
+// once it saved them, config.yaml's until then.  Saved reports that they are the page's,
+// which a posting then holds to addresses outside this network, whatever a host's name
+// resolves to: config.yaml alone may send the server inside.
+func (k *Keeper) Outgoing() (hosts []string, secret string, saved bool, err error) {
 	o, kept, err := k.Store.OutgoingWebhookSettingsKept()
 	if err != nil || !kept {
-		return k.Hosts, k.Secret, err
+		return k.Hosts, k.Secret, false, err
 	}
 	if o.Secret != "" {
 		if k.Sealer == nil {
-			return nil, "", ErrNoKey
+			return nil, "", true, ErrNoKey
 		}
 		if secret, err = k.Sealer.Open(o.Secret); err != nil {
-			return nil, "", fmt.Errorf("opening the webhooks' signing secret: %w", err)
+			return nil, "", true, fmt.Errorf("opening the webhooks' signing secret: %w", err)
 		}
 	}
-	return o.Hosts, secret, nil
+	return o.Hosts, secret, true, nil
+}
+
+// Overridden reports whether config.yaml's webhooks say something the page's saved settings
+// override, and answers the hosts that apply.  Once the page saved its own, an edit of
+// config.yaml changes nothing, which the server says as it starts rather than leave unseen.
+func (k *Keeper) Overridden() (bool, []string, error) {
+	if len(k.Hosts) == 0 && k.Secret == "" {
+		return false, nil, nil
+	}
+	hosts, secret, saved, err := k.Outgoing()
+	if err != nil || !saved {
+		return false, hosts, err
+	}
+	return !sameHosts(k.Hosts, hosts) || secret != k.Secret, hosts, nil
+}
+
+// sameHosts reports whether two lists name the same hosts, in whatever order and case.
+func sameHosts(a, b []string) bool {
+	norm := func(hosts []string) []string {
+		out := make([]string, 0, len(hosts))
+		for _, h := range hosts {
+			if h = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), "."); h != "" && !slices.Contains(out, h) {
+				out = append(out, h)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(norm(a), norm(b))
 }
 
 // Forge is a forge as the settings page shows it.
@@ -99,6 +159,17 @@ type Forge struct {
 func (f Forge) Acts(event string) bool {
 	return len(f.Events) == 0 || slices.Contains(f.Events, event)
 }
+
+// HostList is the hosts set, as the page's field holds them.
+func (f Forge) HostList() string { return strings.Join(f.Hosts, ", ") }
+
+// PublicHosts is the forge's public hosts, which apply when none is set, as the page's field
+// suggests them.
+func (f Forge) PublicHosts() string { return strings.Join(PublicHosts[f.Name], ", ") }
+
+// Idle reports whether the forge's deliveries are read but act for no host: a Gitea whose
+// hosts were never set.
+func (f Forge) Idle() bool { return f.Read && len(hostsFor(f.Name, f.Hosts)) == 0 }
 
 // Outgoing are where the webhook targets may post, as the page shows it.
 type Outgoing struct {
@@ -139,6 +210,9 @@ func (k *Keeper) Overview() (Overview, error) {
 		if f.Events == nil {
 			f.Events = []string{}
 		}
+		if f.Hosts == nil {
+			f.Hosts = []string{}
+		}
 		o.Forges = append(o.Forges, f)
 	}
 	out, saved, err := k.Store.OutgoingWebhookSettingsKept()
@@ -163,6 +237,9 @@ type IncomingInput struct {
 	// NewSecret makes a new secret, which a forge whose deliveries are not read yet gets
 	// whatever it says.
 	NewSecret bool `json:"new_secret"`
+	// Hosts are those the forge's repositories are on, in place of those set; left out,
+	// those set are kept.  None is the forge's public host, which Gitea has not.
+	Hosts *[]string `json:"hosts"`
 }
 
 // SetIncoming reads a forge's deliveries, or changes what is acted on.  It answers the
@@ -179,11 +256,21 @@ func (k *Keeper) SetIncoming(forge string, in IncomingInput, by string) (string,
 		return "", ErrNoKey
 	}
 	h, err := k.Store.IncomingWebhookOf(forge)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	unread := errors.Is(err, store.ErrNotFound)
+	if err != nil && !unread {
 		return "", err
 	}
+	if in.Hosts != nil {
+		if h.Hosts, err = namesOf(*in.Hosts); err != nil {
+			return "", err
+		}
+	}
+	if len(hostsFor(forge, h.Hosts)) == 0 {
+		return "", fmt.Errorf("%w: name the hosts of the %s repositories whose deliveries are acted on: "+
+			"it has no public host to fall back on", ErrInvalid, Titles[forge])
+	}
 	made := ""
-	if err != nil || in.NewSecret {
+	if unread || in.NewSecret {
 		if made, h.Secret, h.SecretHint, err = k.newSecret(); err != nil {
 			return "", err
 		}
@@ -282,11 +369,27 @@ func eventsOf(given []string) ([]string, error) {
 }
 
 // hostsOf checks the hosts named, as config.yaml's webhooks.hosts are: a host name, with no
-// scheme, port, path or user.
+// scheme, port, path or user.  Unlike config.yaml's, none may be of this network or of this
+// machine: whoever may change the settings should not thereby have the server post where
+// only it reaches.  A name is taken whatever it resolves to, which the posting checks as it
+// connects.
 func hostsOf(given []string) ([]string, error) {
+	hosts, err := namesOf(given)
+	for _, h := range hosts {
+		if inside(h) {
+			return nil, fmt.Errorf("%w: %q is of this network or of this machine, which only config.yaml's "+
+				"webhooks.hosts may name", ErrInvalid, h)
+		}
+	}
+	return hosts, err
+}
+
+// namesOf checks the hosts named: a host name, with no scheme, port, path or user.  Each is
+// kept once, in lower case and without a final dot.
+func namesOf(given []string) ([]string, error) {
 	var hosts []string
 	for _, h := range given {
-		h = strings.ToLower(strings.TrimSpace(h))
+		h = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
 		if h == "" {
 			continue
 		}
@@ -298,4 +401,13 @@ func hostsOf(given []string) ([]string, error) {
 		}
 	}
 	return hosts, nil
+}
+
+// inside reports whether a host names this machine, or is an address of this network.
+func inside(host string) bool {
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && fetch.Inside(addr)
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/store"
@@ -28,6 +29,17 @@ type Scheduler struct {
 	Log           *slog.Logger
 
 	work chan job
+	// following holds, by branch, the check a forge asked for while one was under way, to
+	// queue once that one ends.  It is kept in memory: a restart fails the check under way,
+	// and the branch's next period checks its latest commit.
+	mu        sync.Mutex
+	following map[int64]followUp
+}
+
+// followUp is a check to queue once the one under way ends.
+type followUp struct {
+	branch                       store.Branch
+	trigger, commit, pullRequest string
 }
 
 type job struct {
@@ -41,6 +53,10 @@ type job struct {
 
 // ErrBusy is returned when a check of the branch is already queued or running.
 var ErrBusy = errors.New("a check is already in progress")
+
+// ErrFollows is returned when a check of the branch is under way, and the one asked for is
+// to be queued once it ends.
+var ErrFollows = errors.New("a check is under way, which the one asked for follows")
 
 // DefaultRetryDelay is how long a branch waits after its first failed check.
 const DefaultRetryDelay = 5 * time.Minute
@@ -79,6 +95,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 					if j.done != nil {
 						j.done <- err
 					}
+					s.queueFollowUp(j.branch.ID)
 				}
 			}
 		}()
@@ -233,6 +250,67 @@ func (s *Scheduler) Request(ctx context.Context, b store.Branch, commit, pullReq
 	case <-ctx.Done():
 		return id, false, nil
 	}
+}
+
+// Follow queues a check of a branch, at a commit when one is named, as a forge's delivery
+// asks for it: without waiting, and linked to a pull request when one is named.  When a check
+// of the branch is under way, the one asked for is queued once it ends, in place of any other
+// waiting to, and Follow reports ErrFollows with the id of the one under way: a push arriving
+// while an older commit is checked would otherwise leave the branch showing the older one
+// until its next period.  A check still queued reads the branch's latest commit as it starts,
+// so a delivery naming no commit while one is reports ErrBusy, having nothing to add.
+func (s *Scheduler) Follow(b store.Branch, trigger, commit, pullRequest string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	latest, err := s.Store.LatestCheck(b.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return 0, err
+	}
+	busy := err == nil && (latest.Status == store.StatusRunning || latest.Status == store.StatusQueued)
+	if busy && latest.Status == store.StatusQueued && commit == "" {
+		return latest.ID, fmt.Errorf("%s/%s: %w", b.Repository, b.Name, ErrBusy)
+	}
+	if busy {
+		if s.following == nil {
+			s.following = map[int64]followUp{}
+		}
+		s.following[b.ID] = followUp{branch: b, trigger: trigger, commit: commit, pullRequest: pullRequest}
+		return latest.ID, fmt.Errorf("%s/%s: %w", b.Repository, b.Name, ErrFollows)
+	}
+	return s.queueLinked(b, trigger, commit, pullRequest)
+}
+
+// queueFollowUp queues the check that was asked for while one of the branch was under way,
+// now that it has ended.  Should another have been queued meanwhile, it follows that one.
+// The lock held across reading the check under way and recording what follows it, in Follow,
+// and across taking it here, once the runner recorded its end, leaves none behind.
+func (s *Scheduler) queueFollowUp(branchID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.following[branchID]
+	if !ok {
+		return
+	}
+	delete(s.following, branchID)
+	_, err := s.queueLinked(f.branch, f.trigger, f.commit, f.pullRequest)
+	switch {
+	case errors.Is(err, ErrBusy):
+		s.following[branchID] = f
+	case err != nil:
+		s.Log.Error("queueing the check asked for while another ran", "repository", f.branch.Repository,
+			"branch", f.branch.Name, "err", err)
+	}
+}
+
+// queueLinked queues a check without waiting for it, linked to the pull request named.
+func (s *Scheduler) queueLinked(b store.Branch, trigger, commit, pullRequest string) (int64, error) {
+	id, _, err := s.queue(b, trigger, commit, false)
+	if err == nil && pullRequest != "" {
+		if err := s.Store.SetPullRequest(id, pullRequest); err != nil {
+			s.Log.Error("recording what asked for a check", "check", id, "err", err)
+		}
+	}
+	return id, err
 }
 
 func (s *Scheduler) queue(b store.Branch, trigger, commit string, wait bool) (int64, chan error, error) {
