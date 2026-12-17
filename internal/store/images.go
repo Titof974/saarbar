@@ -32,6 +32,10 @@ const (
 // one: a git repository, or an SBOM subject.
 var ErrNotImageWatch = errors.New("not an image watch")
 
+// ErrWatchChanged is a reading of an image's tags made for a watch changed since, which is
+// dropped: the change reads the tags as the watch now says.
+var ErrWatchChanged = errors.New("the image watch changed since its tags were read")
+
 // ImageWatch is an image the server watches, as a repository whose branches are its tags.
 type ImageWatch struct {
 	RepositoryID int64 `json:"-"`
@@ -169,13 +173,15 @@ func cmpTargets(targets []Target) []Target {
 // Listing is what a reading of an image's tags found: the branches the watch follows now,
 // or why the registry could not be read, and what was left out.
 type Listing struct {
+	// Watch is the watch as it was when the tags were read.
+	Watch    ImageWatch
 	Branches []string
 	Error    string
 	Note     string
 }
 
-// SetImageBranches records a reading of an image's tags.  A reading that failed changes no
-// branch.  One that succeeded adds a branch for each tag followed that has none, with the
+// SetImageBranches records a reading of an image's tags.  A reading of a watch changed since
+// is ErrWatchChanged, and changes nothing.  A reading that failed changes no branch.  One that succeeded adds a branch for each tag followed that has none, with the
 // watch's targets, and deletes the branches of the tags no longer followed, with what was
 // recorded against them; a branch disabled stays disabled.  It returns the branches added
 // and those deleted.
@@ -186,11 +192,19 @@ func (s *Store) SetImageBranches(repositoryID int64, l Listing) (added, removed 
 	}
 	defer tx.Rollback()
 	var targets string
-	if err := tx.QueryRow(`SELECT targets FROM image_watch WHERE repository_id = ?`, repositoryID).Scan(&targets); err != nil {
+	var now ImageWatch
+	if err := tx.QueryRow(`SELECT targets, reference, mode, pattern, platform FROM image_watch WHERE repository_id = ?`,
+		repositoryID).Scan(&targets, &now.Reference, &now.Mode, &now.Pattern, &now.Platform); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, ErrNotFound
 		}
 		return nil, nil, err
+	}
+	// A watch changed while its tags were read follows other tags than those read, and the
+	// branches of the tags it now follows would be deleted.
+	if read := l.Watch; read.Reference != now.Reference || read.Mode != now.Mode || read.Pattern != now.Pattern ||
+		read.Platform != now.Platform {
+		return nil, nil, ErrWatchChanged
 	}
 	if _, err := tx.Exec(`UPDATE image_watch SET listed_at = ?, list_error = ?, list_note = ? WHERE repository_id = ?`,
 		Now(), nullable(l.Error), nullable(l.Note), repositoryID); err != nil {

@@ -92,13 +92,19 @@ func (w *Watcher) listWithin(ctx context.Context, watch store.ImageWatch) error 
 
 // List reads the tags of one image watched, and gives the watch a branch per tag it follows,
 // deleting those of the tags it no longer follows.  A registry that could not be read is
-// recorded on the watch and changes no branch; only a failure of the store is returned.
+// recorded on the watch and changes no branch, and a watch changed while its tags were read
+// is left to the reading the change makes; only a failure of the store is returned.
 func (w *Watcher) List(ctx context.Context, watch store.ImageWatch) (added, removed []string, err error) {
 	listing := w.listing(ctx, watch)
+	listing.Watch = watch
 	if listing.Error != "" {
 		w.Log.Warn("reading an image's tags", "repository", watch.Repository, "image", watch.Reference, "err", listing.Error)
 	}
 	added, removed, err = w.Store.SetImageBranches(watch.RepositoryID, listing)
+	if errors.Is(err, store.ErrWatchChanged) {
+		w.Log.Info("image tags read for a watch changed since, dropped", "repository", watch.Repository)
+		return nil, nil, nil
+	}
 	if err != nil {
 		return nil, nil, err
 	}
