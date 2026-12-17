@@ -107,7 +107,8 @@ auth:
 # proxy, reads the client's address from X-Forwarded-For, and lets people in by signing in
 # with auth.oidc; a bearer token is accepted in
 # the Authorization header alone.  The proxy terminates TLS.  trusted_proxies takes
-# addresses, or ranges no wider than a /8.
+# addresses, or ranges no wider than a /8.  The commands a monitored machine reports with
+# name the server by url.
 # public:
 #   url: https://saarbar.example.org
 #   listen: 192.0.2.22:8081

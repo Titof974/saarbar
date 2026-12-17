@@ -7,6 +7,7 @@
   const named = document.getElementById("command-machine");
   const once = document.getElementById("command-once");
   const daily = document.getElementById("command-daily");
+  const warning = document.getElementById("command-warning");
   const status = document.getElementById("command-status");
   const open = document.getElementById("command-open");
   for (const block of dialog.querySelectorAll(".code")) copyable(block);
@@ -58,6 +59,10 @@
     named.textContent = made.machine;
     once.textContent = made.command;
     daily.textContent = made.daily_command;
+    // Over http the token crosses the network in clear: the commands are still given, under
+    // the server's warning.
+    warning.textContent = made.warning ?? "";
+    warning.hidden = !made.warning;
     dialog.showModal();
     watch(made.machine, before);
   };

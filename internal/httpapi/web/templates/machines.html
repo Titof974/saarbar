@@ -54,12 +54,13 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
 <dialog id="machine-command" class="modal wide" aria-labelledby="command-title">
   <h2 id="command-title">Report <span id="command-machine"></span></h2>
   <p class="token-once">The command holds the machine's token, shown this once: copy it now.  <b>new command</b> on its row makes another, which stops this one.</p>
+  <p id="command-warning" class="warning inline" role="alert" hidden></p>
   <section class="machine-command">
     <h3>Report once</h3>
     <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg or apk lists, and needs nothing installed but curl.</p>
     <div class="code"><pre><code id="command-once"></code></pre></div>
     <h3>Report now and every day</h3>
-    <p>As root, it also writes a job to <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that reports every day.  Deleting the job stops it.</p>
+    <p>As root, it also installs the reporter it runs in <code>/usr/local/lib/saarbar</code>, the token in <code>/etc/saarbar</code>, which root alone reads, and a job in <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that runs the reporter as <code>nobody</code> every day.  Deleting the job stops it.</p>
     <div class="code"><pre><code id="command-daily"></code></pre></div>
   </section>
   <p id="command-status" class="muted" role="status"></p>

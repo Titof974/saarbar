@@ -240,18 +240,28 @@ unless you give another, and its project, and answers two commands holding the m
 token, shown this once:
 
 ```sh
-curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
-curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
+printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
+printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
 ```
 
 Run the first on the machine, as any user: it sends `/etc/os-release` and the packages dpkg
 or apk lists, and prints what the check found, with the machine's page.  The dialog that
-showed the command says so too once the machine has reported.  The second, as root, also
-writes `/etc/cron.daily/saarbar-web-01-production` (`/etc/periodic/daily` on Alpine), which
-reports every day: the server checks the machine on its period between reports, so a new
-advisory against what is installed is found without one, and the daily report keeps up with
-upgrades.  Delete the file to stop it.  The script needs nothing but `curl`; read it first
-with the first command's `curl` alone, without `| sh`.
+showed the command says so too once the machine has reported.  The token goes to `curl` on its
+standard input, so that the machine's other users do not see it in `ps`.
+
+The second, as root, installs the reporter in `/usr/local/lib/saarbar/saarbar-web-01-production`,
+the address and token in `/etc/saarbar/saarbar-web-01-production`, which root alone reads, and
+the job `/etc/cron.daily/saarbar-web-01-production` (`/etc/periodic/daily` on Alpine), which
+runs the reporter as `nobody` every day.  The job runs what was installed and never reads a
+script from the server again.  The server checks the machine on its period between reports,
+so a new advisory against what is installed is found without one, and the daily report keeps
+up with upgrades.  Delete the three files to stop it.  The script needs nothing but `curl`;
+read it first by running the command without its last `| sh`.
+
+The commands name the server by `public.url` when it has one.  Otherwise they name it as your
+browser reached it, and when that is `http` to another machine than the server's own, the
+dialog warns you above them: the token would cross the network in clear, every day for the
+daily job.  Set `public.url`, or have your reverse proxy send `X-Forwarded-Proto: https`.
 
 Debian, Ubuntu and Alpine are checked, by source package and release, which is how their
 advisories are kept.  Another distribution, a derivative such as Linux Mint, Debian testing,
