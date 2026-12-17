@@ -435,8 +435,10 @@ func (w *Watcher) extract(ctx context.Context, src Source, item Item, id int64, 
 	// A refusal for now, or a failure to answer while the model answers nothing else, is the
 	// server's: down, or its model unloaded.  Nothing is wrong with the article: it stays
 	// pending, no attempt counted, and the next request waits longer.  The others go on, and
-	// past a few the cycle asks nothing more.
-	down := errors.Is(err, llm.ErrUnavailable) && !w.answering(started)
+	// past a few the cycle asks nothing more.  A server that took the request and did not
+	// answer it in time is not down, though: the article is too long for it, and would be as
+	// long again, so the attempt is counted even when nothing else was answered meanwhile.
+	down := errors.Is(err, llm.ErrUnavailable) && !w.answering(started) && !timedOut(err)
 	refused := errors.Is(err, llm.ErrRateLimited) || down
 	w.sent(started, refused, err == nil)
 	if refused && ctx.Err() == nil {

@@ -129,7 +129,9 @@ as it does without fallbacks.  So does a failure to answer while the model has a
 reading for a quarter of an hour, the server being down rather than the article at fault:
 no attempt is counted, the reading stops asking after five, and the next reading comes in
 ten minutes rather than at the end of its period.  Once the model answers again, a failure
-to answer an article counts against its three attempts as any failure does.  A fallback whose key will not open is left out, and the
+to answer an article counts against its three attempts as any failure does.  So does a
+request the server took and did not answer in time, whether or not it answered others: the
+article is too long for it, and would be again.  A server not reached in time is down.  A fallback whose key will not open is left out, and the
 settings page says so; a task whose own model cannot be used goes on with those it falls
 back on.  Embeddings fall back on none, since another model's vectors do not compare with
 those the index holds.
