@@ -32,12 +32,14 @@ func TestKeptSourcesAreCheckedAndGivenToTheWatch(t *testing.T) {
 	k := Kept{Store: s, Watch: w}
 	ctx := context.Background()
 
-	// Never kept, the settings are the defaults, with no source.
+	// Never kept, the settings are the defaults, with no source and no prefilter, so that
+	// the model reads every article, as with articles.prefilter left out of the
+	// configuration.
 	o, err := k.Overview()
-	if err != nil || o.Period != "30m0s" || !o.Settings.Prefilter || len(o.Sources) != 0 {
+	if err != nil || o.Period != "30m0s" || o.Settings.Prefilter || len(o.Sources) != 0 {
 		t.Errorf("the defaults = %+v, %v", o, err)
 	}
-	if got, err := k.Load(); err != nil || got.Period != defaultPeriod || !got.Prefilter || len(got.Sources) != 0 {
+	if got, err := k.Load(); err != nil || got.Period != defaultPeriod || got.Prefilter || len(got.Sources) != 0 {
 		t.Errorf("what the watch reads by default = %+v, %v", got, err)
 	}
 
