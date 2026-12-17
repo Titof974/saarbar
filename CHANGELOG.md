@@ -46,6 +46,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - The SBOM page shows what an SBOM holds, an uploaded one or any check's, CycloneDX or SPDX: its dependencies as rings coloured by the vulnerabilities found, its components to search and sort with their licences, hashes and suppliers, the vulnerabilities found and stated, and the licences counted.  New routes: `GET /v1/vulns/{repository}/{branch}/sbom/contents` and `GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom/contents`, and the page `/dashboard/{repository}/{branch}/sbom`.
 - A branch's page links the branch and its commits to its repository's own host, GitLab's, Gitea's and Forgejo's pages as GitHub's, and a failed check says what to do on the settings page when a host refuses a key or credentials.
 - The menu of a branch's row and the tabs of a branch's and an SBOM's page follow the keyboard: the arrows, Home and End move among their items.  A tab is kept in the address as `#tab=` on the SBOM page too, and an address naming the tab alone still opens it.
+- The articles page says how many articles were read in all, in its heading and beside the pages.  New JSON field: `total` in `GET /v1/articles`.
 
 ### Changed
 

@@ -132,7 +132,8 @@ A vulnerability is written about before a database records it.  The server reads
 feeds (RSS or Atom), has a model read each new article that names a package some branch
 installs, and notifies the branches installing an affected version.  These matches are **unconfirmed**: the message says so, and names the
 article and the model that read it.  `/articles` on the dashboard lists them with the
-articles read; `GET /v1/articles` answers the same.  An admin's **read** button beside a
+articles read, counted in its heading; `GET /v1/articles` answers the same, the count as
+`total`.  An admin's **read** button beside a
 pending or failed article has the model read it at once, rather than at the next reading,
 `POST /v1/articles/{id}/read` by the API.
 

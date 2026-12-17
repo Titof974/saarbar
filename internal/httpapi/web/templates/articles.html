@@ -56,7 +56,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 </table></div>
 </details>
 <section class="more-section">
-<h2 class="list-title">Articles read</h2>
+<h2 class="list-title">Articles read: {{.Total}}</h2>
 <div class="wrap inset scrolls wide"><table class="grid">
 <thead><tr><th>Seen</th><th>Source</th><th>Article</th><th>Outcome</th><th>Quality</th></tr></thead>
 <tbody>
@@ -80,7 +80,7 @@ Each {{term "source" "source"}} is judged by its record, and articles telling on
 {{- if or .Newer .Older}}
 <nav class="pager" aria-label="pages of articles">
   {{- if .Newer}}<a class="btn" href="{{.Newer}}" rel="prev">newer</a>{{end}}
-  <span class="muted">articles {{.First}} to {{.Last}}</span>
+  <span class="muted">articles {{.First}} to {{.Last}} of {{.Total}}</span>
   {{- if .Older}}<a class="btn" href="{{.Older}}" rel="next">older</a>{{end}}
 </nav>
 {{- end}}

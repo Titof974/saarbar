@@ -50,6 +50,9 @@ type ArticlesAnswer struct {
 	// says that others come after, at the offset past them.
 	Offset int  `json:"offset"`
 	More   bool `json:"more,omitempty"`
+	// Total is how many articles the model was asked to read in the span asked, on every
+	// page.
+	Total int `json:"total"`
 	// Sources are the quality of each source, by its record over the last year.
 	Sources []SourceScore `json:"sources"`
 }
@@ -108,6 +111,11 @@ func (s *Server) articles(w http.ResponseWriter, r *http.Request) (ArticlesAnswe
 		s.fail(w, http.StatusInternalServerError, err)
 		return ArticlesAnswer{}, false
 	}
+	total, err := s.Store.CountArticles(store.ArticleQuery{Read: true, Since: since})
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return ArticlesAnswer{}, false
+	}
 	more := len(read) > limit
 	read = read[:min(len(read), limit)]
 	if matches == nil {
@@ -122,7 +130,7 @@ func (s *Server) articles(w http.ResponseWriter, r *http.Request) (ArticlesAnswe
 	for i, art := range read {
 		scored[i] = ScoredArticle{Article: art, Quality: a.Article(art)}
 	}
-	answer := ArticlesAnswer{Matches: matches, Articles: scored, Offset: offset, More: more,
+	answer := ArticlesAnswer{Matches: matches, Articles: scored, Offset: offset, More: more, Total: total,
 		Sources: sourceScores(a.Sources)}
 	if a := s.ArticleWatch; a != nil {
 		kept, err := a.Kept.Load()
