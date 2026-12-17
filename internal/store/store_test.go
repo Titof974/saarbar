@@ -571,6 +571,53 @@ func TestMigrationsBringForwardAnExistingDatabase(t *testing.T) {
 	}
 }
 
+// The machines' migration, 0044, was committed before the image watch's, 0043, so a database
+// made between the two holds 0044 without 0043.  Opening it later applies 0043 and what came
+// after, and keeps what 0044 holds.
+func TestAMigrationNumberedBeforeOneAppliedIsAppliedLater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "saarbar.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.CreateMachine(Unassigned, "web-01", "production", "hash", "hint", "sam@example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The database as the machines' commit left it: neither 0043 nor 0045, which needs it.
+	for _, stmt := range []string{
+		`DROP TABLE registry_login_project`,
+		`DROP TABLE registry_login`,
+		`DROP TABLE image_watch`,
+		`DELETE FROM schema_migration WHERE version IN (43, 45)`,
+	} {
+		if _, err := s.db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, table := range []string{"image_watch", "registry_login", "registry_login_project", "machine"} {
+		var n int
+		if err := s.db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`,
+			table).Scan(&n); err != nil || n != 1 {
+			t.Errorf("table %s: %d, %v", table, n, err)
+		}
+	}
+	if hash, err := s.MachineTokenHash(b.ID); err != nil || hash != "hash" {
+		t.Errorf("the machine made before = %q, %v", hash, err)
+	}
+	var applied int
+	if err := s.db.QueryRow(`SELECT count(*) FROM schema_migration WHERE version IN (43, 44, 45)`).
+		Scan(&applied); err != nil || applied != 3 {
+		t.Errorf("recorded %d of 43, 44 and 45, %v", applied, err)
+	}
+}
+
 func TestSuppressedFindingsCountAsIgnored(t *testing.T) {
 	s := open(t)
 	seed(t, s, "p", "main")
