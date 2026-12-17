@@ -71,6 +71,10 @@ main() {
 			echo 'saarbar: this machine has no /etc/cron.daily or /etc/periodic/daily: run the command without "daily" from its own scheduler' >&2
 			exit 1
 		fi
+		if ! id nobody >/dev/null 2>&1; then
+			echo 'saarbar: this machine has no user nobody, which the daily job runs the reporter as: run the command without "daily" from its own scheduler' >&2
+			exit 1
+		fi
 		install "$dir"
 		echo "saarbar: $dir/$job reports this machine every day, as nobody"
 		# The first report is the job's own, so that it is seen to work.

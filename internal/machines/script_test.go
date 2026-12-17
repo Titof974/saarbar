@@ -377,3 +377,35 @@ func TestTheCommandRuns(t *testing.T) {
 		t.Errorf("the command: %v: %q", err, out)
 	}
 }
+
+// A machine with no user nobody, as some container images are, gets no daily job, and is told
+// to report from its own scheduler.
+func TestDailyNeedsNobody(t *testing.T) {
+	env, root, _ := tools(t)
+	if err := os.MkdirAll(filepath.Join(root, "etc", "cron.daily"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "id"), []byte("#!/bin/sh\n[ \"${1:-}\" = nobody ] && exit 1\necho 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i, v := range env {
+		if strings.HasPrefix(v, "PATH=") {
+			env[i] = "PATH=" + bin + string(os.PathListSeparator) + strings.TrimPrefix(v, "PATH=")
+		}
+	}
+	ts, tokens := receiver(t)
+	file := filepath.Join(t.TempDir(), "report.sh")
+	if err := os.WriteFile(file, []byte(Script(reporter(ts.URL))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", file, "daily")
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "has no user nobody") || len(tokens.all()) != 0 {
+		t.Errorf("daily without nobody: %v: %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc", "cron.daily", "saarbar-web-01-production")); !os.IsNotExist(err) {
+		t.Errorf("a job was written: %v", err)
+	}
+}

@@ -2427,7 +2427,9 @@ The second, as root, installs the reporter instead, which holds nothing of the m
 - the job, in `/etc/cron.daily`, or `/etc/periodic/daily` on Alpine, which opens the
   configuration as root on descriptor 3 and runs the reporter as `nobody` with `su`.
 
-It then runs the job once.  The job never reads a script from the server again: what it runs
+It then runs the job once.  A machine with no user `nobody`, as some container images are, is
+refused the daily job, and told to report from its own scheduler.  The job never reads a
+script from the server again: what it runs
 is what was installed, and the token is the reporter's for the time it runs, never readable by
 the machine's other users.  Deleting the three files stops it.  A job an earlier build
 installed, which read the script every day and ran it as root, is replaced so the first time
