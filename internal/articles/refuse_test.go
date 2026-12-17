@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -186,5 +187,23 @@ func TestAnArticleThatTimesOutEndsFailed(t *testing.T) {
 	}
 	if _, state, attempts, _, _ := s.ArticleState("oss", "1"); state != store.ArticleFailed || attempts != maxAttempts {
 		t.Errorf("article = %s after %d attempts, want failed after %d", state, attempts, maxAttempts)
+	}
+}
+
+// A request that reached the server and was not answered in time timed out; one that could
+// not reach it in time did not: that server is down.
+func TestTimedOutIsARequestTakenAndNotAnswered(t *testing.T) {
+	dial := &net.OpError{Op: "dial", Net: "tcp", Err: context.DeadlineExceeded}
+	read := &net.OpError{Op: "read", Net: "tcp", Err: context.DeadlineExceeded}
+	for err, want := range map[error]bool{
+		context.DeadlineExceeded:                              true,
+		fmt.Errorf("Post: %w", read):                          true,
+		fmt.Errorf("Post: %w", dial):                          false,
+		errors.New("connection refused"):                      false,
+		fmt.Errorf("answered 502: %w", errors.ErrUnsupported): false,
+	} {
+		if got := timedOut(err); got != want {
+			t.Errorf("timedOut(%v) = %v, want %v", err, got, want)
+		}
 	}
 }

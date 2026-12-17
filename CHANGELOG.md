@@ -85,6 +85,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - An article whose page answers a 429, a 5xx or a cut connection, with no summary in its feed, is tried again at the next readings, failed after three attempts, rather than given up at once as giving nothing to read.  A page that answers 404 or 410 is still given up at once.
 - Until the article settings are first saved, the prefilter is what `articles.prefilter` says, off when it is left out, as documented, rather than on.
 - A threat's page shows a decision as soon as it is made, and a threat as soon as it is found, rather than up to a minute later or answering 404 meanwhile.
+- An article whose reading the model server takes and never answers in time is failed after three attempts, rather than tried again every ten minutes for a week while the server answers nothing else.
 
 ## 2026-12-04: first public release
 

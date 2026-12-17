@@ -2,6 +2,8 @@ package articles
 
 import (
 	"context"
+	"errors"
+	"net"
 	"time"
 )
 
@@ -109,6 +111,18 @@ func (w *Watcher) answering(at time.Time) bool {
 	w.paceMu.Lock()
 	defer w.paceMu.Unlock()
 	return !w.answered.IsZero() && w.answered.After(at.Add(-upWindow))
+}
+
+// timedOut reports whether a request was taken and not answered in time: its deadline
+// passed after the connection was made.  A connection that could not be made in time is a
+// server not reached, which is down.
+func timedOut(err error) bool {
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return false
+	}
+	var timeout interface{ Timeout() bool }
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout())
 }
 
 // sleep waits for d, or until the context ends.
