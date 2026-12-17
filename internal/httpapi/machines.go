@@ -23,8 +23,9 @@ const (
 )
 
 // maxReport bounds a machine's report.  A server's few thousand packages make a few hundred
-// kilobytes.
-const maxReport = 16 << 20
+// kilobytes; an RPM machine also sends rpm's database, compressed, which runs to a few tens
+// of megabytes on a large server.
+const maxReport = 64 << 20
 
 // defaultEnvironment is the branch of a machine made without naming one.
 const defaultEnvironment = "production"
@@ -278,7 +279,7 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 		s.machineFail(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	stored, err := s.putSBOM(b, raw, doc, "machine "+cmp.Or(report.Hostname, b.Repository))
+	stored, err := s.putMachineReport(b, report, raw, doc)
 	if err != nil {
 		s.machineFail(w, r, http.StatusInternalServerError, err)
 		return
@@ -298,12 +299,39 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer))
 }
 
+// putMachineReport records the SBOM written from a machine's report, and with it rpm's
+// database an RPM machine is scanned from, which the os-release it is scanned with goes with.
+func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []byte, doc sbom.Document) (store.SBOM, error) {
+	by := "machine " + cmp.Or(report.Hostname, b.Repository)
+	stored := storedSBOM(raw, doc, by)
+	var db *store.PackageDatabase
+	if report.Database != nil {
+		osRelease, err := report.OSRelease()
+		if err != nil {
+			return store.SBOM{}, err
+		}
+		db = &store.PackageDatabase{Path: report.Database.Path, Body: report.Database.Gzip,
+			Size: report.Database.Size, Digest: report.Database.Digest, OSRelease: osRelease}
+	}
+	if err := s.Store.PutMachineReport(b.ID, stored, db); err != nil {
+		return store.SBOM{}, err
+	}
+	s.Log.Info("machine reported", "repository", b.Repository, "branch", b.Name, "components", doc.Components,
+		"package_database", db != nil, "by", by)
+	stored.Body = nil
+	return stored, nil
+}
+
 // reportSummary is what the script shows whoever ran it: what was sent, what the check
 // found, and where to read it.
 func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "saarbar: %s/%s reported %d packages of %s, built from %d source packages.\n",
 		b.Repository, b.Name, len(report.Packages), report.Name(), stored.Components)
+	if as := report.MatchedAs(); as != "" {
+		fmt.Fprintf(&out, "saarbar: OSV keeps no advisories of %s: its packages are matched against those of %s.\n",
+			report.Name(), as)
+	}
 	check, done := answer["check"].(store.Check)
 	switch {
 	case b.Disabled:

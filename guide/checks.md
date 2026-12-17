@@ -263,9 +263,14 @@ browser reached it, and when that is `http` to another machine than the server's
 dialog warns you above them: the token would cross the network in clear, every day for the
 daily job.  Set `public.url`, or have your reverse proxy send `X-Forwarded-Proto: https`.
 
-Debian, Ubuntu and Alpine are checked, by source package and release, which is how their
-advisories are kept.  Another distribution, a derivative such as Linux Mint, Debian testing,
-or an RPM distribution, is refused with the reason, and the command fails.  The machine is
+Debian, Ubuntu, Alpine, Wolfi and Chainguard are checked by source package and release,
+which is how their advisories are kept.  Rocky Linux, AlmaLinux, Red Hat Enterprise Linux and
+openSUSE Leap are checked from rpm's database, which the script sends with the packages, since
+the scanner matches RPM packages only there.  CentOS has no advisories of its own: it is
+checked against Red Hat Enterprise Linux's of the same major release, and the script's answer
+says so.  Another distribution, SUSE Linux Enterprise, a derivative such as Linux Mint, or
+Debian testing, is refused with the reason, and the command fails.  A machine with no user
+`nobody`, as some container images are, gets no daily job: report from its own scheduler.  The machine is
 then a subject like an uploaded SBOM: its page shows the SBOM written from its report, what
 changed since the one before, and takes a VEX.  **new command** on its row makes a new token,
 which stops the old one at once, a daily job's included: run the new daily command to install

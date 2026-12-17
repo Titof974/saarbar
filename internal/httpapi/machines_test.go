@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -134,7 +137,7 @@ func TestAMachineReportsAndIsChecked(t *testing.T) {
 	}
 	res, raw = send(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token,
 		machines.Header+"\n[os-release]\nID=fedora\n")
-	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "this server checks the packages of Debian, Ubuntu and Alpine") {
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "this server checks the packages of "+machines.Checked) {
 		t.Errorf("a Fedora report = %d %s", res.StatusCode, raw)
 	}
 
@@ -379,5 +382,57 @@ func TestAMachineIsGivenThePublicAddress(t *testing.T) {
 	}
 	if got := (&Server{}).machineAddress(r); got != "http://10.0.0.5:8080" {
 		t.Errorf("without = %s", got)
+	}
+}
+
+// An RPM machine sends rpm's database with its packages: the server keeps it with the SBOM
+// written from the report, to scan the machine from, and tells a CentOS machine that its
+// packages are matched against Red Hat Enterprise Linux's advisories.
+func TestAnRPMMachineReportsItsDatabase(t *testing.T) {
+	ts, s, _ := requestServer(t)
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"db-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	var gz bytes.Buffer
+	zw := gzip.NewWriter(&gz)
+	zw.Write([]byte("SQLite format 3\x00"))
+	zw.Close()
+	centos := machines.Header + "\nhostname: db-01.example.org\n[os-release]\nNAME=\"CentOS Stream\"\nID=\"centos\"\n" +
+		"VERSION_ID=\"9\"\nPRETTY_NAME=\"CentOS Stream 9\"\n[rpm]\n" +
+		"openssl-libs\t1\t3.0.7-6.el9\tx86_64\topenssl-3.0.7-6.el9.src.rpm\n" +
+		"[rpmdb /var/lib/rpm/rpmdb.sqlite]\n" + base64.StdEncoding.EncodeToString(gz.Bytes()) + "\n"
+	res, text := sendAs(t, "POST", ts.URL+"/v1/machines/db-01/production/report", made.Token, centos, asText)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("report = %d %s", res.StatusCode, text)
+	}
+	for _, want := range []string{
+		"saarbar: db-01/production reported 1 packages of CentOS Stream 9, built from 1 source packages.",
+		"saarbar: OSV keeps no advisories of CentOS Stream 9: its packages are matched against those of Red Hat Enterprise Linux 9.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the answer lacks %q:\n%s", want, text)
+		}
+	}
+	b, err := s.FindBranch("db-01", "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := s.SBOMOf(b.ID, true)
+	if err != nil || !strings.Contains(string(doc.Body), "pkg:rpm/centos/openssl@3.0.7-6.el9?epoch=1") {
+		t.Fatalf("SBOM = %s, %v", doc.Body, err)
+	}
+	db, err := s.PackageDatabaseOf(b.ID, doc.Digest)
+	if err != nil || db.Path != "/var/lib/rpm/rpmdb.sqlite" || !bytes.Equal(db.Body, gz.Bytes()) ||
+		!strings.Contains(db.OSRelease, `ID="rhel"`) {
+		t.Errorf("database = %+v, %v", db, err)
+	}
+
+	// A report holding no database from an RPM distribution is refused, saying why.
+	res, text = sendAs(t, "POST", ts.URL+"/v1/machines/db-01/production/report", made.Token,
+		strings.Split(centos, "[rpmdb")[0], asText)
+	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(text, "holds no rpm database") {
+		t.Errorf("no database = %d %s", res.StatusCode, text)
 	}
 }

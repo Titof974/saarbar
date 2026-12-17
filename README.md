@@ -133,7 +133,8 @@ organization is then optional.  See
 [Repositories on any git host](guide/access.md#repositories-on-any-git-host).  A container
 image is watched from the dashboard, which pulls the tags it follows from their registry; what
 neither a repository nor a registry holds is checked by uploading its SBOM, and a Debian,
-Ubuntu or Alpine machine by running the command its page on **machines** gives: see
+Ubuntu, Alpine, Wolfi, Rocky Linux, AlmaLinux, Red Hat, CentOS or openSUSE Leap machine by
+running the command its page on **machines** gives: see
 [Checks, images, SBOMs and VEX](guide/checks.md).
 
 From source, with Go and `git`, for one person on their own machine, which needs no token and

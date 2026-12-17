@@ -111,7 +111,11 @@ func sbomRepository(tx *sql.Tx, project int64, repository string) (int64, error)
 
 // PutSBOM records the SBOM a subject is checked from, replacing the one before.
 func (s *Store) PutSBOM(branchID int64, doc SBOM) error {
-	_, err := s.db.Exec(`INSERT INTO sbom (branch_id, format, spec, name, version, components,
+	return putSBOM(s.db, branchID, doc)
+}
+
+func putSBOM(db execer, branchID int64, doc SBOM) error {
+	_, err := db.Exec(`INSERT INTO sbom (branch_id, format, spec, name, version, components,
 		identified, digest, uploaded_at, uploaded_by, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(branch_id) DO UPDATE SET format = excluded.format, spec = excluded.spec,
 		name = excluded.name, version = excluded.version, components = excluded.components,

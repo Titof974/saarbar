@@ -17,8 +17,11 @@
 // The dpkg section is dpkg-query's ${db:Status-Abbrev}, ${Package}, ${Version},
 // ${Architecture}, ${source:Package} and ${source:Version}, separated by tabs; the apk
 // section is the P:, V:, A: and o: lines of /lib/apk/db/installed, a blank line between
-// packages.  A section this server does not know is skipped, so that a newer script can
-// report more to an older server.
+// packages.  The rpm section is rpm's NAME, EPOCH, VERSION-RELEASE, ARCH and SOURCERPM,
+// separated by tabs, and the section "[rpmdb <path>]" the database rpm keeps at that path,
+// compressed with gzip and written in base64, or "[rpmdb <path> plain]" not compressed, from
+// a machine without gzip.  A section this server does not know is skipped, so that a newer
+// script can report more to an older server.
 package machines
 
 import (
@@ -42,8 +45,10 @@ type Report struct {
 	Hostname string
 	// OS is /etc/os-release, its keys and their values unquoted.
 	OS map[string]string
-	// Packages are the packages installed, from dpkg's database or apk's.
+	// Packages are the packages installed, from dpkg's database, apk's or rpm's.
 	Packages []Package
+	// Database is rpm's database, which an RPM distribution is matched from; nil for none.
+	Database *Database
 }
 
 // Package is a package installed: the binary package, as the package manager lists it, and
@@ -66,12 +71,17 @@ func Read(body []byte) (Report, error) {
 	if !lines.Scan() || strings.TrimSpace(lines.Text()) != Header {
 		return Report{}, fmt.Errorf("not a machine report: its first line is not %q", Header)
 	}
-	section := ""
+	section, dbPath, dbPlain := "", "", false
 	var apk []string
+	var db strings.Builder
 	for lines.Scan() {
 		line := strings.TrimRight(lines.Text(), "\r")
 		if name, ok := strings.CutPrefix(line, "["); ok && strings.HasSuffix(name, "]") {
 			section = strings.TrimSuffix(name, "]")
+			if path, ok := strings.CutPrefix(section, "rpmdb "); ok {
+				path, dbPlain = strings.CutSuffix(path, " plain")
+				section, dbPath = "rpmdb", path
+			}
 			continue
 		}
 		switch section {
@@ -91,6 +101,12 @@ func Read(body []byte) (Report, error) {
 			}
 		case "apk":
 			apk = append(apk, line)
+		case "rpm":
+			if p, ok := rpmPackage(line); ok {
+				r.Packages = append(r.Packages, p)
+			}
+		case "rpmdb":
+			db.WriteString(strings.TrimSpace(line))
 		}
 		if len(r.Packages) > MaxPackages {
 			return Report{}, fmt.Errorf("the report lists more than %d packages", MaxPackages)
@@ -103,11 +119,25 @@ func Read(body []byte) (Report, error) {
 	if len(r.Packages) > MaxPackages {
 		return Report{}, fmt.Errorf("the report lists more than %d packages", MaxPackages)
 	}
-	if _, err := r.distro(); err != nil {
+	// The distribution is told first, so that a report refused for it is not unpacked.
+	d, err := r.distro()
+	if err != nil {
 		return Report{}, err
 	}
+	if dbPath != "" {
+		database, err := readDatabase(dbPath, db.String(), dbPlain)
+		if err != nil {
+			return Report{}, err
+		}
+		r.Database = &database
+	}
 	if len(r.Packages) == 0 {
-		return Report{}, errors.New("the report lists no package: neither dpkg's database nor apk's was read")
+		return Report{}, errors.New("the report lists no package: neither dpkg's database, apk's nor rpm's was read")
+	}
+	if d.Type == "rpm" && r.Database == nil {
+		return Report{}, errors.New("the report holds no rpm database, which an RPM distribution is matched from: " +
+			"the script found none of /var/lib/rpm/rpmdb.sqlite, Packages or Packages.db readable, " +
+			"nor their like in /usr/lib/sysimage/rpm")
 	}
 	return r, nil
 }
@@ -189,35 +219,55 @@ func unquote(v string) string {
 	return b.String()
 }
 
-// Distro is a distribution whose advisories OSV publishes and the scanner matches by purl:
-// the purl type and namespace of its packages, and the release they are kept by.
+// Distro is a distribution whose advisories OSV publishes and the scanner matches: the purl
+// type and namespace of its packages, and the release they are kept by.  A deb or apk
+// distribution is matched by purl from the SBOM; an RPM one from rpm's database, in an image
+// the server builds of it, since the scanner matches no rpm purl.
 type Distro struct {
 	Type, Namespace, Release string
+	// AsRHEL is a distribution OSV keeps no advisories of, which rebuilds Red Hat Enterprise
+	// Linux's sources at its versions: it is matched against Red Hat's.
+	AsRHEL bool
 }
 
 // distro tells the distribution a machine runs, by its os-release.  A derivative, which
 // rebuilds the packages of another at its own versions, is none of them: matched against the
-// one it derives from, its packages would be reported wrongly either way.
+// one it derives from, its packages would be reported wrongly either way.  CentOS is the one
+// exception: OSV has no advisories of its own for it, and its packages are Red Hat
+// Enterprise Linux's, so that it is matched as RHEL of the same major release, and says so.
 func (r Report) distro() (Distro, error) {
 	id, version := strings.ToLower(r.OS["ID"]), r.OS["VERSION_ID"]
 	if id == "" {
 		return Distro{}, errors.New("the report names no operating system: /etc/os-release was not read")
 	}
+	major, _, _ := strings.Cut(version, ".")
 	var d Distro
 	switch id {
 	case "debian":
 		// Debian keeps its advisories by major release: "Debian:12", never "Debian:12.5".
-		major, _, _ := strings.Cut(version, ".")
-		d = Distro{"deb", "debian", major}
+		d = Distro{Type: "deb", Namespace: "debian", Release: major}
 	case "ubuntu":
-		d = Distro{"deb", "ubuntu", version}
+		d = Distro{Type: "deb", Namespace: "ubuntu", Release: version}
 	case "alpine":
 		// Alpine keeps them by minor release, "Alpine:v3.18", whatever its patch.
 		parts := strings.SplitN(version, ".", 3)
-		d = Distro{"apk", "alpine", strings.Join(parts[:min(len(parts), 2)], ".")}
+		d = Distro{Type: "apk", Namespace: "alpine", Release: strings.Join(parts[:min(len(parts), 2)], ".")}
+	case "wolfi", "chainguard":
+		// Rolling distributions, kept by none: their purl names no release.
+		return Distro{Type: "apk", Namespace: id}, nil
+	case "rocky":
+		d = Distro{Type: "rpm", Namespace: "rocky", Release: major}
+	case "almalinux":
+		d = Distro{Type: "rpm", Namespace: "almalinux", Release: major}
+	case "rhel":
+		d = Distro{Type: "rpm", Namespace: "redhat", Release: major}
+	case "centos":
+		d = Distro{Type: "rpm", Namespace: "centos", Release: major, AsRHEL: true}
+	case "opensuse-leap":
+		// openSUSE keeps them by release, "openSUSE:Leap 15.5".
+		d = Distro{Type: "rpm", Namespace: "opensuse", Release: version}
 	default:
-		return Distro{}, fmt.Errorf("this server checks the packages of Debian, Ubuntu and Alpine, and this machine runs %s",
-			r.Name())
+		return Distro{}, fmt.Errorf("this server checks the packages of %s, and this machine runs %s", Checked, r.Name())
 	}
 	if d.Release == "" {
 		return Distro{}, fmt.Errorf("%s names no release in its os-release, as testing and unstable do, "+
@@ -225,6 +275,10 @@ func (r Report) distro() (Distro, error) {
 	}
 	return d, nil
 }
+
+// Checked names the distributions a machine may run, as people know them.
+const Checked = "Debian, Ubuntu, Alpine, Wolfi, Chainguard, Rocky Linux, AlmaLinux, Red Hat Enterprise Linux, " +
+	"CentOS (as Red Hat Enterprise Linux) and openSUSE Leap"
 
 // Name is how the machine names its operating system, as people know it.
 func (r Report) Name() string {
