@@ -276,7 +276,7 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 			}
 			continue
 		}
-		text, links, slow := w.text(ctx, item)
+		text, links, unread := w.text(ctx, item)
 		if !seen {
 			a.State = store.ArticlePending
 			if c.prefilter && !m.in(item.Title+"\n"+text) {
@@ -290,14 +290,14 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 			}
 		}
 		ids = append(ids, id)
-		if slow != nil {
+		if unread != nil {
 			// Skipped, the attempt counted: the next reading tries it again while its feed
-			// lists it.
-			if err := w.Store.ArticleFailed(id, slow, maxAttempts); err != nil {
+			// lists it.  A page gone ends it at once.
+			if err := w.pageFailed(id, unread); err != nil {
 				return ids, err
 			}
 			c.handled[id] = true
-			c.fail(src.Name, fmt.Errorf("%s: %w", item.URL, slow))
+			c.fail(src.Name, fmt.Errorf("%s: %w", item.URL, unread))
 			continue
 		}
 		if err := w.evidence(id, text, links); err != nil {
