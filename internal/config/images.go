@@ -1,0 +1,30 @@
+package config
+
+import (
+	"fmt"
+
+	"github.com/canarytech-io/saarbar/internal/registry"
+)
+
+// Images configures how container images are read from their registries.
+type Images struct {
+	// InsideRegistries are the registries on the server's own network or machine that it
+	// reads, as localhost:5000 or harbor.example.org, and their token services where they
+	// answer at another host or port.  Any other address inside is refused: whoever watches
+	// an image names its registry, and should not thereby read what the server alone
+	// reaches.  This is said here rather than on the settings page because it is a
+	// statement about the server's own network, which only whoever runs it can make.
+	InsideRegistries []string `yaml:"inside_registries"`
+}
+
+// validate reads each registry as a login's host is read, so that the two are named alike.
+func (i Images) validate() error {
+	for n, h := range i.InsideRegistries {
+		host, err := registry.ParseHost(h)
+		if err != nil {
+			return fmt.Errorf("images.inside_registries[%d]: %w", n, err)
+		}
+		i.InsideRegistries[n] = host
+	}
+	return nil
+}

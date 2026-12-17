@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/canarytech-io/saarbar/internal/fetch"
 )
 
 // Credentials are a login to a registry: a user and a password or an access token.
@@ -23,13 +26,24 @@ var ErrRefused = errors.New("the registry refused")
 // ErrNotFound is an image, a tag or a digest the registry does not hold.
 var ErrNotFound = errors.New("the registry holds no such image")
 
-// Client reads images from registries.  Its zero value reaches every registry anonymously.
+// Client reads images from registries.  Its zero value reaches every registry anonymously,
+// and only outside the server's own network and machine.
 type Client struct {
-	// HTTP makes the requests; nil is a client with a timeout of its own.  A redirect to
-	// another host, a blob on a CDN, is followed without the registry's authorization.
+	// HTTP makes the requests; nil is a client with a timeout of its own that reaches only
+	// addresses outside the server's network and machine, but for the Inside registries.  A
+	// redirect to another host, a blob on a CDN, is followed without the registry's
+	// authorization.
 	HTTP *http.Client
+	// Inside are the registries, as ParseHost reads them, that may be on the server's own
+	// network or machine, as whoever runs the server names them; nil is none.  Each is
+	// reached there at its API's host and port, 443 unless it names one, and nowhere else
+	// inside, so a token service on another port is named too.
+	Inside []string
 	// Login is the login kept for a registry's host, false where none is; nil keeps none.
 	Login func(host string) (Credentials, bool, error)
+
+	once   sync.Once
+	inside *http.Client
 
 	mu sync.Mutex
 	// authorization is what each repository was last let in with, so that a token is
@@ -37,13 +51,31 @@ type Client struct {
 	authorization map[string]string
 }
 
-var defaultHTTP = &http.Client{Timeout: 10 * time.Minute}
+// defaultHTTP reaches only the outside: whoever holds `branches` names a watch's registry, and
+// should not thereby have the server read what it alone reaches, such as a cloud's metadata
+// service, and see part of the answer in the error.  The check is on each connection, so the
+// registry's redirects and its token service, which it names itself, are held to it too.
+var defaultHTTP = &http.Client{Timeout: 10 * time.Minute, Transport: fetch.Outward()}
 
 func (c *Client) http() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return defaultHTTP
+	if len(c.Inside) == 0 {
+		return defaultHTTP
+	}
+	c.once.Do(func() {
+		addresses := make([]string, 0, len(c.Inside))
+		for _, host := range c.Inside {
+			address := apiHost(host)
+			if _, _, err := net.SplitHostPort(address); err != nil {
+				address = net.JoinHostPort(address, "443")
+			}
+			addresses = append(addresses, address)
+		}
+		c.inside = &http.Client{Timeout: defaultHTTP.Timeout, Transport: fetch.OutwardBut(addresses...)}
+	})
+	return c.inside
 }
 
 func (c *Client) login(host string) (Credentials, bool, error) {
@@ -111,9 +143,20 @@ func (c *Client) send(ctx context.Context, method, address, authorization string
 	}
 	res, err := c.http().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("reaching the registry: %w", err)
+		return nil, unreached("the registry", err)
 	}
 	return res, nil
+}
+
+// unreached says why a request did not reach what it was for.  An address inside is named
+// alike whatever it was, so that the error tells nothing of what listens there.
+func unreached(what string, err error) error {
+	if errors.Is(err, fetch.ErrInside) {
+		return fmt.Errorf("%s, or where it led, is an address of the server's own network or machine, "+
+			"which no image is read from unless the configuration's images.inside_registries names it: %w",
+			what, fetch.ErrInside)
+	}
+	return fmt.Errorf("reaching %s: %w", what, err)
 }
 
 // answerError says what a registry's refusal means, with what it said.
@@ -197,7 +240,7 @@ func (c *Client) token(ctx context.Context, params map[string]string, scope stri
 	}
 	res, err := c.http().Do(req)
 	if err != nil {
-		return "", fmt.Errorf("reaching the registry's token service: %w", err)
+		return "", unreached("the registry's token service", err)
 	}
 	defer drain(res)
 	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {

@@ -188,7 +188,7 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 // the checkouts.  A checkout's directory is its repository's name, which no git host lets
 // hold a +, so the images' directory is no repository's.
 func (s *subsystems) buildImages() {
-	client := &registry.Client{}
+	client := &registry.Client{Inside: s.cfg.Images.InsideRegistries}
 	s.logins = &images.Logins{Store: s.db, Check: client.Check}
 	client.Login = s.logins.Login
 	s.images = &images.Watcher{Store: s.db, Registry: client, Period: images.DefaultPeriod,
