@@ -595,3 +595,18 @@ func TestARepositorysVEXIsUntrustedUnlessSaid(t *testing.T) {
 		}
 	}
 }
+
+func TestInsideRegistries(t *testing.T) {
+	c, err := Load(write(t, minimal+"images:\n  inside_registries: [\" HTTPS://Harbor.Example.org/ \", \"localhost:5000\"]\n"))
+	if err != nil || strings.Join(c.Images.InsideRegistries, ",") != "harbor.example.org,localhost:5000" {
+		t.Fatalf("images = %+v, %v", c.Images, err)
+	}
+	if c, err := Load(write(t, minimal)); err != nil || c.Images.InsideRegistries != nil {
+		t.Errorf("images by default = %+v, %v", c.Images, err)
+	}
+	for _, bad := range []string{"", "harbor.example.org/team", "a registry"} {
+		if _, err := Load(write(t, minimal+"images:\n  inside_registries: [\""+bad+"\"]\n")); err == nil {
+			t.Errorf("accepted registry %q", bad)
+		}
+	}
+}

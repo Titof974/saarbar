@@ -41,6 +41,9 @@ func (c *Config) validate() error {
 		}
 		c.Webhooks.Hosts[i] = h
 	}
+	if err := c.Images.validate(); err != nil {
+		return err
+	}
 	if !c.Exploitation.Disabled && c.Exploitation.Period < 10*time.Minute {
 		return fmt.Errorf("exploitation.period %s is below ten minutes: the catalog changes a few times a week",
 			c.Exploitation.Period)

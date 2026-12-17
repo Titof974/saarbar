@@ -2198,7 +2198,15 @@ more than 8 GiB, compressed, is not pulled, and the check fails saying so; so do
 which the scanner finds no package it knows.  A finding's file is the image's own, as
 `/lib/apk/db/installed`.
 
-A registry is reached over HTTPS alone.  It is read anonymously, unless a login is kept for
+A registry is reached over HTTPS alone, and only at an address outside the server's own
+network and machine: whoever watches an image does not thereby have the server read what it
+alone reaches, such as a cloud's metadata service.  A connection to an address inside is
+refused whatever the name resolved to, the registry's own, its token service's or where it
+redirects, and the error says only that, whatever listens there.  The registry is reached
+through no proxy.  A registry of the server's own network is read once the configuration
+names it, `images.inside_registries`, as `localhost:5000` or `harbor.example.org`: it is
+then reached inside at that host and port, 443 unless one is given, and at no other, so a
+token service answering elsewhere inside is named too.  It is read anonymously, unless a login is kept for
 its host: an admin keeps one on the settings page's **registries** tab, a user and a password
 or a token, `docker.io` for Docker Hub.  The registry is asked for a token with it before it
 is kept, and one it refuses is answered 422, saying what it said.  The secret is sealed under

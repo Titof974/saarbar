@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -39,5 +40,34 @@ func TestOutwardReachesNothingInside(t *testing.T) {
 	}
 	if asked {
 		t.Error("the server inside was reached")
+	}
+}
+
+// OutwardBut reaches the addresses inside it was given, by the name a request dials, and no
+// other: a second server on the same machine stays out of reach.
+func TestOutwardButReachesOnlyTheAddressesGiven(t *testing.T) {
+	named := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer named.Close()
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the server not named was reached")
+	}))
+	defer other.Close()
+	client := &http.Client{Transport: OutwardBut(strings.ToUpper(named.Listener.Addr().String()))}
+	res, err := client.Get(named.URL)
+	if err != nil {
+		t.Fatalf("Get named = %v", err)
+	}
+	res.Body.Close()
+	if res, err := client.Get(other.URL); !errors.Is(err, ErrInside) {
+		if err == nil {
+			res.Body.Close()
+		}
+		t.Errorf("Get other = %v", err)
+	}
+	if res, err := (&http.Client{Transport: OutwardBut()}).Get(named.URL); !errors.Is(err, ErrInside) {
+		if err == nil {
+			res.Body.Close()
+		}
+		t.Errorf("OutwardBut() reached %s: %v", named.URL, err)
 	}
 }

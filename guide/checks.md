@@ -157,6 +157,22 @@ curl -sf -X PUT -H "Authorization: Bearer $SAARBAR_PERSONAL_TOKEN" -H "Content-T
   https://saarbar.example.org/v1/images/api
 ```
 
+The registry is reached directly, through no proxy, and only at a public address unless
+whoever runs the server names it in `config.yaml`: a registry on the server's own network or
+machine, `localhost:5000`, a compose service or a Harbor at `10.0.0.5`, is refused otherwise,
+by its name as by its address.
+
+```yaml
+images:
+  inside_registries:
+    - localhost:5000
+    - harbor.example.org        # port 443
+    - harbor.example.org:8443   # its token service, where it answers on another port
+```
+
+Each is reached at that host and port alone, so the rest of the network stays out of reach,
+and over HTTPS: a registry serving plain HTTP is not read.
+
 A private registry needs a login, which an admin keeps on the settings page's **registries**
 tab: the registry's host, `docker.io` for Docker Hub, a user, and a password or a token that
 may only read.  The registry has to take it before it is kept, sealed under the server's

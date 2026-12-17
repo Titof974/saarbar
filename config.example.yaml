@@ -189,6 +189,15 @@ exploitation:
   # kev_url:  https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
   # epss_url: https://epss.empiricalsecurity.com/epss_scores-current.csv.gz
 
+# A container image is read from its registry only at an address outside the server's own
+# network and machine, whatever its name resolves to.  A registry inside is read once named
+# here, as a login's host is, and reached at that host and port alone (443 unless given):
+# name its token service too where it answers at another.
+# images:
+#   inside_registries:
+#     - localhost:5000
+#     - harbor.example.org
+
 # The article watch reads security articles as they are published, before any database
 # records what they report.  A model reads each article that names a package some branch
 # installs, says which packages it reports affected and at which versions, and the branches

@@ -47,6 +47,8 @@ type Config struct {
 	Telegram Telegram `yaml:"telegram"`
 	// DependencyTrack is the Dependency-Track read, if any.
 	DependencyTrack DependencyTrack `yaml:"dependency_track"`
+	// Images says which container registries on the server's own network it may read.
+	Images Images `yaml:"images"`
 	// Exploitation is the watch of what is known of vulnerabilities being exploited:
 	// CISA's catalog and FIRST's EPSS, which order and mark what the notifications list.
 	Exploitation Exploitation `yaml:"exploitation"`

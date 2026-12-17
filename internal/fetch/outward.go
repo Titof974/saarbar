@@ -1,10 +1,12 @@
 package fetch
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -42,4 +44,28 @@ func Outward() *http.Transport {
 	dialer := &net.Dialer{Timeout: 30 * time.Second, Control: RefuseInside}
 	return &http.Transport{Proxy: nil, DialContext: dialer.DialContext, ForceAttemptHTTP2: true,
 		TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: 90 * time.Second}
+}
+
+// OutwardBut is Outward, except that a connection to one of the addresses given, each a
+// host:port as a request dials it before its name is resolved, may go inside.  It is for a
+// service on the server's own network that whoever runs the server names: an address
+// someone else gives, or one such a service redirects to, is still held to the outside.
+func OutwardBut(inside ...string) *http.Transport {
+	t := Outward()
+	if len(inside) == 0 {
+		return t
+	}
+	allowed := make(map[string]bool, len(inside))
+	for _, a := range inside {
+		allowed[strings.ToLower(a)] = true
+	}
+	outward := t.DialContext
+	direct := (&net.Dialer{Timeout: 30 * time.Second}).DialContext
+	t.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if allowed[strings.ToLower(address)] {
+			return direct(ctx, network, address)
+		}
+		return outward(ctx, network, address)
+	}
+	return t
 }
