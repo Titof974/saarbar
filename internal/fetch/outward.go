@@ -27,12 +27,19 @@ func RefuseInside(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return ErrInside
 	}
-	ip := to.Addr().Unmap()
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || sharedAddresses.Contains(ip) {
+	if Inside(to.Addr()) {
 		return ErrInside
 	}
 	return nil
+}
+
+// Inside reports whether an address is of this network or of this machine, which only the
+// outside may not reach: loopback, private, link-local, multicast, unspecified, or of the
+// shared address space.
+func Inside(addr netip.Addr) bool {
+	ip := addr.Unmap()
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() || sharedAddresses.Contains(ip)
 }
 
 // Outward is a transport that reaches only addresses outside this network and this

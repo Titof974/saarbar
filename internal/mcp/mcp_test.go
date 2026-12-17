@@ -32,6 +32,8 @@ type noTrigger struct{}
 
 func (noTrigger) Trigger(store.Branch) (int64, error) { return 0, nil }
 
+func (noTrigger) Follow(store.Branch, string, string, string) (int64, error) { return 0, nil }
+
 var vulnerable = []store.Finding{
 	{OSVID: "GO-2026-0001", Ecosystem: "Go", Package: "example.org/lib", Version: "1.0.0",
 		FixedVersion: "1.0.1", Severity: store.SeverityHigh, SourcePath: "go.mod"},

@@ -81,9 +81,11 @@ same, answering 409 when the server has no way to send that medium and 502 when 
 
 For another system to act on what Saarbar finds (a ticketing tool, an automation, a threat
 intelligence platform), a branch can post every message as JSON to an HTTPS address.  The
-server posts only to the hosts an admin allows, on the settings page under **webhooks**, or
-in config.yaml under `webhooks.hosts` until the page saves its own; the "Notifications"
-dialog of a branch offers webhooks once one is allowed, and
+server posts only to the hosts an owner allows, on the settings page under **webhooks**, or
+in config.yaml under `webhooks.hosts` until the page saves its own, which the server warns
+of as it starts once the two differ.  A host the page allows is held to the outside of the
+server's network, whatever its name resolves to; only config.yaml's may lead inside.  The
+"Notifications" dialog of a branch offers webhooks once one is allowed, and
 `POST /v1/vulns/<repository>/<branch>/notify/webhook` adds one.  Like a Chat webhook, the URL
 is never shown again, only its host and its last characters.
 

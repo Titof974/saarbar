@@ -23,9 +23,12 @@ import (
 	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
-// Trigger queues an immediate check of a branch.
+// Trigger queues an immediate check of a branch.  Follow queues one as a forge's delivery
+// asks for it, after the one under way when there is one, which it reports with
+// scheduler.ErrFollows.
 type Trigger interface {
 	Trigger(b store.Branch) (int64, error)
+	Follow(b store.Branch, trigger, commit, pullRequest string) (int64, error)
 }
 
 // Server holds what the handlers need.
