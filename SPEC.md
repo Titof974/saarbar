@@ -2230,7 +2230,8 @@ is kept, and one it refuses is answered 422, saying what it said.  The secret is
 the server's secret key, as a repository's credentials are, and without one keeping a login is
 refused with 409; it is never answered, logged or recorded, and the tab shows its last four
 characters, when it is at least sixteen long.  A changed login left without a secret keeps the
-one kept.  The login goes to the registry's token service, or to the registry itself where it
+one kept.  A login kept, changed or removed is the one the next request is made with: the
+tokens the one before obtained are forgotten.  The login goes to the registry's token service, or to the registry itself where it
 asks for Basic authentication, and never to the host a layer is redirected to.
 
 `GET /v1/images` answers the watches in the projects the caller sees, each with `image`,

@@ -189,7 +189,7 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 // hold a +, so the images' directory is no repository's.
 func (s *subsystems) buildImages() {
 	client := &registry.Client{Inside: s.cfg.Images.InsideRegistries}
-	s.logins = &images.Logins{Store: s.db, Check: client.Check}
+	s.logins = &images.Logins{Store: s.db, Check: client.Check, OnChange: client.Forget}
 	client.Login = s.logins.Login
 	s.images = &images.Watcher{Store: s.db, Registry: client, Period: images.DefaultPeriod,
 		Dir: filepath.Join(s.cfg.Workdir, "+images"), MaxDisk: s.cfg.Images.MaxDisk(), Log: s.log}

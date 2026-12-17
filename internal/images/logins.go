@@ -29,6 +29,9 @@ type Logins struct {
 	Sealer *secrets.Sealer
 	// Check logs in with a login before it is kept; nil keeps it unchecked.
 	Check func(ctx context.Context, host string, creds registry.Credentials) error
+	// OnChange is told the host of a login kept, changed or removed, for the registry client
+	// to forget what the login before let it in with; nil tells no one.
+	OnChange func(host string)
 }
 
 // Login is the login kept for a registry's host, in clear, false where none is: what the
@@ -104,8 +107,12 @@ func (l *Logins) Set(ctx context.Context, host string, in LoginInput, by string)
 	if err != nil {
 		return "", err
 	}
-	return host, l.Store.SetRegistryLogin(store.RegistryLogin{Host: host, Username: username, Secret: sealed,
-		SecretHint: hint(secret), UpdatedBy: by, UpdatedAt: store.Now()})
+	if err := l.Store.SetRegistryLogin(store.RegistryLogin{Host: host, Username: username, Secret: sealed,
+		SecretHint: hint(secret), UpdatedBy: by, UpdatedAt: store.Now()}); err != nil {
+		return "", err
+	}
+	l.changed(host)
+	return host, nil
 }
 
 // Remove removes a registry's login, whose images are read anonymously from then on.
@@ -114,7 +121,17 @@ func (l *Logins) Remove(host string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	return l.Store.DeleteRegistryLogin(host)
+	if err := l.Store.DeleteRegistryLogin(host); err != nil {
+		return err
+	}
+	l.changed(host)
+	return nil
+}
+
+func (l *Logins) changed(host string) {
+	if l.OnChange != nil {
+		l.OnChange(host)
+	}
 }
 
 // hint is what is shown of a secret: its last four characters, when it is long enough that
