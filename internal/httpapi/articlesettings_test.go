@@ -79,7 +79,7 @@ func TestAnAdminKeepsTheArticleSources(t *testing.T) {
 	}
 	res, raw := w.send(t, owner, "GET", "/v1/settings/articles", "")
 	want("the settings never kept", res, raw, 200)
-	if o := overview(raw); o.Period != "30m0s" || !o.Settings.Prefilter || len(o.Sources) != 0 {
+	if o := overview(raw); o.Period != "30m0s" || o.Settings.Prefilter || len(o.Sources) != 0 {
 		t.Errorf("the defaults = %+v", o)
 	}
 	// The watch reads nothing: the articles page says it is off.

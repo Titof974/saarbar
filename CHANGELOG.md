@@ -83,6 +83,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - The timeline's "findings" caption no longer runs into the scale's numbers once they reach three digits: the scale widens to give it room.
 - The theme picker always names the theme the page wears.  Coming back to a page with the back button, the browser put back the picker's old value over the theme chosen since, and choosing the theme the picker already named then did nothing: it now reads the choice again whenever a page is shown, and when another tab changes it.
 - An article whose page answers a 429, a 5xx or a cut connection, with no summary in its feed, is tried again at the next readings, failed after three attempts, rather than given up at once as giving nothing to read.  A page that answers 404 or 410 is still given up at once.
+- Until the article settings are first saved, the prefilter is what `articles.prefilter` says, off when it is left out, as documented, rather than on.
 
 ## 2026-12-04: first public release
 

@@ -124,7 +124,7 @@ func (s *subsystems) buildArticleWatch() error {
 	}
 	s.articleWatch = newArticleWatch(cfg, s.db, s.notifier, s.counted, s.log, s.models.Reader())
 	s.articleWatch.Matcher = s.matcher
-	kept := articles.Kept{Store: s.db, Watch: s.articleWatch}
+	kept := articles.Kept{Store: s.db, Watch: s.articleWatch, Prefilter: cfg.Articles.Prefiltered()}
 	if s.models.Sealer != nil {
 		// Only a key the server holds seals an engine's token: a nil one would seal nothing.
 		kept.Sealer = s.models.Sealer

@@ -20,6 +20,9 @@ type Kept struct {
 	Watch *Watcher
 	// Sealer seals the engines' tokens; nil keeps none.
 	Sealer Sealer
+	// Prefilter is the configuration's articles.prefilter: the prefilter until the settings
+	// are kept.
+	Prefilter bool
 }
 
 // ErrInvalid is a change the settings refuse as it stands.  What refuses one says why, in
@@ -124,11 +127,11 @@ func (k Kept) Overview() (Overview, error) {
 }
 
 // settings are how the watch reads: as kept, or, never kept, the defaults: every half hour,
-// prefiltered, no bound.
+// prefiltered only as the configuration says, no bound.
 func (k Kept) settings() (store.ArticleSettings, error) {
 	settings, kept, err := k.Store.ArticleSettingsKept()
 	if err == nil && !kept {
-		settings = store.ArticleSettings{PeriodS: int64(defaultPeriod / time.Second), Prefilter: true}
+		settings = store.ArticleSettings{PeriodS: int64(defaultPeriod / time.Second), Prefilter: k.Prefilter}
 	}
 	return settings, err
 }

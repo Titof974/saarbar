@@ -42,6 +42,9 @@ func TestKeptSourcesAreCheckedAndGivenToTheWatch(t *testing.T) {
 	if got, err := k.Load(); err != nil || got.Period != defaultPeriod || got.Prefilter || len(got.Sources) != 0 {
 		t.Errorf("what the watch reads by default = %+v, %v", got, err)
 	}
+	if got, err := (Kept{Store: s, Watch: w, Prefilter: true}).Load(); err != nil || !got.Prefilter {
+		t.Errorf("with the configuration's prefilter, the watch reads %+v, %v", got, err)
+	}
 
 	for _, bad := range []SourceInput{
 		{Name: "", URL: feed},
