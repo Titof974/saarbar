@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/canarytech-io/saarbar/internal/registry"
@@ -34,9 +35,10 @@ type Logins struct {
 	OnChange func(host string)
 }
 
-// Login is the login kept for a registry's host, in clear, false where none is: what the
-// registry client reads a registry with.
-func (l *Logins) Login(host string) (registry.Credentials, bool, error) {
+// Login is the login kept for a registry's host and given to a project, in clear, false
+// where none is: what the registry client reads the project's images with.  A login given to
+// other projects alone is none for this one, whose images are read anonymously.
+func (l *Logins) Login(host string, project int64) (registry.Credentials, bool, error) {
 	kept, err := l.Store.RegistryLoginOf(host)
 	if errors.Is(err, store.ErrNotFound) {
 		return registry.Credentials{}, false, nil
@@ -44,6 +46,15 @@ func (l *Logins) Login(host string) (registry.Credentials, bool, error) {
 	if err != nil {
 		return registry.Credentials{}, false, err
 	}
+	if !slices.Contains(kept.ProjectIDs, project) {
+		return registry.Credentials{}, false, nil
+	}
+	return l.open(kept)
+}
+
+// open opens a login kept.
+func (l *Logins) open(kept store.RegistryLogin) (registry.Credentials, bool, error) {
+	host := kept.Host
 	if l.Sealer == nil {
 		return registry.Credentials{}, false, fmt.Errorf("the login for %s is kept, and %w", host, ErrNoKey)
 	}
@@ -64,6 +75,10 @@ type LoginInput struct {
 	// Secret is the password or the token.  Left out when changing a login, the one kept
 	// stays.
 	Secret *string `json:"secret"`
+	// Projects are the projects whose images the login reads, store.Unassigned for what is
+	// in none, as the caller found them by the slugs it was sent.  Left out, those of the
+	// login kept stay, and a new login is given to none.
+	Projects *[]int64 `json:"-"`
 }
 
 // Set keeps a registry's login, checked against the registry first, and returns the host
@@ -80,20 +95,28 @@ func (l *Logins) Set(ctx context.Context, host string, in LoginInput, by string)
 	if l.Sealer == nil {
 		return "", ErrNoKey
 	}
+	kept, err := l.Store.RegistryLoginOf(host)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	held := err == nil
+	projects := kept.ProjectIDs
+	if in.Projects != nil {
+		projects = *in.Projects
+	}
 	var secret string
 	switch {
 	case in.Secret != nil:
 		secret = *in.Secret
+	case !held:
+		return "", fmt.Errorf("%w: give the password or the token", ErrInvalid)
 	default:
 		// The login kept keeps its secret, which is checked with the user given.
-		kept, ok, err := l.Login(host)
+		opened, _, err := l.open(kept)
 		if err != nil {
 			return "", err
 		}
-		if !ok {
-			return "", fmt.Errorf("%w: give the password or the token", ErrInvalid)
-		}
-		secret = kept.Secret
+		secret = opened.Secret
 	}
 	if secret == "" || len(secret) > 8192 || strings.ContainsAny(secret, "\r\n") {
 		return "", fmt.Errorf("%w: give the password or the token, on one line", ErrInvalid)
@@ -108,7 +131,7 @@ func (l *Logins) Set(ctx context.Context, host string, in LoginInput, by string)
 		return "", err
 	}
 	if err := l.Store.SetRegistryLogin(store.RegistryLogin{Host: host, Username: username, Secret: sealed,
-		SecretHint: hint(secret), UpdatedBy: by, UpdatedAt: store.Now()}); err != nil {
+		SecretHint: hint(secret), UpdatedBy: by, UpdatedAt: store.Now(), ProjectIDs: projects}); err != nil {
 		return "", err
 	}
 	l.changed(host)

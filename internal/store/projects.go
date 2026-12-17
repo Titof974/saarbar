@@ -186,6 +186,8 @@ func (s *Store) DeleteProject(id int64) error {
 	for _, statement := range []string{
 		`DELETE FROM threat_note WHERE project_id = ?`,
 		`DELETE FROM research_campaign WHERE project_id = ?`,
+		// No key ties a login's projects to them, since what is in none is one of them.
+		`DELETE FROM registry_login_project WHERE project_id = ?`,
 	} {
 		if _, err := tx.Exec(statement, id); err != nil {
 			return err

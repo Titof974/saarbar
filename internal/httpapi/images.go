@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -227,27 +228,100 @@ func (s *Server) handleRegistryLogins(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) answerRegistryLogins(w http.ResponseWriter) {
-	logins, err := s.Store.RegistryLogins()
+	logins, err := s.registryLogins()
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	if logins == nil {
-		logins = []store.RegistryLogin{}
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"encryption": s.Logins.Sealer != nil, "registries": logins})
 }
 
+// unassignedSlug names, among the projects a login is given to, what is in none.
+const unassignedSlug = "unassigned"
+
+// registryLogin is a registry's login as the settings answer it, with the projects whose
+// images it reads by slug, in order.
+type registryLogin struct {
+	store.RegistryLogin
+	Projects []string `json:"projects"`
+}
+
+// registryLogins are the logins kept, each with its projects' slugs.
+func (s *Server) registryLogins() ([]registryLogin, error) {
+	logins, err := s.Store.RegistryLogins()
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.Store.Projects()
+	if err != nil {
+		return nil, err
+	}
+	slugs := map[int64]string{store.Unassigned: unassignedSlug}
+	for _, p := range projects {
+		slugs[p.ID] = p.Slug
+	}
+	out := []registryLogin{}
+	for _, l := range logins {
+		view := registryLogin{RegistryLogin: l, Projects: []string{}}
+		for _, id := range l.ProjectIDs {
+			if slug, ok := slugs[id]; ok {
+				view.Projects = append(view.Projects, slug)
+			}
+		}
+		slices.Sort(view.Projects)
+		out = append(out, view)
+	}
+	return out, nil
+}
+
+// registryLoginInput is a registry's login as the settings page sends it, with the projects
+// whose images it reads, by slug, "unassigned" for what is in none.
+type registryLoginInput struct {
+	images.LoginInput
+	Projects *[]string `json:"projects"`
+}
+
+// projectIDs are the projects slugs name, unassigned's included; store.ErrNotFound for one
+// the server does not hold.
+func (s *Server) projectIDs(slugs []string) ([]int64, error) {
+	ids := []int64{}
+	for _, slug := range slugs {
+		if slug == unassignedSlug {
+			ids = append(ids, store.Unassigned)
+			continue
+		}
+		p, err := s.Store.ProjectBySlug(slug)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", noProject(slug), err)
+		}
+		ids = append(ids, p.ID)
+	}
+	return ids, nil
+}
+
 // handleSetRegistryLogin keeps a registry's login, once the registry took it: PUT
-// /v1/settings/registries/{host}, {"username", "secret"}.  A secret left out keeps the one
-// kept.
+// /v1/settings/registries/{host}, {"username", "secret", "projects"}.  A secret left out
+// keeps the one kept, and projects left out those it was given.
 func (s *Server) handleSetRegistryLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.registriesOnly(w, r) {
 		return
 	}
-	var in images.LoginInput
-	if !s.decode(w, r, &in) {
+	var body registryLoginInput
+	if !s.decode(w, r, &body) {
 		return
+	}
+	in := body.LoginInput
+	if body.Projects != nil {
+		ids, err := s.projectIDs(*body.Projects)
+		if errors.Is(err, store.ErrNotFound) {
+			s.fail(w, http.StatusBadRequest, err)
+			return
+		}
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		in.Projects = &ids
 	}
 	host, err := s.Logins.Set(r.Context(), r.PathValue("host"), in, s.who(r))
 	switch {
@@ -265,6 +339,13 @@ func (s *Server) handleSetRegistryLogin(w http.ResponseWriter, r *http.Request) 
 	detail := fmt.Sprintf("the login for %s kept, as %s", host, strings.TrimSpace(in.Username))
 	if in.Secret == nil {
 		detail += ", its secret unchanged"
+	}
+	switch {
+	case body.Projects == nil:
+	case len(*body.Projects) == 0:
+		detail += ", for no project"
+	default:
+		detail += ", for the projects " + strings.Join(*body.Projects, ", ")
 	}
 	s.Log.Info("registry login kept", "host", host, "by", s.who(r))
 	s.audit(store.AuditRegistries, s.who(r), r, detail)

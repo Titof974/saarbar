@@ -441,7 +441,8 @@ func TestLogins(t *testing.T) {
 		}
 		return nil
 	}, OnChange: func(host string) { changed = append(changed, host) }}
-	host, err := l.Set(ctx, "https://Index.Docker.io", LoginInput{Username: " bot ", Secret: &token}, "alice")
+	shop := []int64{7, store.Unassigned}
+	host, err := l.Set(ctx, "https://Index.Docker.io", LoginInput{Username: " bot ", Secret: &token, Projects: &shop}, "alice")
 	if err != nil || host != "docker.io" || checked.Username != "bot" || !slices.Equal(changed, []string{"docker.io"}) {
 		t.Fatalf("set = %q, %v, checked %+v, changed %v", host, err, checked, changed)
 	}
@@ -449,15 +450,31 @@ func TestLogins(t *testing.T) {
 	if kept.Secret == token || kept.SecretHint != "…cdef" || kept.UpdatedBy != "alice" {
 		t.Errorf("kept = %+v", kept)
 	}
-	if creds, ok, err := l.Login("docker.io"); err != nil || !ok || creds.Secret != token || creds.Username != "bot" {
-		t.Errorf("login = %+v, %v, %v", creds, ok, err)
+	for _, project := range shop {
+		if creds, ok, err := l.Login("docker.io", project); err != nil || !ok || creds.Secret != token || creds.Username != "bot" {
+			t.Errorf("login for %d = %+v, %v, %v", project, creds, ok, err)
+		}
 	}
-	if _, ok, err := l.Login("ghcr.io"); ok || err != nil {
+	// Another project's images are read anonymously, as a registry's with no login is.
+	if _, ok, err := l.Login("docker.io", 8); ok || err != nil {
+		t.Errorf("another project's login = %v, %v", ok, err)
+	}
+	if _, ok, err := l.Login("ghcr.io", 7); ok || err != nil {
 		t.Errorf("no login = %v, %v", ok, err)
 	}
-	// Changing the user keeps the secret, checked with the new user.
+	// Changing the user keeps the secret, checked with the new user, and the projects.
 	if _, err := l.Set(ctx, "docker.io", LoginInput{Username: "robot"}, "bob"); err != nil || checked.Secret != token {
 		t.Errorf("changing the user: %v, checked %+v", err, checked)
+	}
+	if _, ok, _ := l.Login("docker.io", 7); !ok {
+		t.Error("changing the user took the login from its projects")
+	}
+	none := []int64{}
+	if _, err := l.Set(ctx, "docker.io", LoginInput{Username: "robot", Projects: &none}, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := l.Login("docker.io", 7); ok {
+		t.Error("a login given to no project still reads one")
 	}
 	wrong := "wrong"
 	if _, err := l.Set(ctx, "docker.io", LoginInput{Username: "robot", Secret: &wrong}, "bob"); !errors.Is(err, registry.ErrRefused) {
@@ -471,12 +488,15 @@ func TestLogins(t *testing.T) {
 	if _, err := l.Set(ctx, "not a host", LoginInput{Username: "bot", Secret: &token}, "bob"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a bad host: %v", err)
 	}
-	if _, _, err := unsealed.Login("docker.io"); !errors.Is(err, ErrNoKey) {
+	if _, err := l.Set(ctx, "docker.io", LoginInput{Username: "robot", Projects: &shop}, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := unsealed.Login("docker.io", 7); !errors.Is(err, ErrNoKey) {
 		t.Errorf("opening without a key: %v", err)
 	}
 	// Each login kept is a change; the logins refused are none.
-	if len(changed) != 2 {
-		t.Errorf("changed = %v, want docker.io set then its user changed", changed)
+	if len(changed) != 4 {
+		t.Errorf("changed = %v, want docker.io set four times", changed)
 	}
 	changed = nil
 	if err := l.Remove("registry-1.docker.io"); err != nil || !slices.Equal(changed, []string{"docker.io"}) {

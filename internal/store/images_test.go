@@ -215,8 +215,10 @@ func TestRegistryLogins(t *testing.T) {
 		t.Errorf("before any: %v", err)
 	}
 	for _, l := range []RegistryLogin{
-		{Host: "ghcr.io", Username: "bot", Secret: "sealed-1", SecretHint: "…ab12", UpdatedBy: "alice", UpdatedAt: Now()},
-		{Host: "ghcr.io", Username: "robot", Secret: "sealed-2", SecretHint: "…cd34", UpdatedBy: "bob", UpdatedAt: Now()},
+		{Host: "ghcr.io", Username: "bot", Secret: "sealed-1", SecretHint: "…ab12", UpdatedBy: "alice", UpdatedAt: Now(),
+			ProjectIDs: []int64{1, 2}},
+		{Host: "ghcr.io", Username: "robot", Secret: "sealed-2", SecretHint: "…cd34", UpdatedBy: "bob", UpdatedAt: Now(),
+			ProjectIDs: []int64{3, Unassigned}},
 		{Host: "docker.io", Username: "me", Secret: "sealed-3", SecretHint: "…ef56", UpdatedBy: "bob", UpdatedAt: Now()},
 	} {
 		if err := s.SetRegistryLogin(l); err != nil {
@@ -224,17 +226,51 @@ func TestRegistryLogins(t *testing.T) {
 		}
 	}
 	all, err := s.RegistryLogins()
-	if err != nil || len(all) != 2 || all[0].Host != "docker.io" {
+	// A login kept again is given to the projects it is kept for, and those alone.
+	if err != nil || len(all) != 2 || all[0].Host != "docker.io" || len(all[0].ProjectIDs) != 0 ||
+		!slices.Equal(all[1].ProjectIDs, []int64{Unassigned, 3}) {
 		t.Fatalf("logins = %+v, %v", all, err)
 	}
 	l, err := s.RegistryLoginOf("ghcr.io")
-	if err != nil || l.Username != "robot" || l.Secret != "sealed-2" || l.UpdatedBy != "bob" {
+	if err != nil || l.Username != "robot" || l.Secret != "sealed-2" || l.UpdatedBy != "bob" ||
+		!slices.Equal(l.ProjectIDs, []int64{Unassigned, 3}) {
 		t.Errorf("login = %+v, %v", l, err)
+	}
+	if err := s.DeleteRegistryLogin("ghcr.io"); err != nil {
+		t.Fatal(err)
+	}
+	// Its projects go with it: kept again, it is given to none it is not kept for.
+	if err := s.SetRegistryLogin(RegistryLogin{Host: "ghcr.io", Username: "bot", Secret: "sealed-4", UpdatedBy: "bob",
+		UpdatedAt: Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := s.RegistryLoginOf("ghcr.io"); err != nil || len(l.ProjectIDs) != 0 {
+		t.Errorf("kept again = %+v, %v", l, err)
 	}
 	if err := s.DeleteRegistryLogin("ghcr.io"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteRegistryLogin("ghcr.io"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("removing it again: %v", err)
+	}
+}
+
+// A project deleted is taken from the logins given to it, so that one made later under its
+// id is given none of them.
+func TestAProjectDeletedIsTakenFromTheLogins(t *testing.T) {
+	s := open(t)
+	p, err := s.AddProject("web", "Web", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRegistryLogin(RegistryLogin{Host: "ghcr.io", Username: "bot", Secret: "sealed", UpdatedBy: "alice",
+		UpdatedAt: Now(), ProjectIDs: []int64{p.ID, Unassigned}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteProject(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := s.RegistryLoginOf("ghcr.io"); err != nil || !slices.Equal(l.ProjectIDs, []int64{Unassigned}) {
+		t.Errorf("login = %+v, %v", l, err)
 	}
 }

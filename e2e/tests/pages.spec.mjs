@@ -6,7 +6,7 @@ import {SUBJECT, VERSION} from "../seed.mjs";
 
 const PAGES = [
   "/dashboard", "/threats", "/graph", "/inventory", "/ask", "/research", "/advisories",
-  "/articles", "/reports/weekly", "/access", "/settings", "/api", "/glossary",
+  "/articles", "/reports/weekly", "/access", "/settings", "/settings#tab=registries", "/api", "/glossary",
   `/dashboard/${SUBJECT}/${VERSION}`, `/dashboard/${SUBJECT}/${VERSION}/sbom`,
 ];
 

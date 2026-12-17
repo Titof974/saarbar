@@ -29,6 +29,10 @@ type Reference struct {
 	Repository string
 	Tag        string
 	Digest     string
+	// Project is the project the image is read for, store.Unassigned's zero for what is in
+	// none: only a login given to it is used, so that a person of one project does not have
+	// another's private image read with a login an admin kept for that one.
+	Project int64
 }
 
 var (

@@ -726,17 +726,23 @@
   }
 
   // The registries' logins.  The secret is sent once and never comes back: changing a login
-  // with the field left empty keeps the one kept, checked again with the user given.
+  // with the field left empty keeps the one kept, checked again with the user given.  The
+  // projects ticked are those whose images the login reads, and are always sent, so that
+  // one unticked is taken from it.
   const login = document.getElementById("registry-login");
+  const projectBoxes = () => [...(login?.querySelectorAll("input[name=projects]") ?? [])];
   login?.addEventListener("submit", (e) => {
     e.preventDefault();
     const host = login.elements.host.value.trim();
-    const body = {username: login.elements.username.value.trim()};
+    const body = {username: login.elements.username.value.trim(),
+      projects: projectBoxes().filter((c) => c.checked).map((c) => c.value)};
     if (login.elements.secret.value) body.secret = login.elements.secret.value;
     send(login.querySelector("button[type=submit]"), "PUT", `/v1/settings/registries/${encodeURIComponent(host)}`, body);
   });
   for (const row of document.querySelectorAll("tr.registry-login")) {
     row.querySelector(".change-login").addEventListener("click", () => {
+      const given = (row.dataset.projects || "").split(" ");
+      for (const box of projectBoxes()) box.checked = given.includes(box.value);
       login.elements.host.value = row.dataset.host;
       login.elements.username.value = row.dataset.username;
       login.elements.secret.value = "";

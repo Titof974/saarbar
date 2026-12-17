@@ -129,7 +129,7 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 func (f *fakeRegistry) client(login bool) *Client {
 	c := &Client{HTTP: f.server.Client()}
 	if login {
-		c.Login = func(host string) (Credentials, bool, error) {
+		c.Login = func(host string, _ int64) (Credentials, bool, error) {
 			return Credentials{Username: "bot", Secret: "secret"}, host == f.host, nil
 		}
 	}
@@ -230,7 +230,7 @@ func TestAPrivateImageIsRefusedWithoutItsLogin(t *testing.T) {
 		!strings.Contains(err.Error(), "authentication required") {
 		t.Errorf("anonymous: %v", err)
 	}
-	wrong := &Client{HTTP: f.server.Client(), Login: func(string) (Credentials, bool, error) {
+	wrong := &Client{HTTP: f.server.Client(), Login: func(string, int64) (Credentials, bool, error) {
 		return Credentials{Username: "bot", Secret: "wrong"}, true, nil
 	}}
 	if _, _, err := wrong.Tags(ctx, f.ref(t, "")); !errors.Is(err, ErrRefused) {
@@ -264,7 +264,7 @@ func TestBasicAuthentication(t *testing.T) {
 	defer srv.Close()
 	host := strings.TrimPrefix(srv.URL, "https://")
 	ref := Reference{Host: host, Repository: "app"}
-	c := &Client{HTTP: srv.Client(), Login: func(string) (Credentials, bool, error) {
+	c := &Client{HTTP: srv.Client(), Login: func(string, int64) (Credentials, bool, error) {
 		return Credentials{Username: "bot", Secret: "secret"}, true, nil
 	}}
 	if tags, _, err := c.Tags(context.Background(), ref); err != nil || !slices.Equal(tags, []string{"v1"}) {
@@ -286,5 +286,28 @@ func TestParseChallenge(t *testing.T) {
 	}
 	if scheme, params := parseChallenge(`Basic realm=registry`); scheme != "basic" || params["realm"] != "registry" {
 		t.Errorf("%s %v", scheme, params)
+	}
+}
+
+// A login is asked for the project the image is read for, and what it let one project in
+// with does not let another in: each is let in apart.
+func TestALoginIsUsedForItsProjectAlone(t *testing.T) {
+	f := newFakeRegistry(t, "1.0")
+	c := &Client{HTTP: f.server.Client(), Login: func(host string, project int64) (Credentials, bool, error) {
+		return Credentials{Username: "bot", Secret: "secret"}, project == 7, nil
+	}}
+	ctx := context.Background()
+	given := f.ref(t, "")
+	given.Project = 7
+	if _, _, err := c.Tags(ctx, given); err != nil {
+		t.Fatalf("the project given the login: %v", err)
+	}
+	other := given
+	other.Project = 8
+	if _, _, err := c.Tags(ctx, other); !errors.Is(err, ErrRefused) {
+		t.Errorf("another project: %v", err)
+	}
+	if _, _, err := c.Tags(ctx, f.ref(t, "")); !errors.Is(err, ErrRefused) {
+		t.Errorf("what is in no project: %v", err)
 	}
 }

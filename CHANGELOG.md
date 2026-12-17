@@ -49,6 +49,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Changed
 
+- A registry's login reads the images of the projects an admin gives it to on the settings page's registries tab, and no other's, which are read anonymously: someone who may add branches to one project no longer has another team's private image read with the login kept for that team.  A login kept before is given to no project, and reads no image until an admin ticks its projects.  New JSON field: `projects` in `GET` and `PUT /v1/settings/registries`.  Migration `0045` adds `registry_login_project`.
 - The settings page's help under the article-reading bounds speaks of the request rate rather than "the requests a minute".
 - A branch's findings are one table of every ecosystem's, to sort by any column and filter by severity, package, ecosystem, version, advisory, source or summary, in place of a tab per ecosystem, which opened on one and hid the others, and of the lists by package and by advisory.
 - Every action that takes something away, or changes who sees what, asks first in the page's own dialog, in the theme, naming what it acts on: removing a person, a role, a group, a member, a grant, a project, an icon, a provider, a source, a repository, a VEX, a conversation or a token, moving a repository, a new key, forgetting a host's keys.  Revoking an admin and taking someone out of a group, which acted at once, now ask too.  The buttons that take something away are red.
