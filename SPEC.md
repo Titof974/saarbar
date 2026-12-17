@@ -533,10 +533,12 @@ longer lists, with nothing of its own to read, is not read from the backlog: it 
 failed rather than left pending for good.  A feed that gives an article a new guid at each
 reading, as CrowdStrike's does, has it recorded once: an item at the address and under the
 title of one its source recorded already is that article.  A pending
-article whose page gives no text, a page a script builds or one gone, is marked failed at
-once rather than left pending for good: read again, it would give none again.  A page, or a
-template's record, that does not answer within 45 seconds skips the article, the attempt
-counted, and the reading goes on with the next.
+article whose page answers with no text, a page a script builds, or answers 404 or 410, is
+marked failed at once rather than left pending for good: read again, it would give none
+again.  A page that fails for now, a 429, a 5xx or a connection cut short, with no summary
+in the feed to read in its place, skips the article, the attempt counted, as does a page, or
+a template's record, that does not answer within 45 seconds; the reading goes on with the
+next, and the article is marked failed after three.
 
 Some sites turn a program away: a 401, 403, 429, 503 or a CDN's 52x, a connection cut
 short, or a challenge page answered in place of the feed.  With `articles.browser` set, the

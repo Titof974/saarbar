@@ -71,9 +71,9 @@ func (w *Watcher) backlog(ctx context.Context, sources []Source, c *cycle) error
 		c.read(src.Name, func() error {
 			text, links, err := w.text(ctx, item)
 			if err != nil {
-				// Too slow to answer: skipped, the attempt counted, so that a page that never
-				// answers in time ends the article failed.
-				if err := w.Store.ArticleFailed(id, err, maxAttempts); err != nil {
+				// Too slow to answer, or failing for now: skipped, the attempt counted, so that
+				// a page that never answers ends the article failed.  A page gone ends it at once.
+				if err := w.pageFailed(id, err); err != nil {
 					return err
 				}
 				return fmt.Errorf("%s: %w", item.URL, err)

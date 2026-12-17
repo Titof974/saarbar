@@ -52,7 +52,7 @@ func (w *Watcher) ReadArticle(ctx context.Context, id int64) error {
 	}
 	text, links, err := w.text(ctx, item)
 	if err != nil {
-		if ferr := w.Store.ArticleFailed(a.ID, err, maxAttempts); ferr != nil {
+		if ferr := w.pageFailed(a.ID, err); ferr != nil {
 			return ferr
 		}
 		return err

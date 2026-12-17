@@ -2,6 +2,7 @@ package articles
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -185,5 +186,45 @@ func TestAnArticleGivenANewGuidIsNotRecordedAgain(t *testing.T) {
 	w.Poll(ctx)
 	if _, _, _, third, _ := s.ArticleState("oss", "?p=3"); !third || len(x.read) != 2 {
 		t.Errorf("another title at the address = %v, read %v", third, x.read)
+	}
+}
+
+// Read at once or listed by its feed with no summary, an article whose page fails is counted
+// the same: given up at once when the page is gone, one attempt counted when it fails for
+// now.
+func TestAPageFailingIsCountedWhereverItIsRead(t *testing.T) {
+	w, s, f, x, _ := setup(t)
+	ctx := context.Background()
+	w.Prefilter = false
+	w.Poll(ctx) // the first reading of an empty feed
+	status := map[string]int{"/gone": http.StatusNotFound, "/busy": http.StatusServiceUnavailable}
+	page := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.WriteHeader(status[r.URL.Path])
+	}))
+	t.Cleanup(page.Close)
+
+	// Read at once.
+	gone, err := s.AddArticle(store.Article{Source: "oss", GUID: "gone", URL: page.URL + "/gone", Title: "Gone",
+		State: store.ArticlePending})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.ReadArticle(ctx, gone); !errors.Is(err, ErrPageGone) {
+		t.Errorf("reading a gone page at once = %v, want it gone", err)
+	}
+	if a, _ := s.Article(gone); a.State != store.ArticleFailed {
+		t.Errorf("read at once, a gone page's article is %s, want failed", a.State)
+	}
+
+	// Listed with no summary.
+	f.base = page.URL
+	f.add("busy", "Busy", "", time.Now())
+	x.answers["Busy"] = store.Extraction{}
+	if err := w.Poll(ctx); err == nil || !strings.Contains(err.Error(), "503") {
+		t.Errorf("poll = %v, want the failing page told", err)
+	}
+	if _, state, attempts, _, _ := s.ArticleState("oss", "busy"); state != store.ArticlePending || attempts != 1 || len(x.read) != 0 {
+		t.Errorf("a listed article whose page fails = %s after %d attempts, read %v; want pending after one, unread",
+			state, attempts, x.read)
 	}
 }
