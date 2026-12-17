@@ -85,7 +85,11 @@ func TestItemsLinkingToOneListingAreReadFromTheFeed(t *testing.T) {
 	}
 
 	// Put back to be read, and no longer in the feed, they are given up rather than read
-	// from the listing: nothing of their own is left to read.
+	// from the listing: nothing of their own is left to read.  Only the articles of a source
+	// the server keeps are put back.
+	if err := s.AddArticleSource(store.ArticleSource{Name: "zdi", URL: ts.URL + "/feed", AddedBy: "admin@example.org"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.RequeueArticles(time.Now().Add(-time.Hour), "another prompt"); err != nil {
 		t.Fatal(err)
 	}

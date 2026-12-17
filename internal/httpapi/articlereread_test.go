@@ -13,6 +13,9 @@ import (
 // one project only, even its admin, is refused, the articles being every project's.
 func TestAnAdminHasTheArticlesReadAgain(t *testing.T) {
 	w := articleServer(t)
+	if err := w.store.AddArticleSource(store.ArticleSource{Name: "feed", URL: "https://example.org/feed", AddedBy: owner}); err != nil {
+		t.Fatal(err)
+	}
 	add := func(guid, state string) int64 {
 		id, err := w.store.AddArticle(store.Article{Source: "feed", GUID: guid, URL: "https://example.org/" + guid,
 			Title: "article " + guid, State: state})

@@ -586,7 +586,8 @@ cannot be read: an article the model did not read is shown as its own.
 An admin puts back to be read, under the current instructions, the articles of the last
 days the library may lack, `POST /v1/articles/reread {"days"}`, from 1 to 90: those a model
 read as no vulnerability under earlier instructions, and those the prefilter kept from the
-model.  They are read from their pages by the next readings, within the budget, the backlog
+model, of the sources this server reads: an article taken from an engine, or of a source
+removed, stays as it is.  They are read from their pages by the next readings, within the budget, the backlog
 counting its window from when they were put back; the answer, 202, says how many.
 
 What the model is asked per period may be bounded: a number of articles, and of tokens read

@@ -231,11 +231,13 @@ func (s *Store) SharedAddress(source, url string) (bool, error) {
 // RequeueArticles puts back to be read the articles seen since the time given that the
 // library may lack: those a model read as reporting no vulnerability under other
 // instructions than the prompt given, which narrower instructions left out, and those the
-// prefilter kept from the model.  Their window in the backlog runs from now.  It answers
-// how many it put back.
+// prefilter kept from the model.  Only the articles of a source this server reads are put
+// back: one taken from an engine was read by the engine's model, and one of a source
+// removed has no source to be read from.  Their window in the backlog runs from now.  It
+// answers how many it put back.
 func (s *Store) RequeueArticles(since time.Time, prompt string) (int64, error) {
 	res, err := s.db.Exec(`UPDATE article SET state = ?, attempts = 0, error = NULL, queued_at = ?
-		WHERE seen_at >= ? AND (state = ?
+		WHERE seen_at >= ? AND source IN (SELECT name FROM article_source) AND (state = ?
 			OR (state = ? AND coalesce(vulnerability, 0) = 0 AND coalesce(prompt, '') != ?))`,
 		ArticlePending, Now(), Stamp(since), ArticleUnrelated, ArticleExtracted, prompt)
 	if err != nil {
