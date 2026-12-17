@@ -58,16 +58,22 @@ type NoticeAnswer struct {
 
 // threatDetail reads one threat of the scope by any of its names, past threats included.
 // A threat no branch of the scope has is not found: everything said of it is the scope's.
+// The threat is read from the store, not from the assessment, which may be kept a minute:
+// its page shows a decision as soon as it is made, and a threat as soon as it is found.
 func (s *Server) threatDetail(scope store.Scope, name string) (ThreatDetail, error) {
 	a, err := s.assess(scope, time.Now())
 	if err != nil {
 		return ThreatDetail{}, err
 	}
-	i := slices.IndexFunc(a.Threats, func(t store.Threat) bool { return t.ID == name || t.Named(name) })
+	threats, err := s.Store.Threats(scope, store.ThreatQuery{Past: true})
+	if err != nil {
+		return ThreatDetail{}, err
+	}
+	i := slices.IndexFunc(threats, func(t store.Threat) bool { return t.ID == name || t.Named(name) })
 	if i < 0 {
 		return ThreatDetail{}, store.ErrNotFound
 	}
-	scored := s.score(a, a.Threats[i])
+	scored := s.score(a, threats[i])
 	t := scored.Threat
 	d := ThreatDetail{ScoredThreat: scored, History: []TransitionAnswer{}, Policy: maturity.Policy}
 
