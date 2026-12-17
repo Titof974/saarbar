@@ -49,6 +49,9 @@ type Client struct {
 	// authorization is what each repository was last let in with, so that a token is
 	// asked for once rather than at each request.
 	authorization map[string]string
+	// forgotten counts the calls to Forget, so that an authorization obtained with a login
+	// since changed is not remembered.
+	forgotten int
 }
 
 // defaultHTTP reaches only the outside: whoever holds `branches` names a watch's registry, and
@@ -85,19 +88,39 @@ func (c *Client) login(host string) (Credentials, bool, error) {
 	return c.Login(host)
 }
 
-func (c *Client) remembered(key string) string {
+// remembered is what a repository was last let in with, and the count of Forget it was
+// read under, which remember is given back.
+func (c *Client) remembered(key string) (string, int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.authorization[key]
+	return c.authorization[key], c.forgotten
 }
 
-func (c *Client) remember(key, value string) {
+// remember keeps what a repository was let in with, unless a login was forgotten since the
+// request began: the authorization may then be the old login's.
+func (c *Client) remember(key, value string, forgotten int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if forgotten != c.forgotten {
+		return
+	}
 	if c.authorization == nil {
 		c.authorization = map[string]string{}
 	}
 	c.authorization[key] = value
+}
+
+// Forget drops what the repositories of a registry's host were let in with, once its login
+// is changed or removed, so that the next request is made with the login kept now.
+func (c *Client) Forget(host string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.forgotten++
+	for key := range c.authorization {
+		if strings.HasPrefix(key, host+"/") {
+			delete(c.authorization, key)
+		}
+	}
 }
 
 // get asks the registry of an image for a path of its API, with the authorization the
@@ -107,7 +130,8 @@ func (c *Client) remember(key, value string) {
 func (c *Client) get(ctx context.Context, ref Reference, method, path string, accept ...string) (*http.Response, error) {
 	address := "https://" + apiHost(ref.Host) + path
 	key := ref.Host + "/" + ref.Repository
-	res, err := c.send(ctx, method, address, c.remembered(key), accept)
+	remembered, forgotten := c.remembered(key)
+	res, err := c.send(ctx, method, address, remembered, accept)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +142,7 @@ func (c *Client) get(ctx context.Context, ref Reference, method, path string, ac
 		if err != nil {
 			return nil, err
 		}
-		c.remember(key, authorization)
+		c.remember(key, authorization, forgotten)
 		if res, err = c.send(ctx, method, address, authorization, accept); err != nil {
 			return nil, err
 		}

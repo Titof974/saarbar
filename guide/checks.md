@@ -178,7 +178,7 @@ and over HTTPS: a registry serving plain HTTP is not read.
 A private registry needs a login, which an admin keeps on the settings page's **registries**
 tab: the registry's host, `docker.io` for Docker Hub, a user, and a password or a token that
 may only read.  The registry has to take it before it is kept, sealed under the server's
-secret key.  A login for Docker Hub also raises its limit on pulls, which an anonymous server
+secret key, and used from the next request on, as is a login changed or removed.  A login for Docker Hub also raises its limit on pulls, which an anonymous server
 shares with everything else behind its address.
 
 The images pulled are kept beside the checkouts, so that one whose tag did not move is not

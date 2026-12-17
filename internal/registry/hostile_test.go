@@ -119,3 +119,28 @@ func TestAListingWithoutTagsIsAnError(t *testing.T) {
 		t.Errorf("an empty list: %v, %v, %v", tags, more, err)
 	}
 }
+
+// A login removed or changed is forgotten with the authorization it gave, so that the next
+// request is made as the settings now say rather than as they said before.
+func TestALoginForgottenIsNoLongerUsed(t *testing.T) {
+	f := newFakeRegistry(t, "1.0")
+	var kept atomic.Bool
+	kept.Store(true)
+	c := &Client{HTTP: f.server.Client(), Login: func(host string) (Credentials, bool, error) {
+		return Credentials{Username: "bot", Secret: "secret"}, kept.Load() && host == f.host, nil
+	}}
+	ctx := context.Background()
+	if _, _, err := c.Tags(ctx, f.ref(t, "")); err != nil {
+		t.Fatal(err)
+	}
+	kept.Store(false)
+	// Forgetting another registry's login keeps this one's authorization.
+	c.Forget("other.example.org")
+	if _, _, err := c.Tags(ctx, f.ref(t, "")); err != nil {
+		t.Errorf("after another registry's login was removed: %v", err)
+	}
+	c.Forget(f.host)
+	if _, _, err := c.Tags(ctx, f.ref(t, "")); !errors.Is(err, ErrRefused) {
+		t.Errorf("after the login was removed: %v", err)
+	}
+}

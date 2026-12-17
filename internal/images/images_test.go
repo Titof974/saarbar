@@ -432,16 +432,18 @@ func TestLogins(t *testing.T) {
 		t.Fatal(err)
 	}
 	var checked registry.Credentials
+	// changed is the hosts whose login changed, which the registry client forgets.
+	var changed []string
 	l := &Logins{Store: s, Sealer: sealer, Check: func(_ context.Context, host string, c registry.Credentials) error {
 		checked = c
 		if c.Secret == "wrong" {
 			return registry.ErrRefused
 		}
 		return nil
-	}}
+	}, OnChange: func(host string) { changed = append(changed, host) }}
 	host, err := l.Set(ctx, "https://Index.Docker.io", LoginInput{Username: " bot ", Secret: &token}, "alice")
-	if err != nil || host != "docker.io" || checked.Username != "bot" {
-		t.Fatalf("set = %q, %v, checked %+v", host, err, checked)
+	if err != nil || host != "docker.io" || checked.Username != "bot" || !slices.Equal(changed, []string{"docker.io"}) {
+		t.Fatalf("set = %q, %v, checked %+v, changed %v", host, err, checked, changed)
 	}
 	kept, _ := s.RegistryLoginOf("docker.io")
 	if kept.Secret == token || kept.SecretHint != "…cdef" || kept.UpdatedBy != "alice" {
@@ -472,10 +474,16 @@ func TestLogins(t *testing.T) {
 	if _, _, err := unsealed.Login("docker.io"); !errors.Is(err, ErrNoKey) {
 		t.Errorf("opening without a key: %v", err)
 	}
-	if err := l.Remove("registry-1.docker.io"); err != nil {
-		t.Fatal(err)
+	// Each login kept is a change; the logins refused are none.
+	if len(changed) != 2 {
+		t.Errorf("changed = %v, want docker.io set then its user changed", changed)
 	}
-	if err := l.Remove("docker.io"); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("removing it again: %v", err)
+	changed = nil
+	if err := l.Remove("registry-1.docker.io"); err != nil || !slices.Equal(changed, []string{"docker.io"}) {
+		t.Fatalf("remove = %v, changed %v", err, changed)
+	}
+	// A login not kept is no change either.
+	if err := l.Remove("docker.io"); !errors.Is(err, store.ErrNotFound) || len(changed) != 1 {
+		t.Errorf("removing it again: %v, changed %v", err, changed)
 	}
 }
