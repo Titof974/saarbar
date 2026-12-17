@@ -193,10 +193,14 @@ exploitation:
 # network and machine, whatever its name resolves to.  A registry inside is read once named
 # here, as a login's host is, and reached at that host and port alone (443 unless given):
 # name its token service too where it answers at another.
+# The images pulled to be checked are kept beside the checkouts, so that one whose tag has
+# not moved is not pulled again, up to max_disk_gib together: the images least recently
+# checked are deleted to make room for another.  0 keeps none once scanned.
 # images:
 #   inside_registries:
 #     - localhost:5000
 #     - harbor.example.org
+#   max_disk_gib: 20
 
 # The article watch reads security articles as they are published, before any database
 # records what they report.  A model reads each article that names a package some branch

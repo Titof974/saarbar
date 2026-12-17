@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/periodic"
@@ -30,7 +31,18 @@ type Watcher struct {
 	// Dir holds the images pulled, one per branch, kept while its digest is the one its tag
 	// points to.
 	Dir string
-	Log *slog.Logger
+	// MaxDisk bounds the bytes the images in Dir take together: the least recently used are
+	// deleted to make room for another, and an image that cannot fit is not pulled.  Zero
+	// keeps none once its check is done.
+	MaxDisk int64
+	Log     *slog.Logger
+
+	mu sync.Mutex
+	// reading counts, for each archive, the checks pulling or scanning it, none of which is
+	// deleted while one does.
+	reading map[string]int
+	// reserved is what the pulls under way are to write, in bytes.
+	reserved int64
 }
 
 // Run reads every watch's tags at once, then on every period, until the context ends.
@@ -117,7 +129,8 @@ type Pulled struct {
 }
 
 // Pull pulls the image a branch of an image watched names, for its platform, unless the
-// image pulled for it before is still the one its tag points to.
+// image pulled for it before is still the one its tag points to.  The archive is kept from
+// being deleted until Done is given it.
 func (w *Watcher) Pull(ctx context.Context, b store.Branch) (Pulled, error) {
 	watch, err := w.Store.ImageWatchNamed(b.Repository)
 	if errors.Is(err, store.ErrNotFound) {
@@ -143,17 +156,8 @@ func (w *Watcher) Pull(ctx context.Context, b store.Branch) (Pulled, error) {
 	// The platform is in the name: an image read for another before is another image.
 	name := strings.TrimPrefix(digest, "sha256:") + "-" + strings.ReplaceAll(platform.String(), "/", "-") + ".tar"
 	pulled := Pulled{Archive: filepath.Join(dir, name), Digest: digest, Tag: ref.Tag}
-	if _, err := os.Stat(pulled.Archive); err == nil {
+	if w.reuse(pulled.Archive) {
 		return pulled, nil
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return Pulled{}, err
-	}
-	// What the tag pointed to before is of no further use.
-	if old, err := os.ReadDir(dir); err == nil {
-		for _, e := range old {
-			_ = os.Remove(filepath.Join(dir, e.Name()))
-		}
 	}
 	// Read by the digest found, so that the image pulled is the one the revision names even
 	// if the tag moves meanwhile.
@@ -162,13 +166,37 @@ func (w *Watcher) Pull(ctx context.Context, b store.Branch) (Pulled, error) {
 		return Pulled{}, err
 	}
 	im.Reference = ref
-	if err := w.Registry.Pull(ctx, im, pulled.Archive, MaxSize); err != nil {
+	size, err := w.reserve(pulled.Archive, im)
+	if err != nil {
+		return Pulled{}, err
+	}
+	err = w.Registry.Pull(ctx, im, pulled.Archive, w.limit())
+	w.pulled(pulled.Archive, size, err)
+	if err != nil {
 		return Pulled{}, err
 	}
 	return pulled, nil
 }
 
-// prune drops the images pulled for branches that no longer exist.
+// Done says a check has finished with the image Pull gave it, which may then be deleted to
+// make room for another, or at once where no image is kept.
+func (w *Watcher) Done(p Pulled) {
+	if p.Archive == "" {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.unread(p.Archive)
+	if w.MaxDisk > 0 || w.held(p.Archive) {
+		return
+	}
+	if err := os.Remove(p.Archive); err != nil && !errors.Is(err, os.ErrNotExist) {
+		w.Log.Warn("deleting an image scanned", "archive", p.Archive, "err", err)
+	}
+}
+
+// prune drops the images pulled for branches that no longer exist, then brings what is left
+// under MaxDisk, which may have been lowered since they were pulled.
 func (w *Watcher) prune() error {
 	entries, err := os.ReadDir(w.Dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -198,5 +226,5 @@ func (w *Watcher) prune() error {
 			}
 		}
 	}
-	return nil
+	return w.tidy()
 }
