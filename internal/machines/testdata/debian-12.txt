@@ -1,0 +1,25 @@
+# saarbar machine report 1
+hostname: machine.example.org
+[os-release]
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+
+[dpkg]
+ii 	bsdutils	1:2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	libblkid1	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	libc-bin	2.36-9	amd64	glibc	2.36-9
+ii 	libc6	2.36-9	amd64	glibc	2.36-9
+ii 	libmount1	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	libsmartcols1	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	libuuid1	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	mount	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	perl-base	5.36.0-7	amd64	perl	5.36.0-7
+ii 	util-linux	2.38.1-5+b1	amd64	util-linux	2.38.1-5
+ii 	util-linux-extra	2.38.1-5+b1	amd64	util-linux	2.38.1-5
