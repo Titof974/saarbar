@@ -258,56 +258,6 @@ func (s *Store) Article(id int64) (Article, error) {
 	return a, s.AnnotateArticles(&a)
 }
 
-// ArticleQuery selects articles.
-type ArticleQuery struct {
-	// Read keeps the articles a model was asked to read: pending, extracted or failed.
-	Read bool
-	// Since and Until bound when the articles were seen, Until excluded; empty, unbounded.
-	Since, Until string
-	// Limit bounds how many are answered, past the first Offset.
-	Limit, Offset int
-	// Lean leaves out what only telling one article derived from another needs, the
-	// sketch and the family's signals, and what is known of exploitation: what scoring
-	// a year of articles at once has no use for.
-	Lean bool
-}
-
-// Articles returns articles, most recently seen first.
-func (s *Store) Articles(q ArticleQuery) ([]Article, error) {
-	cols := articleCols
-	if q.Lean {
-		cols = leanArticleCols
-	}
-	query := `SELECT ` + cols + ` FROM article a WHERE 1 = 1`
-	var args []any
-	if q.Read {
-		query += ` AND a.state IN (?, ?, ?)`
-		args = append(args, ArticlePending, ArticleExtracted, ArticleFailed)
-	}
-	if q.Since != "" {
-		query += ` AND a.seen_at >= ?`
-		args = append(args, q.Since)
-	}
-	if q.Until != "" {
-		query += ` AND a.seen_at < ?`
-		args = append(args, q.Until)
-	}
-	query += ` ORDER BY a.seen_at DESC, a.id DESC`
-	if q.Limit > 0 {
-		query += ` LIMIT ? OFFSET ?`
-		args = append(args, q.Limit, max(q.Offset, 0))
-	}
-	out, err := queryAll(s.db, scanArticle, query, args...)
-	if err != nil || q.Lean {
-		return out, err
-	}
-	all := make([]*Article, len(out))
-	for i := range out {
-		all[i] = &out[i]
-	}
-	return out, s.AnnotateArticles(all...)
-}
-
 // ReadArticles returns at most limit articles the model read after the reading numbered
 // after, in the order it read them: the article feed, which another server follows by the
 // last number it took.  An article read again comes again, under its new number.

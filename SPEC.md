@@ -1586,9 +1586,10 @@ article; the articles the model read under `articles`; each source's quality und
 `sources`; and under `watch` whether it runs, its period, sources, model and prefilter.  It
 takes the parameters `GET /v1/advisories`
 takes, and `offset`: the articles come `limit` at a time, most recently seen first, past the
-first `offset`, the answer giving its `offset` and `more` when others come after.  The
-dashboard shows the same at `/articles`, a page of fifty at a time with links to the newer
-and the older.
+first `offset`, the answer giving its `offset`, `more` when others come after, and `total`,
+how many articles the model was asked to read in all.  The dashboard shows the same at
+`/articles`, a page of fifty at a time with links to the newer and the older, the total in
+its heading.
 
 The quality of the sources and threats is assessed from a year of articles and every
 threat; the server keeps the assessment for a minute, so that the pages asking for it do
