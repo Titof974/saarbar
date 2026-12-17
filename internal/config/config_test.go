@@ -610,3 +610,22 @@ func TestInsideRegistries(t *testing.T) {
 		}
 	}
 }
+
+func TestImagesMaxDisk(t *testing.T) {
+	c, err := Load(write(t, minimal))
+	if err != nil || c.Images.MaxDisk() != 20<<30 {
+		t.Errorf("by default = %v, %v", c.Images.MaxDisk(), err)
+	}
+	c, err = Load(write(t, minimal+"images:\n  max_disk_gib: 5\n"))
+	if err != nil || c.Images.MaxDisk() != 5<<30 {
+		t.Errorf("5 GiB = %v, %v", c.Images.MaxDisk(), err)
+	}
+	// Zero is kept, and keeps no image once scanned, rather than falling back to the default.
+	c, err = Load(write(t, minimal+"images:\n  max_disk_gib: 0\n"))
+	if err != nil || c.Images.MaxDisk() != 0 {
+		t.Errorf("zero = %v, %v", c.Images.MaxDisk(), err)
+	}
+	if _, err := Load(write(t, minimal+"images:\n  max_disk_gib: -1\n")); err == nil || !strings.Contains(err.Error(), "max_disk_gib") {
+		t.Errorf("a negative bound: %v", err)
+	}
+}

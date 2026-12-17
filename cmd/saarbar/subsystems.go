@@ -185,14 +185,14 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 
 // buildImages builds the image watch: the registry client, reading each registry with the
 // login the settings keep for it, and the watcher, which keeps the images it pulls beside
-// the checkouts.  A checkout's directory is its repository's name, which no git host lets
+// the checkouts, as many as images.max_disk_gib holds.  A checkout's directory is its repository's name, which no git host lets
 // hold a +, so the images' directory is no repository's.
 func (s *subsystems) buildImages() {
 	client := &registry.Client{Inside: s.cfg.Images.InsideRegistries}
 	s.logins = &images.Logins{Store: s.db, Check: client.Check}
 	client.Login = s.logins.Login
 	s.images = &images.Watcher{Store: s.db, Registry: client, Period: images.DefaultPeriod,
-		Dir: filepath.Join(s.cfg.Workdir, "+images"), Log: s.log}
+		Dir: filepath.Join(s.cfg.Workdir, "+images"), MaxDisk: s.cfg.Images.MaxDisk(), Log: s.log}
 }
 
 // webAssets says where the web assets are read from: the executable, or the directory

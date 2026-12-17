@@ -15,12 +15,17 @@ import (
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
-// pullerFunc pulls an image as the test says.
-type pullerFunc func(ctx context.Context, b store.Branch) (images.Pulled, error)
-
-func (f pullerFunc) Pull(ctx context.Context, b store.Branch) (images.Pulled, error) {
-	return f(ctx, b)
+// puller pulls an image as the test says, and records the images the checks are done with.
+type puller struct {
+	pull func(ctx context.Context, b store.Branch) (images.Pulled, error)
+	done []images.Pulled
 }
+
+func (p *puller) Pull(ctx context.Context, b store.Branch) (images.Pulled, error) {
+	return p.pull(ctx, b)
+}
+
+func (p *puller) Done(pulled images.Pulled) { p.done = append(p.done, pulled) }
 
 // imageScanner is an osv-scanner that answers a scan of an image archive with one Alpine
 // package's vulnerability, and fails anything else.
@@ -73,15 +78,20 @@ func TestRunChecksAnImagesTag(t *testing.T) {
 		t.Fatal("a check with no puller succeeded")
 	}
 
-	c.Images = pullerFunc(func(_ context.Context, got store.Branch) (images.Pulled, error) {
+	p := &puller{pull: func(_ context.Context, got store.Branch) (images.Pulled, error) {
 		if got.ID != b.ID {
 			return images.Pulled{}, errors.New("another branch")
 		}
 		return images.Pulled{Archive: "/images/alpine.tar", Digest: digest, Tag: "3.19.0"}, nil
-	})
+	}}
+	c.Images = p
 	id, _ = s.QueueCheck(b.ID, store.TriggerManual)
 	if err := c.Run(context.Background(), id, b); err != nil {
 		t.Fatal(err)
+	}
+	// The image scanned is given back, to be deleted when room is needed.
+	if len(p.done) != 1 || p.done[0].Archive != "/images/alpine.tar" {
+		t.Errorf("done = %+v", p.done)
 	}
 	got, err := s.Check(id)
 	if err != nil {
@@ -96,9 +106,9 @@ func TestRunChecksAnImagesTag(t *testing.T) {
 	}
 
 	// The registry's refusal is the check's failure.
-	c.Images = pullerFunc(func(context.Context, store.Branch) (images.Pulled, error) {
+	c.Images = &puller{pull: func(context.Context, store.Branch) (images.Pulled, error) {
 		return images.Pulled{}, errors.New("the registry refused")
-	})
+	}}
 	id, _ = s.QueueCheck(b.ID, store.TriggerManual)
 	if err := c.Run(context.Background(), id, b); err == nil {
 		t.Fatal("a refused pull succeeded")

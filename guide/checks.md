@@ -179,6 +179,16 @@ may only read.  The registry has to take it before it is kept, sealed under the 
 secret key.  A login for Docker Hub also raises its limit on pulls, which an anonymous server
 shares with everything else behind its address.
 
+The images pulled are kept beside the checkouts, so that one whose tag did not move is not
+pulled again, up to 20 GiB together.  The images least recently checked are deleted to make
+room for another, never one a check is reading.  An image that cannot fit fails its check,
+saying so.  Watching many large tags calls for more:
+
+```yaml
+images:
+  max_disk_gib: 100   # 0 keeps no image once scanned, and pulls it again at every check
+```
+
 ### Monitoring an SBOM
 
 What the server cannot clone, a container image or a vendor's appliance, is monitored from

@@ -2198,6 +2198,17 @@ more than 8 GiB, compressed, is not pulled, and the check fails saying so; so do
 which the scanner finds no package it knows.  A finding's file is the image's own, as
 `/lib/apk/db/installed`.
 
+The images pulled take together at most `images.max_disk_gib` of disk, 20 GiB unless
+configured.  Before an image is pulled, room is made for it by deleting the images least
+recently checked, none that a check under way is pulling or scanning, and a pull under way
+holds the room for its whole image from its start, so the checks run side by side stay under
+the bound together.  An image heavier than the bound is not pulled, as one over 8 GiB is not;
+one that would fit but for the images the checks under way hold fails its check, and is
+pulled at the next.  The tags are read every quarter of an hour, and each reading also
+deletes what a pull stopped half way left and what a bound lowered since no longer holds.
+Under a bound of 0 no image is kept: each is deleted once scanned, and pulled again at every
+check.
+
 A registry is reached over HTTPS alone, and only at an address outside the server's own
 network and machine: whoever watches an image does not thereby have the server read what it
 alone reaches, such as a cloud's metadata service.  A connection to an address inside is

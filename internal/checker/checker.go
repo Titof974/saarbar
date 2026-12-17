@@ -67,9 +67,11 @@ type Checker struct {
 	Images Images
 }
 
-// Images pulls the image a branch of an image watched names, as the tarball the scanner reads.
+// Images pulls the image a branch of an image watched names, as the tarball the scanner reads,
+// and is told when the scanner is done with it, so that it may delete it.
 type Images interface {
 	Pull(ctx context.Context, b store.Branch) (images.Pulled, error)
+	Done(p images.Pulled)
 }
 
 // Inventoried matches the inventory a succeeded check stored.
@@ -289,6 +291,7 @@ func (c *Checker) scanImage(ctx context.Context, b store.Branch) (store.Result, 
 	if err != nil {
 		return store.Result{}, err
 	}
+	defer c.Images.Done(pulled)
 	report, err := c.Scanner.ScanImage(ctx, pulled.Archive)
 	if errors.Is(err, scanner.ErrNothingToScan) {
 		return store.Result{}, errors.New("the scanner found no package it knows in the image: " +
