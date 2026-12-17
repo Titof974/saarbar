@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -87,8 +89,7 @@ func TestAMachineReportsAndIsChecked(t *testing.T) {
 	}
 	res, text := sendAs(t, "GET", script, made.Token, "", nil)
 	if res.StatusCode != http.StatusOK || res.Header.Get("Cache-Control") != "no-store" ||
-		!strings.Contains(text, "token="+machines.Quote(made.Token)) ||
-		!strings.Contains(text, "url="+machines.Quote(ts.URL+"/v1/machines/web-01/production/report")) {
+		!strings.Contains(text, "config="+machines.Quote(machines.Config(ts.URL+"/v1/machines/web-01/production/report", made.Token))) {
 		t.Errorf("script = %d %q\n%s", res.StatusCode, res.Header.Get("Cache-Control"), text)
 	}
 
@@ -247,7 +248,8 @@ func TestMachinesKeepToTheirProjects(t *testing.T) {
 		t.Fatalf("a security admin = %d %s", code, raw)
 	}
 	made := madeOf(t, raw)
-	if !strings.HasPrefix(made.ScriptURL, w.ts.URL+"/v1/machines/web-01/production/script") {
+	// The server has a public address, which machines are given whatever the request reached.
+	if made.ScriptURL != "https://saarbar.example.org/v1/machines/web-01/production/script" || made.Warning != "" {
 		t.Errorf("script URL = %s", made.ScriptURL)
 	}
 	// Nor may anyone make a machine of another project's repository, which they do not see.
@@ -307,5 +309,75 @@ func TestAMachinesCommandsFollowTheProxy(t *testing.T) {
 	if want := "https://" + host + "/v1/machines/web-01/production/script"; made.ScriptURL != want ||
 		!strings.Contains(made.Command, want) || !strings.Contains(made.Daily, want) {
 		t.Errorf("made = %+v, want %s", made, want)
+	}
+}
+
+// Commands that reach the server over http are still given, with a warning: the token would
+// cross the network in clear, every day for the daily job.  Over https or on the machine
+// itself, nothing is said.
+func TestAMachineOverHTTPIsWarned(t *testing.T) {
+	ts, _, _ := requestServer(t)
+	machine := func(name, host string, header map[string]string) madeMachine {
+		t.Helper()
+		req, err := http.NewRequest("POST", ts.URL+"/v1/machines", strings.NewReader(`{"name":"`+name+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = host
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		if res.StatusCode != http.StatusCreated {
+			t.Fatalf("make %s = %d %s", name, res.StatusCode, raw)
+		}
+		return madeOf(t, string(raw))
+	}
+	plain := machine("web-01", "saarbar.example.org", nil)
+	if !strings.Contains(plain.Warning, "over http") || plain.Command == "" || plain.Daily == "" ||
+		!strings.HasPrefix(plain.ScriptURL, "http://saarbar.example.org/") {
+		t.Errorf("over http = %+v", plain)
+	}
+	if secure := machine("web-02", "saarbar.example.org", map[string]string{"X-Forwarded-Proto": "https"}); secure.Warning != "" {
+		t.Errorf("over https = %+v", secure)
+	}
+	if local := machine("web-03", strings.TrimPrefix(ts.URL, "http://"), nil); local.Warning != "" {
+		t.Errorf("on loopback = %+v", local)
+	}
+}
+
+func TestInClear(t *testing.T) {
+	for address, warned := range map[string]bool{
+		"http://saarbar.example.org/v1":    true,
+		"http://192.0.2.1:8080/v1":         true,
+		"https://saarbar.example.org/v1":   false,
+		"http://localhost:8080/v1":         false,
+		"http://127.0.0.1:8080/v1":         false,
+		"http://[::1]:8080/v1":             false,
+		"http://[::ffff:127.0.0.1]:808/v1": false,
+	} {
+		if got := inClear(address) != ""; got != warned {
+			t.Errorf("inClear(%s) = %v, want %v", address, got, warned)
+		}
+	}
+}
+
+// With a public address, machines are given it: the request may have reached the server
+// otherwise, or through a proxy that did not say it was asked over https.
+func TestAMachineIsGivenThePublicAddress(t *testing.T) {
+	s := &Server{Public: &Public{URL: must(url.Parse("https://saarbar.example.org/"))}}
+	r := httptest.NewRequest("POST", "http://10.0.0.5:8080/v1/machines", nil)
+	if got := s.machineAddress(r); got != "https://saarbar.example.org" {
+		t.Errorf("with a public address = %s", got)
+	}
+	if got := (&Server{}).machineAddress(r); got != "http://10.0.0.5:8080" {
+		t.Errorf("without = %s", got)
 	}
 }

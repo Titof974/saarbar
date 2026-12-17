@@ -2402,28 +2402,48 @@ Adding a machine makes its token, `sbrm_` and 43 characters, kept as a hash with
 nine characters to tell it apart, and answers it once, in two commands for the machine to run:
 
 ```sh
-curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
-curl -fsS -H 'Authorization: Bearer sbrm_…' 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
+printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sh
+printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
 ```
 
-The address is the one the request reached, as the browser addressed the server.  The first
-command reads the machine's script and runs it, as any user: the script sends what
-`/etc/os-release` says and what dpkg or apk lists as installed, in plain text, and prints what
-the server answered, failing when it refused.  It needs nothing on the machine but `curl` and
-what a minimal Debian, Ubuntu or Alpine has.  The second, as root, also writes a job to
-`/etc/cron.daily`, or `/etc/periodic/daily` on Alpine, readable by root alone since it holds
-the token, which runs the first command every day; deleting the job stops it.  The page shows
-both, waits for the machine's report and says what its check found.  **new command** on a
-machine's row makes another token and answers it the same way, and the one before stops at
-once, in a job installed with it too.  Removing a machine is deleting its branch, for whoever
+The address is `public.url` when the server has a public listener, and otherwise the one the
+request reached, `https` only when it came over TLS or with `X-Forwarded-Proto: https`.  Over
+`http` to anything but a loopback address the commands are still given, with a `warning` in
+the answer, which the page shows above them: the token would cross the network in clear, and
+the daily job would send it so every day.  The token reaches `curl` as its configuration on
+its standard input, from the shell's own `printf`, so that no command line holds it, where any
+user of the machine reads it with `ps`.
+
+The first command reads the machine's script and runs it, as any user: the script runs its
+reporter once, which sends what `/etc/os-release` says and what dpkg or apk lists as
+installed, in plain text, and prints what the server answered, failing when it refused.  It
+needs nothing on the machine but `curl` and what a minimal Debian, Ubuntu or Alpine has.  The
+script runs nothing before its last line is read, so that a download cut short runs nothing.
+The second, as root, installs the reporter instead, which holds nothing of the machine's own:
+
+- the reporter, `/usr/local/lib/saarbar/saarbar-<name>-<environment>`, mode 755;
+- `curl`'s configuration, the report's address and the token, in
+  `/etc/saarbar/saarbar-<name>-<environment>`, which root alone reads;
+- the job, in `/etc/cron.daily`, or `/etc/periodic/daily` on Alpine, which opens the
+  configuration as root on descriptor 3 and runs the reporter as `nobody` with `su`.
+
+It then runs the job once.  The job never reads a script from the server again: what it runs
+is what was installed, and the token is the reporter's for the time it runs, never readable by
+the machine's other users.  Deleting the three files stops it.  A job an earlier build
+installed, which read the script every day and ran it as root, is replaced so the first time
+it runs.  The page shows both commands, waits for the machine's report and says what its
+check found.  **new command** on a machine's row makes another token and answers it the same
+way, and the one before stops at once, in a job installed with it too: the new daily command
+installs it again.  Removing a machine is deleting its branch, for whoever
 holds `branches`, which stops its token.  Making a machine and making it a new token are in
 the audit log, kind `machines`.
 
 `GET /v1/machines/<name>/<environment>/script` and `POST …/report` are let in by the
 machine's token alone, on either listener, compared by its hash: no other credential opens
 them, and an unknown machine and a wrong token are both answered 401, so that a caller learns
-nothing of which machines exist.  The script is served with the token written in, every value
-quoted for the shell, under `Cache-Control: no-store`.  The report, at most 16 MiB, is read
+nothing of which machines exist.  The script is served with `curl`'s configuration written in,
+the token with it, every value quoted for `curl` and then for the shell, under
+`Cache-Control: no-store`.  The report, at most 16 MiB, is read
 for:
 
 - the distribution, by `ID` and `VERSION_ID`: Debian, Ubuntu or Alpine.  Any other, a
@@ -2450,7 +2470,8 @@ machine's page.
 token's first characters and its last check.  `POST /v1/machines` with `{"name",
 "environment", "project"}` makes one, the project chosen as for a new SBOM subject, and
 answers 201 with `made`, the machine, the token, `command`, `daily_command` and `script_url`,
-beside the project it landed in.  `POST /v1/machines/<name>/<environment>/token` makes it a
+and `warning` when the commands would send the token over `http`, beside the project it
+landed in.  `POST /v1/machines/<name>/<environment>/token` makes it a
 new token, for whoever holds `sbom` on its project, and answers the same `made`; a subject
 that is no machine is answered 404.
 

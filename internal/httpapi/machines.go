@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -88,18 +89,49 @@ type madeMachine struct {
 	Command   string `json:"command"`
 	Daily     string `json:"daily_command"`
 	ScriptURL string `json:"script_url"`
+	// Warning says why the commands put the token at risk, when they reach the server over
+	// http; it is empty otherwise.
+	Warning string `json:"warning,omitempty"`
 }
 
 // made answers a machine's new token, with the commands that hold it.
-func made(r *http.Request, b store.Branch, token string) madeMachine {
-	script := machineURL(r, b) + "/script"
+func (s *Server) made(r *http.Request, b store.Branch, token string) madeMachine {
+	script := s.machineURL(r, b) + "/script"
 	return madeMachine{Machine: b.Repository + "/" + b.Name, Token: token, ScriptURL: script,
-		Command: machines.Command(script, token, false), Daily: machines.Command(script, token, true)}
+		Command: machines.Command(script, token, false), Daily: machines.Command(script, token, true),
+		Warning: inClear(script)}
 }
 
-// machineURL is the address of a machine's routes, as the request reached the server.
-func machineURL(r *http.Request, b store.Branch) string {
-	return origin(r) + "/v1/machines/" + url.PathEscape(b.Repository) + "/" + url.PathEscape(b.Name)
+// machineAddress is where a machine reaches the server: its public address when it has one,
+// which a proxy that does not say it was asked over https cannot turn into an http one, and
+// otherwise the address the request reached.
+func (s *Server) machineAddress(r *http.Request) string {
+	if s.Public != nil && s.Public.URL != nil {
+		return strings.TrimRight(s.Public.URL.String(), "/")
+	}
+	return origin(r)
+}
+
+// machineURL is the address of a machine's routes.
+func (s *Server) machineURL(r *http.Request, b store.Branch) string {
+	return s.machineAddress(r) + "/v1/machines/" + url.PathEscape(b.Repository) + "/" + url.PathEscape(b.Name)
+}
+
+// inClear says why commands reaching the server at an address put the machine's token at
+// risk: over http, anyone on the way reads it, and the daily job sends it every day.  A
+// loopback address crosses no network, and https none in clear: they are said nothing.
+func inClear(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "http" {
+		return ""
+	}
+	host := u.Hostname()
+	if ip, err := netip.ParseAddr(host); host == "localhost" || err == nil && ip.Unmap().IsLoopback() {
+		return ""
+	}
+	return "These commands reach the server over http: the machine's token crosses the network in clear, " +
+		"and the daily job sends it so every day.  Set public.url in the configuration, " +
+		"or have the reverse proxy send X-Forwarded-Proto: https."
 }
 
 // handleAddMachine makes a machine, and answers its token and the commands it reports with.
@@ -150,7 +182,7 @@ func (s *Server) handleAddMachine(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Log.Info("machine made", "repository", b.Repository, "branch", b.Name, "by", s.who(r))
 	s.audit(store.AuditMachines, s.who(r), r, "made "+b.Repository+"/"+b.Name)
-	answer := map[string]any{"made": made(r, b, token)}
+	answer := map[string]any{"made": s.made(r, b, token)}
 	if holder, err := s.Store.RepositoryProject(b.Repository); err != nil {
 		s.Log.Error("reading where a machine landed", "repository", b.Repository, "err", err)
 	} else {
@@ -173,7 +205,7 @@ func (s *Server) handleMachineToken(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Log.Info("machine token made", "repository", b.Repository, "branch", b.Name, "by", s.who(r))
 	s.audit(store.AuditMachines, s.who(r), r, "new token for "+b.Repository+"/"+b.Name)
-	writeJSON(w, http.StatusOK, map[string]any{"made": made(r, b, token)})
+	writeJSON(w, http.StatusOK, map[string]any{"made": s.made(r, b, token)})
 }
 
 // machineCalling finds the machine a request's path names, and answers for it unless the
@@ -205,10 +237,9 @@ func (s *Server) handleMachineScript(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	base := machineURL(r, b)
 	text := machines.Script(machines.Reporter{Machine: b.Repository + "/" + b.Name, Token: token,
-		ReportURL: base + "/report", ScriptURL: base + "/script",
-		Page: origin(r) + "/dashboard/" + url.PathEscape(b.Repository) + "/" + url.PathEscape(b.Name)})
+		ReportURL: s.machineURL(r, b) + "/report",
+		Page:      s.machineAddress(r) + "/dashboard/" + url.PathEscape(b.Repository) + "/" + url.PathEscape(b.Name)})
 	// It holds the token: no cache is to keep it.
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -264,12 +295,12 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
-	io.WriteString(w, reportSummary(r, b, report, stored, answer))
+	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer))
 }
 
 // reportSummary is what the script shows whoever ran it: what was sent, what the check
 // found, and where to read it.
-func reportSummary(r *http.Request, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any) string {
+func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "saarbar: %s/%s reported %d packages of %s, built from %d source packages.\n",
 		b.Repository, b.Name, len(report.Packages), report.Name(), stored.Components)
@@ -286,7 +317,7 @@ func reportSummary(r *http.Request, b store.Branch, report machines.Report, stor
 		fmt.Fprintf(&out, "saarbar: the check found %d critical, %d high, %d medium, %d low and %d unrated vulnerabilities.\n",
 			c.Critical, c.High, c.Medium, c.Low, c.Unknown)
 	}
-	fmt.Fprintf(&out, "saarbar: %s/dashboard/%s/%s\n", origin(r), url.PathEscape(b.Repository), url.PathEscape(b.Name))
+	fmt.Fprintf(&out, "saarbar: %s/dashboard/%s/%s\n", address, url.PathEscape(b.Repository), url.PathEscape(b.Name))
 	return out.String()
 }
 
