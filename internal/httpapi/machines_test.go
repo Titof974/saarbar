@@ -292,3 +292,20 @@ func TestMachinesKeepToTheirProjects(t *testing.T) {
 		t.Errorf("the reader's page = %d", code)
 	}
 }
+
+// A machine's commands name the server as the request reached it: behind a proxy that says
+// it was asked over https, an https address.
+func TestAMachinesCommandsFollowTheProxy(t *testing.T) {
+	ts, _, _ := requestServer(t)
+	res, raw := sendAs(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`,
+		map[string]string{"X-Forwarded-Proto": "https", "Content-Type": "application/json"})
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, raw)
+	host := strings.TrimPrefix(ts.URL, "http://")
+	if want := "https://" + host + "/v1/machines/web-01/production/script"; made.ScriptURL != want ||
+		!strings.Contains(made.Command, want) || !strings.Contains(made.Daily, want) {
+		t.Errorf("made = %+v, want %s", made, want)
+	}
+}

@@ -139,3 +139,30 @@ func TestTheScriptReportsThisMachine(t *testing.T) {
 		t.Errorf("a refusal: %v, %s", err, out)
 	}
 }
+
+// "daily" installs a job for cron, which only root may: anyone else is told so, and nothing
+// is sent.  id is replaced so that the test says the same as root.
+func TestDailyTakesRoot(t *testing.T) {
+	for _, tool := range []string{"sh", "curl", "mktemp"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("no %s here", tool)
+		}
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "id"), []byte("#!/bin/sh\necho 1000\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sent := false
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { sent = true }))
+	defer ts.Close()
+	file := filepath.Join(t.TempDir(), "report.sh")
+	if err := os.WriteFile(file, []byte(Script(reporter(ts.URL))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", file, "daily")
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), `"daily" installs a job for cron, which takes root`) || sent {
+		t.Errorf("daily, not as root: %v, sent %v: %s", err, sent, out)
+	}
+}
