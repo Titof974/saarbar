@@ -146,7 +146,9 @@ to follow:
 Each tag followed is a branch, marked **image** and listed under **images**: checked on the
 default period, matched by every watch, notified like a branch.  The registry's tags are read
 when the watch is saved and every quarter of an hour: a tag pushed that the watch follows
-becomes a branch, and one deleted, or no longer matching, goes with its history.  A check asks
+becomes a branch, and one deleted, or no longer matching, goes with its history.  A reading
+that fails, a registry that refuses, does not answer within a minute or lists no tags at all,
+changes no branch, and the watch says why.  A check asks
 which image the tag points to, and pulls it again only when it moved; its revision is the
 image's digest.  A multi-platform image is read for `linux/amd64` unless the watch names
 another platform, as `linux/arm64`.  The branch's menu opens the watch, to change or to stop.

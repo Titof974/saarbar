@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -60,10 +61,15 @@ type Image struct {
 	Layers   []Descriptor
 }
 
-// Size is how many bytes the image's blobs weigh, compressed.
+// Size is how many bytes the image's blobs weigh, compressed.  A sum past the largest int64
+// is that, rather than the negative number it would wrap to, so that a manifest naming huge
+// layers is too large rather than light enough to pull.
 func (im Image) Size() int64 {
 	n := im.Config.Size
 	for _, l := range im.Layers {
+		if l.Size > math.MaxInt64-n {
+			return math.MaxInt64
+		}
 		n += l.Size
 	}
 	return n
@@ -113,9 +119,17 @@ func (c *Client) Resolve(ctx context.Context, ref Reference, p Platform) (Image,
 	if !ValidDigest(m.Config.Digest) {
 		return Image{}, fmt.Errorf("%s names no configuration", ref.String())
 	}
+	// A negative size would make the other blobs look lighter than they are, and the image
+	// pass a bound it does not.
+	if m.Config.Size < 0 {
+		return Image{}, fmt.Errorf("%s gives its configuration a negative size", ref.String())
+	}
 	for _, l := range m.Layers {
 		if !ValidDigest(l.Digest) {
 			return Image{}, fmt.Errorf("%s names a layer by %q, which is no sha256 digest", ref.String(), l.Digest)
+		}
+		if l.Size < 0 {
+			return Image{}, fmt.Errorf("%s gives layer %s a negative size", ref.String(), l.Digest)
 		}
 	}
 	im.Config, im.Layers = m.Config, m.Layers

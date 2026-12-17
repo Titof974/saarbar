@@ -2170,7 +2170,9 @@ and which tags it follows:
 An image named with a tag or a digest and no mode follows that one.  A watch of every tag or
 of a pattern follows the 50 highest versions at most, the tags compared with their runs of
 digits as numbers, and says how many it left out; a registry listing more than 10,000 tags is
-read only that far.
+read only that far.  A listing that gives a page already read as the next, or runs past 1,000
+pages, or a page that names no list of tags, `"tags": null`, where an image with none gives an
+empty list, is a reading that fails.
 
 A watch makes a repository with no address, in the project the request names, or the
 caller's only one: its branches, of source `image`, are the tags it follows, or its digest.
@@ -2179,7 +2181,8 @@ gave, then every 15 minutes: a tag followed that has no branch is given one, wit
 addresses and Google Chat webhooks the watch names, and the branch of a tag no longer followed,
 gone from the registry or no longer matching, is deleted with everything recorded against
 it.  A reading that fails changes no branch, and the watch says why: an image, a tag or a
-digest the registry does not hold, a login it refused.  A branch disabled stays disabled; one
+digest the registry does not hold, a login it refused, a registry that did not answer within a
+minute, which holds up the watches read after it no longer.  A branch disabled stays disabled; one
 deleted comes back at the next reading while the watch follows its tag.  An image's
 branches are listed under **images** among the kinds of branch, each marked **image**, and the
 menu of each opens its watch, to change or to stop.
@@ -2194,7 +2197,8 @@ branch.  The scanner reads it with `scan image --archive`, which finds the distr
 packages, Alpine's, Debian's, Red Hat's and others', and those of the languages' manifests
 and binaries.  No Docker daemon is needed.  The revision checked is the digest the tag points
 to, an index's for a multi-platform image, and its tag the tag.  An image whose blobs weigh
-more than 8 GiB, compressed, is not pulled, and the check fails saying so; so does an image in
+more than 8 GiB, compressed, is not pulled, and the check fails saying so, as does one whose
+manifest gives a blob a negative size; so does an image in
 which the scanner finds no package it knows.  A finding's file is the image's own, as
 `/lib/apk/db/installed`.
 
