@@ -57,9 +57,20 @@ func TestAnArticleKeepsWhatTheVulnerabilityIsIn(t *testing.T) {
 
 // The articles the library may lack go back to be read, and the backlog's window for them
 // runs from then: those read as no vulnerability under other instructions, and those the
-// prefilter kept from the model, within the days asked.  The others stay as they are.
+// prefilter kept from the model, within the days asked.  The others stay as they are, and
+// so do those taken from an engine, which no source of this server reads.
 func TestArticlesAreRequeuedToBeReadAgain(t *testing.T) {
 	s := open(t)
+	if err := s.AddArticleSource(ArticleSource{Name: "oss", URL: "https://example.org/feed", AddedBy: "admin@example.org"}); err != nil {
+		t.Fatal(err)
+	}
+	taken, err := s.TakeArticle(Article{Source: "elsewhere", GUID: "taken", SeenAt: Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArticleExtracted(taken, "other:model", "old", Extraction{}); err != nil {
+		t.Fatal(err)
+	}
 	read := func(guid, prompt string, vulnerability bool) int64 {
 		id, _ := s.AddArticle(Article{Source: "oss", GUID: guid, State: ArticlePending})
 		if err := s.ArticleExtracted(id, "test:model", prompt, Extraction{Vulnerability: vulnerability}); err != nil {
@@ -82,7 +93,7 @@ func TestArticlesAreRequeuedToBeReadAgain(t *testing.T) {
 		t.Fatalf("requeued %d, %v; want 2", n, err)
 	}
 	for id, want := range map[int64]string{narrow: ArticlePending, unrelated: ArticlePending,
-		flaw: ArticleExtracted, current: ArticleExtracted, long: ArticleExtracted} {
+		flaw: ArticleExtracted, current: ArticleExtracted, long: ArticleExtracted, taken: ArticleExtracted} {
 		if a, _ := s.Article(id); a.State != want || (want == ArticlePending && a.Attempts != 0) {
 			t.Errorf("article %d is %s after %d attempts, want %s", id, a.State, a.Attempts, want)
 		}
