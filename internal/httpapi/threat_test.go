@@ -4,12 +4,17 @@ import (
 	"encoding/json"
 	"html"
 	"html/template"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/canarytech-io/saarbar/internal/quality"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -248,5 +253,62 @@ func TestWhatAConnectorReportsOfAThreat(t *testing.T) {
 	}
 	if res, raw := send(t, "GET", ts.URL+"/v1/connectors", token, ""); res.StatusCode != http.StatusOK || !strings.Contains(string(raw), `"connectors": []`) {
 		t.Errorf("connectors = %d: %s", res.StatusCode, raw)
+	}
+}
+
+// The assessment of every project is kept a minute, but a threat's page is what the store
+// holds now: a decision just made shows at once, and a threat found since the assessment
+// was made is found.
+func TestAThreatIsReadAfreshPastTheKeptAssessment(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	seed(t, s, "acme-api", "https://git.example.org/acme/api", "main")
+	srv := &Server{Store: s, Trigger: &trigger{}, Token: token, DefaultPeriod: time.Hour, Timezone: "Europe/Paris",
+		Quality: &quality.Cache{Store: s, TTL: time.Hour}, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	b, _ := s.FindBranch("acme-api", "main")
+	find := func(ids ...string) {
+		t.Helper()
+		var findings []store.Finding
+		for _, id := range ids {
+			findings = append(findings, store.Finding{OSVID: id, Ecosystem: "npm", Package: "lodash",
+				Version: "4.17.20", Severity: store.SeverityHigh})
+		}
+		check, _ := s.QueueCheck(b.ID, store.TriggerSchedule)
+		if err := s.CompleteCheck(check, store.Result{Revision: "abc", Findings: findings}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	detail := func(name string) (int, ThreatDetail) {
+		t.Helper()
+		res, raw := send(t, "GET", ts.URL+"/v1/threats/"+name, token, "")
+		var d ThreatDetail
+		if res.StatusCode == http.StatusOK {
+			if err := json.Unmarshal(raw, &d); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return res.StatusCode, d
+	}
+
+	find("CVE-2026-1")
+	if code, d := detail("CVE-2026-1"); code != http.StatusOK || len(d.Branches) != 1 || d.Branches[0].Decision != nil {
+		t.Fatalf("before the decision = %d, %+v", code, d.Branches)
+	}
+	if res, raw := send(t, "POST", ts.URL+"/v1/threats/triage", token, `{"repository": "acme-api", "branch": "main",
+		"threat": "CVE-2026-1", "action": "confirm", "reason": "reproduced"}`); res.StatusCode != http.StatusCreated {
+		t.Fatalf("triage = %d: %s", res.StatusCode, raw)
+	}
+	if code, d := detail("CVE-2026-1"); code != http.StatusOK || len(d.Branches) != 1 || d.Branches[0].Decision == nil {
+		t.Errorf("after the decision = %d, %+v, want the decision shown", code, d.Branches)
+	}
+
+	find("CVE-2026-1", "CVE-2026-2")
+	if code, d := detail("CVE-2026-2"); code != http.StatusOK || d.ID != "CVE-2026-2" {
+		t.Errorf("a threat found since the assessment = %d, %+v", code, d.ID)
 	}
 }
