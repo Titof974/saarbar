@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,8 +40,9 @@ type Client struct {
 	// reached there at its API's host and port, 443 unless it names one, and nowhere else
 	// inside, so a token service on another port is named too.
 	Inside []string
-	// Login is the login kept for a registry's host, false where none is; nil keeps none.
-	Login func(host string) (Credentials, bool, error)
+	// Login is the login kept for a registry's host and given to a project, false where
+	// none is; nil keeps none.
+	Login func(host string, project int64) (Credentials, bool, error)
 
 	once   sync.Once
 	inside *http.Client
@@ -81,11 +83,11 @@ func (c *Client) http() *http.Client {
 	return c.inside
 }
 
-func (c *Client) login(host string) (Credentials, bool, error) {
+func (c *Client) login(ref Reference) (Credentials, bool, error) {
 	if c.Login == nil {
 		return Credentials{}, false, nil
 	}
-	return c.Login(host)
+	return c.Login(ref.Host, ref.Project)
 }
 
 // remembered is what a repository was last let in with, and the count of Forget it was
@@ -129,7 +131,8 @@ func (c *Client) Forget(host string) {
 // answered 2xx; any other is turned into an error here.
 func (c *Client) get(ctx context.Context, ref Reference, method, path string, accept ...string) (*http.Response, error) {
 	address := "https://" + apiHost(ref.Host) + path
-	key := ref.Host + "/" + ref.Repository
+	// Each project is let in apart, as each may be given another login, or none.
+	key := ref.Host + "/" + ref.Repository + "#" + strconv.FormatInt(ref.Project, 10)
 	remembered, forgotten := c.remembered(key)
 	res, err := c.send(ctx, method, address, remembered, accept)
 	if err != nil {
@@ -188,8 +191,8 @@ func answerError(ref Reference, res *http.Response) error {
 	said := registryMessage(res)
 	switch res.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return fmt.Errorf("%w to let the server read %s%s: keep a login for %s in the settings' registries",
-			ErrRefused, ref.Name(), said, ref.Host)
+		return fmt.Errorf("%w to let the server read %s%s: keep a login for %s in the settings' registries, "+
+			"given to the image's project", ErrRefused, ref.Name(), said, ref.Host)
 	case http.StatusNotFound:
 		return fmt.Errorf("%w: %s%s", ErrNotFound, ref.String(), said)
 	case http.StatusTooManyRequests:
@@ -219,15 +222,15 @@ func drain(res *http.Response) {
 // gives for pulling the repository, asked for with the login when one is kept.
 func (c *Client) authorize(ctx context.Context, ref Reference, challenge string) (string, error) {
 	scheme, params := parseChallenge(challenge)
-	creds, kept, err := c.login(ref.Host)
+	creds, kept, err := c.login(ref)
 	if err != nil {
 		return "", err
 	}
 	switch scheme {
 	case "basic":
 		if !kept {
-			return "", fmt.Errorf("%w to let the server read %s without a login: keep one for %s in the settings' registries",
-				ErrRefused, ref.Name(), ref.Host)
+			return "", fmt.Errorf("%w to let the server read %s without a login: keep one for %s in the settings' registries, "+
+				"given to the image's project", ErrRefused, ref.Name(), ref.Host)
 		}
 		return basic(creds), nil
 	case "bearer":

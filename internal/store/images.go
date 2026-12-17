@@ -313,6 +313,9 @@ type RegistryLogin struct {
 	SecretHint string `json:"secret_hint"`
 	UpdatedBy  string `json:"updated_by"`
 	UpdatedAt  string `json:"updated_at"`
+	// ProjectIDs are the projects whose images it reads, Unassigned for what is in none, in
+	// order; it reads no other's.
+	ProjectIDs []int64 `json:"-"`
 }
 
 const registryLoginCols = `host, username, secret, secret_hint, updated_by, updated_at`
@@ -323,27 +326,66 @@ func scanRegistryLogin(row rowScanner) (RegistryLogin, error) {
 	return l, err
 }
 
-// RegistryLogins are the logins kept, by host.
+// RegistryLogins are the logins kept, by host, each with its projects.
 func (s *Store) RegistryLogins() ([]RegistryLogin, error) {
-	return queryAll(s.db, scanRegistryLogin, `SELECT `+registryLoginCols+` FROM registry_login ORDER BY host`)
+	logins, err := queryAll(s.db, scanRegistryLogin, `SELECT `+registryLoginCols+` FROM registry_login ORDER BY host`)
+	if err != nil {
+		return nil, err
+	}
+	for i := range logins {
+		if logins[i].ProjectIDs, err = s.registryLoginProjects(logins[i].Host); err != nil {
+			return nil, err
+		}
+	}
+	return logins, nil
 }
 
-// RegistryLoginOf is the login kept for a registry's host, ErrNotFound when none is.
+// RegistryLoginOf is the login kept for a registry's host, with its projects, ErrNotFound
+// when none is.
 func (s *Store) RegistryLoginOf(host string) (RegistryLogin, error) {
 	l, err := scanRegistryLogin(s.db.QueryRow(`SELECT `+registryLoginCols+` FROM registry_login WHERE host = ?`, host))
 	if errors.Is(err, sql.ErrNoRows) {
 		return RegistryLogin{}, ErrNotFound
 	}
+	if err != nil {
+		return RegistryLogin{}, err
+	}
+	l.ProjectIDs, err = s.registryLoginProjects(host)
 	return l, err
 }
 
-// SetRegistryLogin keeps a registry's login, replacing the one kept.
+func (s *Store) registryLoginProjects(host string) ([]int64, error) {
+	return queryAll(s.db, func(row rowScanner) (int64, error) {
+		var id int64
+		err := row.Scan(&id)
+		return id, err
+	}, `SELECT project_id FROM registry_login_project WHERE host = ? ORDER BY project_id`, host)
+}
+
+// SetRegistryLogin keeps a registry's login, replacing the one kept, given to its projects
+// alone.
 func (s *Store) SetRegistryLogin(l RegistryLogin) error {
-	_, err := s.db.Exec(`INSERT INTO registry_login (`+registryLoginCols+`) VALUES (?, ?, ?, ?, ?, ?)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO registry_login (`+registryLoginCols+`) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host) DO UPDATE SET username = excluded.username, secret = excluded.secret,
 		secret_hint = excluded.secret_hint, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-		l.Host, l.Username, l.Secret, l.SecretHint, l.UpdatedBy, l.UpdatedAt)
-	return err
+		l.Host, l.Username, l.Secret, l.SecretHint, l.UpdatedBy, l.UpdatedAt); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM registry_login_project WHERE host = ?`, l.Host); err != nil {
+		return err
+	}
+	for _, id := range l.ProjectIDs {
+		if _, err := tx.Exec(`INSERT INTO registry_login_project (host, project_id) VALUES (?, ?)
+			ON CONFLICT DO NOTHING`, l.Host, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // DeleteRegistryLogin removes a registry's login, ErrNotFound when none was kept.

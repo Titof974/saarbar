@@ -31,6 +31,11 @@ graph:
   period: 1m
 EOF
 
+# A secret key made for the run, so that the settings that keep a secret, a registry's
+# login among them, take one.  None is kept: the database goes with the run.
+SAARBAR_SECRET_KEY=$(head -c 32 /dev/urandom | base64)
+export SAARBAR_SECRET_KEY
+
 # What the server writes as it runs stays in a file, and is printed only if it stops on an
 # error, so that a run's report shows the tests rather than every request.
 "$run/saarbar" -config "$run/config.yaml" 2>"$run/stderr.log" || {

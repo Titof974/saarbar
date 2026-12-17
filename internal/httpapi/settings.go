@@ -261,12 +261,10 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if s.Logins != nil {
-		logins, err := s.Store.RegistryLogins()
-		if err != nil {
+		if view.Registries, err = s.registrySettings(); err != nil {
 			s.fail(w, http.StatusInternalServerError, err)
 			return
 		}
-		view.Registries = &registrySettingsView{Encryption: s.Logins.Sealer != nil, Logins: logins}
 	}
 	if s.Webhooks != nil {
 		overview, err := s.Webhooks.Overview()
@@ -356,10 +354,25 @@ type settingsView struct {
 }
 
 // registrySettingsView is the settings page's section of the logins registries are read
-// with.  Encryption says whether the server has a secret key, without which it keeps none.
+// with.  Encryption says whether the server has a secret key, without which it keeps none;
+// Projects are those a login may be given to, what is in none last.
 type registrySettingsView struct {
 	Encryption bool
-	Logins     []store.RegistryLogin
+	Logins     []registryLogin
+	Projects   []store.Project
+}
+
+func (s *Server) registrySettings() (*registrySettingsView, error) {
+	logins, err := s.registryLogins()
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.Store.Projects()
+	if err != nil {
+		return nil, err
+	}
+	projects = append(projects, store.Project{ID: store.Unassigned, Slug: unassignedSlug, Name: "Unassigned"})
+	return &registrySettingsView{Encryption: s.Logins.Sealer != nil, Logins: logins, Projects: projects}, nil
 }
 
 type providerView struct {

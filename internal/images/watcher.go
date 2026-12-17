@@ -116,7 +116,7 @@ func (w *Watcher) List(ctx context.Context, watch store.ImageWatch) (added, remo
 }
 
 func (w *Watcher) listing(ctx context.Context, watch store.ImageWatch) store.Listing {
-	ref, err := registry.Parse(watch.Reference)
+	ref, err := referenceOf(watch)
 	if err != nil {
 		return store.Listing{Error: err.Error()}
 	}
@@ -142,6 +142,14 @@ func (w *Watcher) listing(ctx context.Context, watch store.ImageWatch) store.Lis
 	return store.Listing{Branches: followed, Note: note}
 }
 
+// referenceOf is the image a watch names, read for the watch's project: with the login given
+// to that project, and no other.
+func referenceOf(watch store.ImageWatch) (registry.Reference, error) {
+	ref, err := registry.Parse(watch.Reference)
+	ref.Project = watch.ProjectID
+	return ref, err
+}
+
 // Pulled is an image pulled for a branch's check.
 type Pulled struct {
 	// Archive is the image as the tarball `docker save` makes.
@@ -163,7 +171,7 @@ func (w *Watcher) Pull(ctx context.Context, b store.Branch) (Pulled, error) {
 	if err != nil {
 		return Pulled{}, err
 	}
-	ref, err := registry.Parse(watch.Reference)
+	ref, err := referenceOf(watch)
 	if err != nil {
 		return Pulled{}, err
 	}

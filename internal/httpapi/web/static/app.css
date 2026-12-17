@@ -878,6 +878,10 @@ form.new-project strong { margin-right: .5rem; }
 #source-catalog .picker { max-height: 14rem; }
 #source-catalog .picker label { align-items: baseline; overflow-wrap: anywhere; }
 .add-source .grow { flex: 1 1 22rem; }
+/* The projects a registry's login is given to, on a line of their own under its fields. */
+.add-source fieldset.login-projects { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; padding: 0;
+  border: 0; min-width: 0; font-size: var(--text-sm); }
+.add-source fieldset.login-projects legend { padding: 0; color: var(--muted); }
 .add-source .grow input { flex: 1; min-width: 0; font-family: var(--mono); }
 /* On a phone a task is a block of its own: its name, then its fields one under another. */
 @media (max-width: 700px) {

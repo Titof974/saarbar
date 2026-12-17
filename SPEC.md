@@ -2224,8 +2224,13 @@ through no proxy.  A registry of the server's own network is read once the confi
 names it, `images.inside_registries`, as `localhost:5000` or `harbor.example.org`: it is
 then reached inside at that host and port, 443 unless one is given, and at no other, so a
 token service answering elsewhere inside is named too.  It is read anonymously, unless a login is kept for
-its host: an admin keeps one on the settings page's **registries** tab, a user and a password
-or a token, `docker.io` for Docker Hub.  The registry is asked for a token with it before it
+its host and given to the watch's project: an admin keeps one on the settings page's
+**registries** tab, a user and a password or a token, `docker.io` for Docker Hub, and ticks
+the projects whose images it reads, **Unassigned** for the watches in none.  The images of a
+project it is not given to are read anonymously, so that whoever may add branches to one
+project does not have another team's private image read with the login kept for that team;
+projects given one login share what it reads.  A login kept before logins were given to
+projects is given to none, and reads no image until an admin ticks its projects.  The registry is asked for a token with it before it
 is kept, and one it refuses is answered 422, saying what it said.  The secret is sealed under
 the server's secret key, as a repository's credentials are, and without one keeping a login is
 refused with 409; it is never answered, logged or recorded, and the tab shows its last four
@@ -2243,7 +2248,10 @@ in `image`, and `project`, when it made it, 200 when it changed it; 400 for anyt
 holding `branches` on its project, whichever project the request names; the targets changed
 are given to the branches added from then on.  `DELETE /v1/images/<name>` stops the watch,
 answering 204.  `GET /v1/settings/registries`, `PUT` and `DELETE
-/v1/settings/registries/<host>`, `{"username", "secret"}`, are an admin's.  Every change is in
+/v1/settings/registries/<host>`, `{"username", "secret", "projects"}`, are an admin's: each
+login is answered with `projects`, the slugs of its projects, `unassigned` for what is in none,
+and a `PUT` takes them alike, 400 for a project the server does not hold, those kept staying
+when it leaves them out.  Every change is in
 the audit log, kind `images` or `registries`, with who made it and never a secret.
 
 ## Checks

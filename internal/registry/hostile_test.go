@@ -126,7 +126,7 @@ func TestALoginForgottenIsNoLongerUsed(t *testing.T) {
 	f := newFakeRegistry(t, "1.0")
 	var kept atomic.Bool
 	kept.Store(true)
-	c := &Client{HTTP: f.server.Client(), Login: func(host string) (Credentials, bool, error) {
+	c := &Client{HTTP: f.server.Client(), Login: func(host string, _ int64) (Credentials, bool, error) {
 		return Credentials{Username: "bot", Secret: "secret"}, kept.Load() && host == f.host, nil
 	}}
 	ctx := context.Background()

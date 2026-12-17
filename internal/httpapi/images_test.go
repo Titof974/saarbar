@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,8 +25,13 @@ const testRegistrySecret = "registry-token-0123456789"
 
 type imageWorld struct {
 	settingsWorld
-	// image is the image the stand-in registry holds, at the tags 1.0, 1.1 and latest.
-	image string
+	// image is the image the stand-in registry holds, at the tags 1.0, 1.1 and latest, and
+	// host the registry's.  It also holds team/private, at 2.0, which only the login robot
+	// reads, and loggedIn counts the requests made with it.
+	image    string
+	host     string
+	loggedIn *atomic.Int64
+	watcher  *images.Watcher
 }
 
 // imageServer is a server watching images on a stand-in registry, where projectAdder may
@@ -52,8 +59,18 @@ func imageServer(t *testing.T, sealed bool) imageWorld {
 	if _, err := s.AddUser("someone@example.org", owner); err != nil {
 		t.Fatal(err)
 	}
+	var loggedIn atomic.Int64
 	reg := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case strings.HasPrefix(r.URL.Path, "/v2/team/private/"):
+			// Another team's image, which only the registry's login reads.
+			if user, pass, ok := r.BasicAuth(); !ok || user != "robot" || pass != testRegistrySecret {
+				w.Header().Set("WWW-Authenticate", `Basic realm="registry"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			loggedIn.Add(1)
+			json.NewEncoder(w).Encode(map[string]any{"tags": []string{"2.0"}})
 		case r.URL.Path == "/v2/team/app/tags/list":
 			json.NewEncoder(w).Encode(map[string]any{"tags": []string{"1.0", "1.1", "latest"}})
 		case strings.HasPrefix(r.URL.Path, "/v2/team/app/manifests/1."):
@@ -75,13 +92,16 @@ func imageServer(t *testing.T, sealed bool) imageWorld {
 			t.Fatal(err)
 		}
 	}
-	watcher := &images.Watcher{Store: s, Registry: &registry.Client{HTTP: reg.Client(), Login: logins.Login},
-		Dir: t.TempDir(), Log: log}
+	// Wired as the server is: a login changed is forgotten by the client.
+	client := &registry.Client{HTTP: reg.Client(), Login: logins.Login}
+	logins.OnChange = client.Forget
+	watcher := &images.Watcher{Store: s, Registry: client, Dir: t.TempDir(), Log: log}
 	who := &signer{store: s}
 	srv := &Server{Store: s, Trigger: &trigger{}, DefaultPeriod: time.Hour, Timezone: "UTC", Owners: []string{owner},
 		Log: log, Images: watcher, Logins: logins}
+	host := strings.TrimPrefix(reg.URL, "https://")
 	return imageWorld{settingsWorld: settingsWorld{ts: who.serve(t, srv), who: who, store: s},
-		image: strings.TrimPrefix(reg.URL, "https://") + "/team/app"}
+		image: host + "/team/app", host: host, loggedIn: &loggedIn, watcher: watcher}
 }
 
 // call sends a request as login and decodes the answer, holding it to carry no secret.
@@ -171,6 +191,74 @@ func TestAPersonOfOneProjectWatchesAnImage(t *testing.T) {
 	}
 	if _, err := w.store.FindBranch("app", "1.0"); err == nil {
 		t.Error("a branch outlived its watch")
+	}
+}
+
+// A registry's login reads the images of the projects an admin gave it to, and no other: a
+// person of one project does not have another team's private image read with it.
+func TestALoginReadsTheImagesOfItsProjectsAlone(t *testing.T) {
+	w := imageServer(t, true)
+	keep := func(projects ...string) {
+		t.Helper()
+		code, a := w.call(t, owner, "PUT", "/v1/settings/registries/"+w.host,
+			jsonOf(map[string]any{"username": "robot", "secret": testRegistrySecret, "projects": projects}))
+		if code != http.StatusOK {
+			t.Fatalf("keeping the login for %v = %d: %v", projects, code, a)
+		}
+	}
+	keep("bank")
+	private := jsonOf(map[string]any{"image": w.host + "/team/private", "mode": "all", "project": "shop"})
+	code, a := w.call(t, projectAdder, "PUT", "/v1/images/theirs", private)
+	if image, _ := a["image"].(map[string]any); code != http.StatusCreated || len(branchesOf(a)) != 0 ||
+		!strings.Contains(image["list_error"].(string), "refused") {
+		t.Errorf("watching bank's image from shop = %d: %v", code, a)
+	}
+	if n := w.loggedIn.Load(); n != 0 {
+		t.Errorf("the login read %d times for a project it is not given to", n)
+	}
+
+	code, a = w.call(t, owner, "PUT", "/v1/images/ours", jsonOf(map[string]any{"image": w.host + "/team/private", "mode": "all",
+		"project": "bank"}))
+	if b := branchesOf(a); code != http.StatusCreated || len(b) != 1 || b[0] != "2.0" {
+		t.Errorf("watching it from bank = %d: %v", code, a)
+	}
+
+	// Given to shop instead, the login reads shop's watch, and bank's no longer.
+	keep("shop")
+	if code, a := w.call(t, projectAdder, "PUT", "/v1/images/theirs", private); code != http.StatusOK || len(branchesOf(a)) != 1 {
+		t.Errorf("shop's watch once the login is given to shop = %d: %v", code, a)
+	}
+	ours, err := w.store.ImageWatchNamed("ours")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := w.watcher.List(context.Background(), ours); err != nil {
+		t.Fatal(err)
+	}
+	if ours, _ = w.store.ImageWatchNamed("ours"); !strings.Contains(ours.ListError, "refused") {
+		t.Errorf("bank's watch once the login is taken from bank = %+v", ours)
+	}
+
+	code, a = w.call(t, owner, "GET", "/v1/settings/registries", "")
+	logins, _ := a["registries"].([]any)
+	if code != http.StatusOK || len(logins) != 1 || fmt.Sprint(logins[0].(map[string]any)["projects"]) != "[shop]" {
+		t.Errorf("registries = %d: %v", code, a)
+	}
+	for name, projects := range map[string]any{"a project unknown": []string{"nowhere"}, "no list": "shop"} {
+		code, a := w.call(t, owner, "PUT", "/v1/settings/registries/"+w.host,
+			jsonOf(map[string]any{"username": "robot", "projects": projects}))
+		if code != http.StatusBadRequest {
+			t.Errorf("%s = %d: %v", name, code, a)
+		}
+	}
+	// Left out, the projects stay those it was given; the unassigned are given by name.
+	if code, a := w.call(t, owner, "PUT", "/v1/settings/registries/"+w.host, jsonOf(map[string]any{"username": "robot"})); code != http.StatusOK ||
+		fmt.Sprint(a["registries"].([]any)[0].(map[string]any)["projects"]) != "[shop]" {
+		t.Errorf("changing the user alone = %d: %v", code, a)
+	}
+	keep("unassigned", "bank")
+	if _, a := w.call(t, owner, "GET", "/v1/settings/registries", ""); fmt.Sprint(a["registries"].([]any)[0].(map[string]any)["projects"]) != "[bank unassigned]" {
+		t.Errorf("registries = %v", a)
 	}
 }
 

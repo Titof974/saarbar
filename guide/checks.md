@@ -176,8 +176,10 @@ Each is reached at that host and port alone, so the rest of the network stays ou
 and over HTTPS: a registry serving plain HTTP is not read.
 
 A private registry needs a login, which an admin keeps on the settings page's **registries**
-tab: the registry's host, `docker.io` for Docker Hub, a user, and a password or a token that
-may only read.  The registry has to take it before it is kept, sealed under the server's
+tab: the registry's host, `docker.io` for Docker Hub, a user, a password or a token that
+may only read, and the projects whose images it reads.  The images of any other project are
+read anonymously, so that someone who may watch images in one project cannot have another
+team's private image read with that team's login.  The registry has to take it before it is kept, sealed under the server's
 secret key, and used from the next request on, as is a login changed or removed.  A login for Docker Hub also raises its limit on pulls, which an anonymous server
 shares with everything else behind its address.
 

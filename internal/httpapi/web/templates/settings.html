@@ -231,25 +231,27 @@ or remove the sources.</p>
 <section class="access-section" id="registries" data-panel="registries" role="tabpanel">
 <h2 class="list-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"/></svg>Container registries</h2>
 <p class="muted inset">The images watched from the dashboard are read from their registry with the login kept here for
-its host, anonymously where none is.  A private image needs one; on Docker Hub, <code>docker.io</code>, a login also
-raises the limit on pulls.  Give a token that may only read, where the registry makes them.  The registry has to take
+its host, if it is given to the image's project, and anonymously otherwise: a person of one project does not have
+another's private image read with a login kept for that one.  A private image needs one; on Docker Hub,
+<code>docker.io</code>, a login also raises the limit on pulls.  Give a token that may only read, where the registry makes them.  The registry has to take
 the login before it is kept, encrypted; it is never shown again.</p>
 {{if not .Encryption}}<p class="failed inset">No secret key is set, so no login can be kept, and every registry is read
 anonymously.  Make one with <code>openssl rand -base64 32</code>, name its file in <code>secrets.key_file</code> or set
 <code>SAARBAR_SECRET_KEY</code>, then restart the server.</p>{{end}}
 <div class="wrap inset scrolls wide"><table class="grid registry-logins" data-plain>
-<thead><tr><th>Registry</th><th>User</th><th>Password or token</th><th class="action"></th></tr></thead>
+<thead><tr><th>Registry</th><th>User</th><th>Password or token</th><th>Projects</th><th class="action"></th></tr></thead>
 <tbody>
 {{range .Logins}}
-<tr class="registry-login" data-host="{{.Host}}" data-username="{{.Username}}">
+<tr class="registry-login" data-host="{{.Host}}" data-username="{{.Username}}" data-projects="{{range $i, $p := .Projects}}{{if $i}} {{end}}{{$p}}{{end}}">
   <td><b class="mono">{{.Host}}</b><div class="muted">set by {{.UpdatedBy}}, <time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></div></td>
   <td class="mono">{{.Username}}</td>
   <td>{{with .SecretHint}}<span class="mono">{{.}}</span>{{else}}<span class="muted">kept, encrypted</span>{{end}}</td>
+  <td>{{range $i, $p := .Projects}}{{if $i}}, {{end}}<span class="mono">{{$p}}</span>{{else}}<span class="muted">none: no image is read with it</span>{{end}}</td>
   <td class="action"><button type="button" class="change-login btn">change</button>
     <button type="button" class="remove-login btn destructive">remove</button></td>
 </tr>
 {{else}}
-<tr><td colspan="4" class="muted">None yet: every registry is read anonymously.</td></tr>
+<tr><td colspan="5" class="muted">None yet: every registry is read anonymously.</td></tr>
 {{end}}
 </tbody>
 </table></div>
@@ -257,6 +259,8 @@ anonymously.  Make one with <code>openssl rand -base64 32</code>, name its file 
   <label>registry <input name="host" required autocomplete="off" spellcheck="false" placeholder="ghcr.io"></label>
   <label>user <input name="username" required autocomplete="off" spellcheck="false" placeholder="robot"></label>
   <label class="grow">password or token <input name="secret" type="password" autocomplete="new-password" spellcheck="false"></label>
+  <fieldset class="login-projects"><legend>reads the images of</legend>
+    {{range .Projects}}<label class="check"><input type="checkbox" name="projects" value="{{.Slug}}"> {{.Name}}</label>{{end}}</fieldset>
   <button type="submit" class="btn"{{if not .Encryption}} disabled{{end}}>keep the login</button>
 </form>
 </section>
