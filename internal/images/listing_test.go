@@ -77,6 +77,22 @@ func TestAListingWithoutTagsKeepsTheBranches(t *testing.T) {
 	}
 }
 
+// A reading made of the watch as it was before a change, as the periodic one is while the
+// watch is changed, is dropped without an error: the change reads the tags itself.
+func TestAReadingOfAWatchChangedSinceChangesNothing(t *testing.T) {
+	srv, _ := registryOf(t)
+	w, _ := watching(t, srv, 0)
+	stale := mustWatch(t, w.Store)
+	stale.Mode, stale.Pattern = store.WatchPattern, `^1\.`
+	added, removed, err := w.List(context.Background(), stale)
+	if err != nil || added != nil || removed != nil {
+		t.Errorf("list = %v, %v, %v", added, removed, err)
+	}
+	if watch := mustWatch(t, w.Store); !slices.Equal(watch.Branches, []string{"1.0", "1.1", "latest"}) {
+		t.Errorf("branches = %v, want those of every tag", watch.Branches)
+	}
+}
+
 // A registry that does not answer is given up on after ListTimeout, and the watches read
 // after it are read all the same.
 func TestASlowRegistryHoldsUpNoOtherWatch(t *testing.T) {

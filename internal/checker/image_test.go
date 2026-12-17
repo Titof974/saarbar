@@ -61,7 +61,7 @@ func TestRunChecksAnImagesTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, _ := s.ImageWatchNamed("alpine")
-	if _, _, err := s.SetImageBranches(w.RepositoryID, store.Listing{Branches: []string{"3.19.0"}}); err != nil {
+	if _, _, err := s.SetImageBranches(w.RepositoryID, store.Listing{Watch: w, Branches: []string{"3.19.0"}}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := s.FindBranch("alpine", "3.19.0")

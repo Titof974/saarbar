@@ -2182,7 +2182,9 @@ addresses and Google Chat webhooks the watch names, and the branch of a tag no l
 gone from the registry or no longer matching, is deleted with everything recorded against
 it.  A reading that fails changes no branch, and the watch says why: an image, a tag or a
 digest the registry does not hold, a login it refused, a registry that did not answer within a
-minute, which holds up the watches read after it no longer.  A branch disabled stays disabled; one
+minute, which holds up the watches read after it no longer.  A reading made of a watch
+changed while it was under way is dropped, changing nothing, since the change reads the tags
+as the watch now says.  A branch disabled stays disabled; one
 deleted comes back at the next reading while the watch follows its tag.  An image's
 branches are listed under **images** among the kinds of branch, each marked **image**, and the
 menu of each opens its watch, to change or to stop.

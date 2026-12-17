@@ -36,7 +36,7 @@ func TestAnImageWatchFollowsTheTagsRead(t *testing.T) {
 		t.Errorf("watch = %+v", w)
 	}
 
-	added, removed, err := s.SetImageBranches(w.RepositoryID, Listing{Branches: []string{"1.27.0", "1.27.1"}, Note: "2 of 300"})
+	added, removed, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Branches: []string{"1.27.0", "1.27.1"}, Note: "2 of 300"})
 	if err != nil || !slices.Equal(added, []string{"1.27.0", "1.27.1"}) || len(removed) != 0 {
 		t.Fatalf("first reading: added %v, removed %v, %v", added, removed, err)
 	}
@@ -55,7 +55,7 @@ func TestAnImageWatchFollowsTheTagsRead(t *testing.T) {
 	}
 
 	// A tag gone is deleted with its branch; one still followed keeps its branch, disabled.
-	added, removed, err = s.SetImageBranches(w.RepositoryID, Listing{Branches: []string{"1.27.1", "1.27.2"}})
+	added, removed, err = s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Branches: []string{"1.27.1", "1.27.2"}})
 	if err != nil || !slices.Equal(added, []string{"1.27.2"}) || !slices.Equal(removed, []string{"1.27.0"}) {
 		t.Fatalf("second reading: added %v, removed %v, %v", added, removed, err)
 	}
@@ -67,7 +67,7 @@ func TestAnImageWatchFollowsTheTagsRead(t *testing.T) {
 	}
 
 	// A reading that failed says why, and changes no branch.
-	if added, removed, err = s.SetImageBranches(w.RepositoryID, Listing{Error: "the registry refused"}); err != nil || added != nil || removed != nil {
+	if added, removed, err = s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Error: "the registry refused"}); err != nil || added != nil || removed != nil {
 		t.Errorf("failed reading: added %v, removed %v, %v", added, removed, err)
 	}
 	if w, _ = s.ImageWatchNamed("nginx"); w.ListError != "the registry refused" || len(w.Branches) != 2 {
@@ -89,6 +89,50 @@ func TestAnImageWatchFollowsTheTagsRead(t *testing.T) {
 	}
 }
 
+// A reading of the tags made for the watch as it was before a change, as the periodic one is
+// while the watch is changed, is dropped: it changes neither the branches nor what the watch
+// says of its last reading.  One made for the watch as it is now is taken.
+func TestAReadingOfAWatchChangedSinceIsDropped(t *testing.T) {
+	s := open(t)
+	w := watchNginx(t, s, Unassigned)
+	if _, _, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Branches: []string{"1.27.0"}}); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*ImageWatch){
+		"reference": func(c *ImageWatch) { c.Reference = "ghcr.io/team/nginx" },
+		"mode":      func(c *ImageWatch) { c.Mode, c.Pattern = WatchAll, "" },
+		"pattern":   func(c *ImageWatch) { c.Pattern = `^1\.28` },
+		"platform":  func(c *ImageWatch) { c.Platform = "linux/arm64" },
+	} {
+		stale := w
+		change(&stale)
+		added, removed, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: stale, Branches: []string{"1.27.1"}})
+		if !errors.Is(err, ErrWatchChanged) || added != nil || removed != nil {
+			t.Errorf("%s changed: added %v, removed %v, %v", name, added, removed, err)
+		}
+	}
+	if got, _ := s.ImageWatchNamed("nginx"); !slices.Equal(got.Branches, []string{"1.27.0"}) {
+		t.Errorf("branches = %v, want those of the reading taken", got.Branches)
+	}
+
+	changed := w
+	changed.Pattern = `^1\.28`
+	if _, err := s.PutImageWatch(Unassigned, changed, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Error: "the registry refused"}); !errors.Is(err, ErrWatchChanged) {
+		t.Errorf("a failed reading of the watch as it was: %v", err)
+	}
+	now, _ := s.ImageWatchNamed("nginx")
+	if now.ListedAt != "" || now.ListError != "" {
+		t.Errorf("watch = %+v, want no reading since the change", now)
+	}
+	added, removed, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: now, Branches: []string{"1.28.0"}})
+	if err != nil || !slices.Equal(added, []string{"1.28.0"}) || !slices.Equal(removed, []string{"1.27.0"}) {
+		t.Errorf("a reading of the watch as it is: added %v, removed %v, %v", added, removed, err)
+	}
+}
+
 func mustBranch(t *testing.T, s *Store, repository, branch string) Branch {
 	t.Helper()
 	b, err := s.FindBranch(repository, branch)
@@ -104,7 +148,7 @@ func mustBranch(t *testing.T, s *Store, repository, branch string) Branch {
 func TestAnImageWatchIsChangedAndStopped(t *testing.T) {
 	s := open(t)
 	w := watchNginx(t, s, Unassigned)
-	if _, _, err := s.SetImageBranches(w.RepositoryID, Listing{Branches: []string{"1.27.0"}, Note: "a note"}); err != nil {
+	if _, _, err := s.SetImageBranches(w.RepositoryID, Listing{Watch: w, Branches: []string{"1.27.0"}, Note: "a note"}); err != nil {
 		t.Fatal(err)
 	}
 	created, err := s.PutImageWatch(7, ImageWatch{Repository: "nginx", Reference: "docker.io/library/nginx",
