@@ -77,6 +77,47 @@ func TestASlowPageSkipsTheArticle(t *testing.T) {
 	}
 }
 
+// A pending article whose page answers with an error that passes, a rate limit or a server
+// unavailable for now, keeps its place: the attempt is counted, and it is read again at the
+// next reading until it has failed as many times as any other.  Only a page that is gone,
+// or one that answers with no text, is given up at once.
+func TestABacklogPageFailingForNowCountsAnAttempt(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   string
+	}{
+		{http.StatusTooManyRequests, store.ArticlePending},
+		{http.StatusServiceUnavailable, store.ArticlePending},
+		{http.StatusInternalServerError, store.ArticlePending},
+		{http.StatusNotFound, store.ArticleFailed},
+		{http.StatusGone, store.ArticleFailed},
+	} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			w, s, _, x, _ := setup(t)
+			ctx := context.Background()
+			w.Poll(ctx) // the first reading of an empty feed
+			page := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+				rw.WriteHeader(tc.status)
+			}))
+			t.Cleanup(page.Close)
+			id, err := s.AddArticle(store.Article{Source: "oss", GUID: "flaky", URL: page.URL + "/flaky",
+				Title: "A page answering an error", State: store.ArticlePending})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Poll(ctx)
+			if len(x.read) != 0 {
+				t.Errorf("the model read %v from a page answering %d", x.read, tc.status)
+			}
+			a, _ := s.Article(id)
+			if a.State != tc.want || a.Attempts != 1 || !strings.Contains(a.Error, fmt.Sprint(tc.status)) {
+				t.Errorf("article = %s after %d attempts (%q), want %s after one, its status told",
+					a.State, a.Attempts, a.Error, tc.want)
+			}
+		})
+	}
+}
+
 // readTimeoutFor shortens the time a page or a record is given, for one test.
 func readTimeoutFor(t *testing.T, d time.Duration) {
 	t.Helper()
