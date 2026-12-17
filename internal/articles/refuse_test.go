@@ -168,3 +168,23 @@ func TestAServerDownLeavesTheArticlesPendingAndComesBackSoon(t *testing.T) {
 		t.Errorf("after a cycle read whole, the next comes in %v, want the period", got)
 	}
 }
+
+// An article the model server takes and never answers in time is the article's failure,
+// counted against it even when the server answers nothing else meanwhile: read again, it
+// would take as long again, and left uncounted it would be tried at each reading for as long
+// as the backlog keeps it.
+func TestAnArticleThatTimesOutEndsFailed(t *testing.T) {
+	w, s, f, x, _ := setup(t)
+	ctx := context.Background()
+	w.Poll(ctx) // the first reading of an empty feed
+	w.wait = func(context.Context, time.Duration) error { return nil }
+	f.add("1", "lodash long", "lodash before 4.17.21 is affected", time.Now())
+	x.answers["lodash long"] = store.Extraction{}
+	x.slow = map[string]bool{"lodash long": true}
+	for range maxAttempts {
+		w.Poll(ctx)
+	}
+	if _, state, attempts, _, _ := s.ArticleState("oss", "1"); state != store.ArticleFailed || attempts != maxAttempts {
+		t.Errorf("article = %s after %d attempts, want failed after %d", state, attempts, maxAttempts)
+	}
+}

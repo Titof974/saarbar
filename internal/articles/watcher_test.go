@@ -66,6 +66,8 @@ type extractor struct {
 	refuse map[string]bool
 	// down answers as a model server that could not answer, its model unloaded.
 	down map[string]bool
+	// slow answers as a model server that took the request and did not answer it in time.
+	slow map[string]bool
 	read []string
 }
 
@@ -83,6 +85,10 @@ func (e *extractor) Extract(_ context.Context, article string) (store.Extraction
 			}
 			if e.down[title] {
 				return store.Extraction{}, fmt.Errorf("the model server answered 400 Bad Request: No models loaded: %w", llm.ErrUnavailable)
+			}
+			if e.slow[title] {
+				return store.Extraction{}, fmt.Errorf("Post \"http://192.0.2.1/api/chat\": %w: %w", context.DeadlineExceeded,
+					llm.ErrUnavailable)
 			}
 			return answer, nil
 		}
