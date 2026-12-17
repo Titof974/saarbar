@@ -3,7 +3,7 @@
 # vulnerabilities as the machine {{.Machine}}: {{.Page}}
 #
 # Run as any user, it runs the reporter below once: it reads /etc/os-release and the package
-# database, dpkg's or apk's, and sends them.  Run as root with "daily", it installs the
+# database, dpkg's, apk's or rpm's, and sends them.  Run as root with "daily", it installs the
 # reporter instead, with a job that runs it every day as nobody.  The job runs only what is
 # installed here: it never reads a script from the server again.
 #

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Reports the packages installed on this machine to saarbar, which checks them for known
-# vulnerabilities.  It reads /etc/os-release and the package database, dpkg's or apk's, and
-# needs no root: the daily job runs it as nobody.
+# vulnerabilities.  It reads /etc/os-release and the package database, dpkg's, apk's or
+# rpm's, and needs no root: the daily job runs it as nobody.
 #
 # Where to send the report, and the machine's token, it reads as curl's configuration on its
 # descriptor 3, so that the token is never on a command line, where any user reads it with ps.
@@ -25,6 +25,26 @@ report() {
 	if [ -r /lib/apk/db/installed ]; then
 		echo '[apk]'
 		grep -E '^([PVAo]:|$)' /lib/apk/db/installed
+	fi
+	if command -v rpm >/dev/null 2>&1; then
+		echo '[rpm]'
+		rpm -qa --qf '%{NAME}\t%|EPOCH?{%{EPOCH}}:{}|\t%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n'
+		# The scanner matches no RPM package an SBOM names: it reads rpm's own database, as
+		# it would in an image, which the server builds of it.  It is sent compressed where
+		# gzip is installed, as it is but in the smallest container images.
+		for db in /var/lib/rpm/rpmdb.sqlite /var/lib/rpm/Packages /var/lib/rpm/Packages.db \
+			/usr/lib/sysimage/rpm/rpmdb.sqlite /usr/lib/sysimage/rpm/Packages.db; do
+			if [ -f "$db" ] && [ -r "$db" ]; then
+				if command -v gzip >/dev/null 2>&1; then
+					echo "[rpmdb $db]"
+					gzip -c "$db" | base64
+				else
+					echo "[rpmdb $db plain]"
+					base64 <"$db"
+				fi
+				break
+			fi
+		done
 	fi
 }
 

@@ -6,7 +6,7 @@
 </div>
 <p class="page-intro">A virtual machine or a server reports the packages installed on it, and is checked from them as a branch is:
 on its period, against the advisories, the articles and the exploitation catalog, its targets notified.
-Add the machine here, then run the command it gives on the machine.  Debian, Ubuntu and Alpine are checked.</p>
+Add the machine here, then run the command it gives on the machine.  Debian, Ubuntu, Alpine, Wolfi, Chainguard, Rocky Linux, AlmaLinux, Red Hat Enterprise Linux, CentOS and openSUSE Leap are checked.</p>
 <div class="wrap inset scrolls wide"><table class="grid machines">
 <thead><tr><th>Machine</th><th>Project</th><th>System</th><th>Last report</th><th>Findings</th><th class="action"></th></tr></thead>
 <tbody>
@@ -57,7 +57,7 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   <p id="command-warning" class="warning inline" role="alert" hidden></p>
   <section class="machine-command">
     <h3>Report once</h3>
-    <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg or apk lists, and needs nothing installed but curl.</p>
+    <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg, apk or rpm lists, with rpm's database, and needs nothing installed but curl.</p>
     <div class="code"><pre><code id="command-once"></code></pre></div>
     <h3>Report now and every day</h3>
     <p>As root, it also installs the reporter it runs in <code>/usr/local/lib/saarbar</code>, the token in <code>/etc/saarbar</code>, which root alone reads, and a job in <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that runs the reporter as <code>nobody</code> every day.  Deleting the job stops it.</p>

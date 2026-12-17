@@ -39,6 +39,15 @@ func (r Report) SBOM() ([]byte, error) {
 	if pretty := r.OS["PRETTY_NAME"]; pretty != "" {
 		system.Properties = append(system.Properties, sbom.Property{Name: "saarbar:pretty-name", Value: pretty})
 	}
+	if as := r.MatchedAs(); as != "" {
+		system.Properties = append(system.Properties, sbom.Property{Name: "saarbar:matched-as", Value: as})
+	}
+	// An RPM machine is scanned from rpm's database: its digest makes another SBOM, and so
+	// another check, whenever the database changes.
+	if r.Database != nil {
+		system.Properties = append(system.Properties, sbom.Property{Name: "saarbar:package-database",
+			Value: r.Database.Path + " sha256:" + r.Database.Digest})
+	}
 	doc.Metadata.Component = system
 
 	// A source package builds several binary packages, libssl3 and openssl from openssl,
@@ -72,9 +81,21 @@ func (r Report) SBOM() ([]byte, error) {
 
 // purl is the package URL of a source package of the distribution, its release in the
 // distro qualifier as SBOM generators write it: pkg:deb/debian/openssl@3.0.11-1?distro=debian-12.
+// An rpm version's epoch is a qualifier of its own, as the purl specification has it, and a
+// rolling distribution names no release.
 func (d Distro) purl(name, version string) string {
-	return "pkg:" + d.Type + "/" + d.Namespace + "/" + escape(name) + "@" + escape(version) +
-		"?distro=" + url.QueryEscape(d.Namespace+"-"+d.Release)
+	var qualifiers []string
+	if epoch, rest, ok := strings.Cut(version, ":"); ok && d.Type == "rpm" {
+		qualifiers, version = append(qualifiers, "epoch="+url.QueryEscape(epoch)), rest
+	}
+	if d.Release != "" {
+		qualifiers = append(qualifiers, "distro="+url.QueryEscape(d.Namespace+"-"+d.Release))
+	}
+	purl := "pkg:" + d.Type + "/" + d.Namespace + "/" + escape(name) + "@" + escape(version)
+	if len(qualifiers) > 0 {
+		purl += "?" + strings.Join(qualifiers, "&")
+	}
+	return purl
 }
 
 // escape percent-encodes a purl segment.

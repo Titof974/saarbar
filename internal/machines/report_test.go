@@ -113,6 +113,13 @@ func TestTheDistributionsReleases(t *testing.T) {
 		{"ubuntu", "22.04", "pkg:deb/ubuntu/openssl@1.0?distro=ubuntu-22.04"},
 		{"alpine", "3.18.4", "pkg:apk/alpine/openssl@1.0?distro=alpine-3.18"},
 		{"alpine", "3.20", "pkg:apk/alpine/openssl@1.0?distro=alpine-3.20"},
+		{"wolfi", "20230201", "pkg:apk/wolfi/openssl@1.0"},
+		{"chainguard", "", "pkg:apk/chainguard/openssl@1.0"},
+		{"rocky", "9.0", "pkg:rpm/rocky/openssl@1.0?distro=rocky-9"},
+		{"almalinux", "8.6", "pkg:rpm/almalinux/openssl@1.0?distro=almalinux-8"},
+		{"rhel", "9.4", "pkg:rpm/redhat/openssl@1.0?distro=redhat-9"},
+		{"centos", "7", "pkg:rpm/centos/openssl@1.0?distro=centos-7"},
+		{"opensuse-leap", "15.5", "pkg:rpm/opensuse/openssl@1.0?distro=opensuse-15.5"},
 	} {
 		r := Report{OS: map[string]string{"ID": c.id, "VERSION_ID": c.version}}
 		d, err := r.distro()
@@ -174,7 +181,7 @@ func TestWhatIsNoReportOrCannotBeChecked(t *testing.T) {
 		"empty":            {"", "not a machine report"},
 		"no os-release":    {Header + dpkg, "names no operating system"},
 		"a derivative":     {Header + "\n[os-release]\nID=linuxmint\nPRETTY_NAME=\"Linux Mint 21.2\"" + dpkg, "this machine runs Linux Mint 21.2"},
-		"rpm":              {Header + "\n[os-release]\nID=fedora\nNAME=Fedora" + dpkg, "Debian, Ubuntu and Alpine"},
+		"fedora":           {Header + "\n[os-release]\nID=fedora\nNAME=Fedora" + dpkg, "this server checks the packages of " + Checked},
 		"testing":          {Header + "\n[os-release]\nID=debian\nPRETTY_NAME=\"Debian GNU/Linux trixie/sid\"" + dpkg, "names no release"},
 		"no package":       {Header + "\n[os-release]\nID=debian\nVERSION_ID=12\n[dpkg]\n", "lists no package"},
 		"a line too long":  {Header + "\n" + strings.Repeat("x", 2<<20), "reading the report"},

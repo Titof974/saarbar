@@ -112,9 +112,7 @@ func (s *Server) handlePutSBOM(w http.ResponseWriter, r *http.Request) {
 // putSBOM records the SBOM a subject is checked from, uploaded or written from a machine's
 // report, and answers it as recorded, without its body.
 func (s *Server) putSBOM(b store.Branch, body []byte, doc sbom.Document, by string) (store.SBOM, error) {
-	stored := store.SBOM{Format: doc.Format, SpecVersion: doc.SpecVersion, Name: doc.Name,
-		Version: doc.Version, Components: doc.Components, Identified: doc.Identified,
-		Digest: store.Digest(body), UploadedAt: store.Now(), UploadedBy: by, Body: body}
+	stored := storedSBOM(body, doc, by)
 	if err := s.Store.PutSBOM(b.ID, stored); err != nil {
 		return store.SBOM{}, err
 	}
@@ -122,6 +120,13 @@ func (s *Server) putSBOM(b store.Branch, body []byte, doc sbom.Document, by stri
 		"components", doc.Components, "identified", doc.Identified, "by", by)
 	stored.Body = nil
 	return stored, nil
+}
+
+// storedSBOM is an SBOM as it is kept, received now from whoever is named.
+func storedSBOM(body []byte, doc sbom.Document, by string) store.SBOM {
+	return store.SBOM{Format: doc.Format, SpecVersion: doc.SpecVersion, Name: doc.Name,
+		Version: doc.Version, Components: doc.Components, Identified: doc.Identified,
+		Digest: store.Digest(body), UploadedAt: store.Now(), UploadedBy: by, Body: body}
 }
 
 // recheck checks an SBOM subject after what it is checked from changed, and answers with

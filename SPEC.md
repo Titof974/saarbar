@@ -2415,9 +2415,11 @@ its standard input, from the shell's own `printf`, so that no command line holds
 user of the machine reads it with `ps`.
 
 The first command reads the machine's script and runs it, as any user: the script runs its
-reporter once, which sends what `/etc/os-release` says and what dpkg or apk lists as
+reporter once, which sends what `/etc/os-release` says and what dpkg, apk or rpm lists as
 installed, in plain text, and prints what the server answered, failing when it refused.  It
-needs nothing on the machine but `curl` and what a minimal Debian, Ubuntu or Alpine has.  The
+needs nothing on the machine but `curl` and what a minimal install of a distribution checked
+has; an RPM machine also sends rpm's database, compressed with `gzip` where it is installed,
+in base64.  The
 script runs nothing before its last line is read, so that a download cut short runs nothing.
 The second, as root, installs the reporter instead, which holds nothing of the machine's own:
 
@@ -2445,24 +2447,39 @@ machine's token alone, on either listener, compared by its hash: no other creden
 them, and an unknown machine and a wrong token are both answered 401, so that a caller learns
 nothing of which machines exist.  The script is served with `curl`'s configuration written in,
 the token with it, every value quoted for `curl` and then for the shell, under
-`Cache-Control: no-store`.  The report, at most 16 MiB, is read
+`Cache-Control: no-store`.  The report, at most 64 MiB, is read
 for:
 
-- the distribution, by `ID` and `VERSION_ID`: Debian, Ubuntu or Alpine.  Any other, a
+- the distribution, by `ID` and `VERSION_ID`: Debian, Ubuntu, Alpine, Wolfi, Chainguard,
+  Rocky Linux, AlmaLinux, Red Hat Enterprise Linux, CentOS or openSUSE Leap.  Any other, a
   derivative such as Linux Mint included, and a release that names no version, as Debian
   testing, is refused with 422 saying so, since the advisories are kept by distribution and
-  release.  An RPM distribution is not offered: the scanner matches no `pkg:rpm` package of an
-  SBOM;
-- its packages: dpkg's, a package removed with its configuration kept left out, or apk's;
+  release.  SUSE Linux Enterprise is refused too: the scanner names its packages' ecosystem
+  in a form none of SUSE's advisories match.  CentOS is the one derivative checked: OSV keeps
+  no advisories of its own for it, and its packages are those of Red Hat Enterprise Linux of
+  the same major release, whose advisories it is matched against.  The SBOM says so in a
+  `saarbar:matched-as` property, and so does the answer the script prints;
+- its packages: dpkg's, a package removed with its configuration kept left out, apk's, or
+  rpm's, a key rpm imported left out;
+- for an RPM distribution, rpm's database, sent from where rpm keeps it,
+  `/var/lib/rpm/rpmdb.sqlite`, `Packages` or `Packages.db`, or the same in
+  `/usr/lib/sysimage/rpm`, any other path refused, at most 1 GiB once unpacked.  The scanner
+  matches no `pkg:rpm` package an SBOM names, but reads rpm's database in an image as it does
+  any distribution's: the server keeps the database, compressed, with the SBOM written from
+  the same report, and scans the machine from a one-layer image of it and of its os-release,
+  `ID=rhel` for CentOS.  An SBOM uploaded in the report's place since is scanned as any.  An
+  RPM machine whose report holds no database is refused with 422;
 - each source package once, at its source version, with the binary packages built from it,
   since the distributions' advisories name the source: `libssl3` and `openssl` are
   `pkg:deb/debian/openssl@3.0.11-1~deb12u2?distro=debian-12`.  Debian's release is its major
-  version, Alpine's its major and minor, Ubuntu's as it is, which is how the scanner reads
-  them.
+  version, Alpine's its major and minor, Ubuntu's and openSUSE's as they are, the RPM
+  distributions' their major version, which is how the scanner reads them.  Wolfi and
+  Chainguard are rolling, and their purls name no release.  An rpm version's epoch is the
+  purl's `epoch` qualifier.
 
 The server writes that as a CycloneDX 1.6 SBOM describing the operating system, with the
-machine's host name, records it as the subject's SBOM, uploaded by `machine <hostname>`, and
-checks it, waiting as an upload does.  The SBOM holds no time, so a machine reporting the
+machine's host name, and the digest of rpm's database it was sent with, records it as the
+subject's SBOM, uploaded by `machine <hostname>`, and checks it, waiting as an upload does.  The SBOM holds no time, so a machine reporting the
 same packages writes the same SBOM, which its checks record as the same revision.  The answer
 is an upload's; asked with `Accept: text/plain`, as the script asks, it is what the script
 prints: how many packages of which system, what the check found by severity, and the
