@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -140,6 +141,14 @@ func TestTheWatcherFollowsTheTagsAndPullsTheImage(t *testing.T) {
 	}
 
 	b, _ := s.FindBranch("app", "1.1")
+	// What the tag pointed to before goes once another image is pulled for it.
+	before := filepath.Join(w.Dir, strconv.FormatInt(b.ID, 10), "before.tar")
+	if err := os.MkdirAll(filepath.Dir(before), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(before, []byte("an image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	pulled, err := w.Pull(context.Background(), b)
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +158,9 @@ func TestTheWatcherFollowsTheTagsAndPullsTheImage(t *testing.T) {
 	}
 	if _, err := os.Stat(pulled.Archive); err != nil {
 		t.Errorf("the archive: %v", err)
+	}
+	if _, err := os.Stat(before); !os.IsNotExist(err) {
+		t.Errorf("the image the tag pointed to before stayed: %v", err)
 	}
 	// Pulled again while the tag points to the same image, the archive is the one kept.
 	again, err := w.Pull(context.Background(), b)
