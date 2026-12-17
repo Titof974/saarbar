@@ -20,6 +20,10 @@ import (
 // DefaultPeriod is how often the registries' tags are read.
 const DefaultPeriod = 15 * time.Minute
 
+// DefaultListTimeout is how long the reading of one image's tags may take: a registry that
+// answers slowly, or gives page after page, holds up the watches read after it no longer.
+const DefaultListTimeout = time.Minute
+
 // MaxSize is the most an image's blobs may weigh, compressed, for the server to pull it.
 const MaxSize int64 = 8 << 30
 
@@ -28,6 +32,8 @@ type Watcher struct {
 	Store    *store.Store
 	Registry *registry.Client
 	Period   time.Duration
+	// ListTimeout bounds the reading of one image's tags; zero is DefaultListTimeout.
+	ListTimeout time.Duration
 	// Dir holds the images pulled, one per branch, kept while its digest is the one its tag
 	// points to.
 	Dir string
@@ -65,11 +71,23 @@ func (w *Watcher) ListAll(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if _, _, err := w.List(ctx, watch); err != nil {
+		if err := w.listWithin(ctx, watch); err != nil {
 			return err
 		}
 	}
 	return w.prune()
+}
+
+// listWithin is List, given up on after ListTimeout, which the watch then records.
+func (w *Watcher) listWithin(ctx context.Context, watch store.ImageWatch) error {
+	timeout := w.ListTimeout
+	if timeout <= 0 {
+		timeout = DefaultListTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	_, _, err := w.List(ctx, watch)
+	return err
 }
 
 // List reads the tags of one image watched, and gives the watch a branch per tag it follows,
