@@ -239,6 +239,21 @@
       prefilter: watch.elements.prefilter.checked, budget_articles: n("budget_articles"), budget_tokens: n("budget_tokens"),
       rate_per_minute: n("rate_per_minute")});
   });
+  // How the articles are cleaned up, and cleaning them up now, which takes articles away.
+  const cleanup = field("article-cleanup");
+  cleanup?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const n = (input) => Number(cleanup.elements[input].value || 0);
+    send(cleanup.querySelector("button[type=submit]"), "PUT", "/v1/settings/articles/cleanup",
+      {keep_days: n("keep_days"), keep_articles: n("keep_articles"), keep_mb: n("keep_mb")});
+  });
+  const cleanNow = field("clean-up-now");
+  cleanNow?.addEventListener("click", async () => {
+    if (await confirmAction({title: "Clean the articles up now?", action: "Clean up",
+      detail: "The articles past the saved bounds are taken away for good."})) {
+      send(cleanNow, "POST", "/v1/articles/cleanup");
+    }
+  });
   // Matching new inventories against the articles already read, and reconciling them now.
   const retrospective = field("retrospective");
   retrospective?.addEventListener("submit", (e) => {

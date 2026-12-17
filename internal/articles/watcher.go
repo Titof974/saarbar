@@ -172,6 +172,9 @@ func (w *Watcher) Poll(ctx context.Context) error {
 			failures = append(failures, fmt.Errorf("engine %s: %w", e.Name, err))
 		}
 	}
+	if err := w.cleanUp(); err != nil {
+		failures = append(failures, fmt.Errorf("cleaning the articles up: %w", err))
+	}
 	if err := w.group(); err != nil {
 		failures = append(failures, fmt.Errorf("grouping the articles into families: %w", err))
 	}
@@ -232,6 +235,10 @@ func (w *Watcher) ingest(ctx context.Context, src Source, items []Item, m mentio
 		id, state, _, seen, err := w.Store.ArticleState(src.Name, item.GUID)
 		if err != nil {
 			return ids, err
+		}
+		if state == store.ArticlePruned {
+			// A cleanup took it away: listed still, it is not recorded again.
+			continue
 		}
 		if seen && state != store.ArticlePending {
 			ids = append(ids, id)

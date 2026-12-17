@@ -8,12 +8,18 @@ import (
 )
 
 // ArticleState returns the state of an article already seen and how many times a model
-// was asked to read it.  It reports false for an article never seen.
+// was asked to read it.  It reports false for an article never seen, and ArticlePruned,
+// with no id, for one a cleanup took away.
 func (s *Store) ArticleState(source, guid string) (id int64, state string, attempts int, seen bool, err error) {
 	err = s.db.QueryRow(`SELECT id, state, attempts FROM article WHERE source = ? AND guid = ?`,
 		source, guid).Scan(&id, &state, &attempts)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, "", 0, false, nil
+		var pruned int
+		err = s.db.QueryRow(`SELECT count(*) FROM article_pruned WHERE source = ? AND guid = ?`, source, guid).Scan(&pruned)
+		if err != nil || pruned == 0 {
+			return 0, "", 0, false, err
+		}
+		return 0, ArticlePruned, 0, true, nil
 	}
 	return id, state, attempts, err == nil, err
 }

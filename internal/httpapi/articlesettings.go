@@ -197,6 +197,8 @@ type articleSettingsView struct {
 	// reads apart from those the model reads.
 	Templates    []articles.Template
 	SourceGroups []sourceGroup
+	// LibrarySize is the room the articles take, in words.
+	LibrarySize string
 }
 
 // knownTemplate reports whether this binary has the template a source names, for the page.
@@ -261,7 +263,8 @@ func (s *Server) articleSettings() (*articleSettingsView, error) {
 		return nil, err
 	}
 	view := &articleSettingsView{Overview: overview, Drift: s.ArticleWatch.Drift, Quality: assessed.Sources,
-		Templates: articles.Templates(), SourceGroups: sourceGroups(overview.Sources, len(overview.Engines) > 0)}
+		Templates: articles.Templates(), SourceGroups: sourceGroups(overview.Sources, len(overview.Engines) > 0),
+		LibrarySize: megabytes(overview.Library.Bytes)}
 	if view.Retrospective, err = s.retrospectiveSettings(); err != nil {
 		return nil, err
 	}
