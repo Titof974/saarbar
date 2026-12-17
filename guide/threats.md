@@ -220,6 +220,13 @@ the sources are read, the prefilter, and a bound on what the model reads per rea
 keeping a burst of news from holding the GPU for hours.  A change applies from the next
 reading, and a source added or resumed is read at once, without a restart.
 
+Its **cleanup** keeps the library within bounds: the articles older than a number of days,
+the oldest past a number of articles, and the oldest past a size in megabytes are taken away
+after each reading.  An empty bound is none.  An article still to be read, matched to one of
+your branches, found by a research campaign, or seen in the last week always stays, and one
+taken away is not read again when its feed still lists it.  **Clean up now** applies the
+saved bounds at once and gives the room back to the disk.
+
 A server started with an `articles` section in its configuration takes it into the settings
 once, the first time it names a source; from then on the settings page rules, and where the
 section later differs the log and the page say so:

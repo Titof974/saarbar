@@ -484,7 +484,12 @@ or the period differs, the log and the settings page say so, the settings applyi
 
 `GET /v1/settings/articles` answers the settings and every source with its last reading.
 `PUT /v1/settings/articles` sets the period, as a duration, the prefilter, the budget and
-the rate, `rate_per_minute`.
+the rate, `rate_per_minute`.  The settings also answer the cleanup, under `cleanup`, and
+how many articles are kept and the bytes they take, under `library`.
+`PUT /v1/settings/articles/cleanup` sets the cleanup, `keep_days`, `keep_articles` and
+`keep_mb`, from 0, no bound, to 3650 days, 100,000,000 articles and 1,000,000 MB, answering
+the settings; `POST /v1/articles/cleanup` cleans up now and answers how many articles it
+took away, `removed`, and the `library` left.  Both are an admin's.
 `POST /v1/settings/articles/sources` adds a source, `name`, `url` and `template`, answering
 201, 400 for a name, an address or a template refused and 409 for a name already kept;
 `PATCH` and `DELETE /v1/settings/articles/sources/{name}` change one, by its `url`,
@@ -644,6 +649,16 @@ advisory watch later reports the vulnerability for that package, its message nam
 article that reported it first.  When a database
 records the vulnerability, the advisory watch and the next check report it as they report
 any other.  Articles and their matches are dropped after the retention's number of days.
+
+An admin may clean the articles up sooner, on the settings page: past an age in days, past a
+number of articles, and past a size in megabytes that the tables of the articles and their
+indexes take, each 0 for no bound.  After each reading, the articles past a bound are taken
+away, the oldest first, until every bound is met or none is left that may go: an article
+still to be read, matched to a branch, found by a research campaign, or seen in the last
+seven days stays whatever the bounds.  Of an article taken away only its source and guid
+are kept, so that a feed listing it still does not have it recorded, and read, again.  The
+room freed goes to the articles read next; cleaning up now, from the settings page, also
+gives it back to the disk.
 
 An article is read once, but what it reports goes on being matched.  The packages an article
 read as reporting a vulnerability names are indexed, one row a package and range, when it

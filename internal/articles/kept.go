@@ -55,6 +55,10 @@ type Overview struct {
 	Sources []store.ArticleSource `json:"sources"`
 	// Engines are the other servers whose article feed is taken, their tokens never given.
 	Engines []store.ArticleEngine `json:"engines"`
+	// Cleanup is how the articles are cleaned up, and Library how many are kept and the
+	// room they take.
+	Cleanup store.ArticleCleanup `json:"cleanup"`
+	Library store.ArticleLibrary `json:"library"`
 }
 
 // SettingsInput is a change of how the watch reads: Period as a duration ("30m"),
@@ -119,11 +123,19 @@ func (k Kept) Overview() (Overview, error) {
 		return Overview{}, err
 	}
 	engines, err := k.Store.ArticleEngines()
+	if err != nil {
+		return Overview{}, err
+	}
 	if engines == nil {
 		engines = []store.ArticleEngine{}
 	}
+	cleanup, err := k.Store.ArticleCleanupKept()
+	if err != nil {
+		return Overview{}, err
+	}
+	library, err := k.Store.ArticleLibrarySize()
 	return Overview{Settings: settings, Period: (time.Duration(settings.PeriodS) * time.Second).String(),
-		Sources: sources, Engines: engines}, err
+		Sources: sources, Engines: engines, Cleanup: cleanup, Library: library}, err
 }
 
 // settings are how the watch reads: as kept, or, never kept, the defaults: every half hour,

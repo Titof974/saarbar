@@ -39,6 +39,8 @@ type ArticleKeeper interface {
 	AddEngine(ctx context.Context, in articles.EngineInput, by string) error
 	ChangeEngine(ctx context.Context, name string, in articles.EngineInput, by string) error
 	RemoveEngine(name string) error
+	SetCleanup(in articles.CleanupInput, by string) error
+	CleanUp() (int, error)
 }
 
 // ArticlesAnswer is what the article watch read and matched.

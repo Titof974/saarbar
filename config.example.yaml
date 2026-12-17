@@ -161,7 +161,8 @@ smtp:
 #   bot_token_file: /run/secrets/saarbar_telegram_bot
 
 # A check is dropped once it is both past keep_days and beyond the most recent
-# keep_checks of its branch.
+# keep_checks of its branch.  Articles and their matches are dropped past keep_days too;
+# the settings page's articles tab may clean the articles up sooner, by age, number or size.
 retention:
   keep_checks: 200
   keep_days: 365

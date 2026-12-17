@@ -292,6 +292,9 @@ const (
 	ArticleExtracted = "extracted"
 	// ArticleFailed is an article the model could not read in as many attempts as allowed.
 	ArticleFailed = "failed"
+	// ArticlePruned is an article a cleanup took away, of which only its source and guid
+	// are kept, so that it is not recorded again.
+	ArticlePruned = "pruned"
 )
 
 // Article is a security article of a source, and what a model extracted from it.

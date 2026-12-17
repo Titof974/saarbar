@@ -123,6 +123,18 @@ provider with one, such as <code>nomic-embed-text</code>, turns search by meanin
 <p class="muted inset">An empty bound is none.  Past a bound, the rest waits, pending, for the next reading.  The request
 rate spaces the articles out, for a provider that refuses past a few a minute, as a free model's does.  The model that
 reads them is the one reading articles uses, above.</p>
+<h3 class="sub-title">Cleanup <span class="muted">the articles past these bounds are taken away after each reading</span></h3>
+<form id="article-cleanup" class="form-inline article-watch">
+  <label>keep <input name="keep_days" type="number" min="0" max="3650" step="1" value="{{if .Cleanup.KeepDays}}{{.Cleanup.KeepDays}}{{end}}" placeholder="any" aria-label="days an article is kept"> days</label>
+  <label>at most <input name="keep_articles" type="number" min="0" step="1" value="{{if .Cleanup.KeepArticles}}{{.Cleanup.KeepArticles}}{{end}}" placeholder="any" aria-label="articles kept"> articles</label>
+  <label>and <input name="keep_mb" type="number" min="0" step="1" value="{{if .Cleanup.KeepMB}}{{.Cleanup.KeepMB}}{{end}}" placeholder="any" aria-label="megabytes the articles take"> MB</label>
+  <button type="submit" class="btn">save</button>
+  <button type="button" id="clean-up-now" class="btn"{{if not .Cleanup.On}} disabled title="set a bound first"{{end}}>clean up now</button>
+</form>
+<p class="muted inset">{{.Library.Articles}} article{{if ne .Library.Articles 1}}s{{end}} kept, taking {{.LibrarySize}}.  An empty
+bound is none; the oldest go first.  An article still to be read, matched to a branch, found by a research campaign, or
+seen in the last 7 days stays whatever the bounds.  Of one taken away only its source and guid are kept, so that its feed
+does not have it read again.  Cleaning up now also gives the room back to the disk.</p>
 {{with .Retrospective}}
 <h3 class="sub-title">Historical intelligence <span class="muted">each check matched against the articles already read, no model asked</span></h3>
 <form id="retrospective" class="form-inline article-watch">
