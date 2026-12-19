@@ -1693,7 +1693,8 @@ it exploited and its EPSS score.
 of the 50 records most recently modified, newest first, each entry identified and linked by
 its OSV record's address, titled by its identifier, or `Unnamed vulnerability` when its
 articles give none, and the packages it affects, categorised by its severity, summarised by
-its summary, and linking to its articles.
+its summary, and linking to its articles.  Its links are built on `public.url`, else on
+`-base-url`, and only where neither is set on the host the request names.
 
 Opened to anyone by `articles.public_report`, the OSV records and the Atom feed are made for
 visitors once and kept five minutes, as the public weekly report is, so that the requests of

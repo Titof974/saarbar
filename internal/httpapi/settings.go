@@ -249,7 +249,7 @@ func (s *Server) handleSettingsDashboard(w http.ResponseWriter, r *http.Request)
 	if !s.adminOnly(w, r) {
 		return
 	}
-	view := settingsView{pageHead: s.pageHead(), Origin: origin(r), SetsOutgoing: callerOf(r).owner,
+	view := settingsView{pageHead: s.pageHead(), Origin: s.pageOrigin(r), SetsOutgoing: callerOf(r).owner,
 		Connect: s.connectView(r), Tools: s.MCPTools}
 	articles, err := s.articleSettings()
 	if err != nil {

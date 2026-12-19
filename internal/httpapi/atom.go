@@ -54,7 +54,7 @@ func (s *Server) handleAtomFeed(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	base := origin(r)
+	base := s.feedAddress(r)
 	feed := atomFeed{ID: base + "/v1/feed/atom", Title: "Vulnerabilities the articles report",
 		Updated: "1970-01-01T00:00:00Z", Author: atomAuthor{Name: "saarbar"},
 		Links: []atomLink{{Rel: "self", Type: "application/atom+xml", Href: base + "/v1/feed/atom"}}}
@@ -79,6 +79,17 @@ func (s *Server) handleAtomFeed(w http.ResponseWriter, r *http.Request) {
 	if err := enc.Encode(feed); err != nil {
 		s.Log.Warn("atom feed", "error", err)
 	}
+}
+
+// feedAddress is what a feed's links are built on: the address the configuration gives the
+// server, the public one or else the one the notifications link to.  A feed is kept by what
+// reads it, and by any cache between, so the host a request claims, which anyone may choose,
+// serves only where the configuration names none.
+func (s *Server) feedAddress(r *http.Request) string {
+	if s.Public == nil && s.Notifier != nil && s.Notifier.BaseURL != "" {
+		return strings.TrimRight(s.Notifier.BaseURL, "/")
+	}
+	return s.machineAddress(r)
 }
 
 // atomTitle names an entry: its identifier, or what it is known by when it has none, and

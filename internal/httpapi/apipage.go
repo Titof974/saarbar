@@ -174,7 +174,7 @@ type connectView struct {
 }
 
 func (s *Server) connectView(r *http.Request) connectView {
-	return connectView{Origin: origin(r), SignedIn: via(r) == viaSession, Open: s.Token == ""}
+	return connectView{Origin: s.pageOrigin(r), SignedIn: via(r) == viaSession, Open: s.Token == ""}
 }
 
 // handleAPIDashboard is the API page: the routes, the MCP server and the skills, with how
@@ -185,8 +185,18 @@ func (s *Server) handleAPIDashboard(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	s.render(w, r, "api.html", apiView{Origin: origin(r), Connect: s.connectView(r),
+	s.render(w, r, "api.html", apiView{Origin: s.pageOrigin(r), Connect: s.connectView(r),
 		Groups: apiRoutes, Tools: s.MCPTools, Skills: skills, pageHead: s.pageHead()})
+}
+
+// pageOrigin is the address a page's commands name: the public one for someone signed in,
+// who can only be there, and otherwise the one the request reached, which on the main
+// listener is where its token is meant to be used.
+func (s *Server) pageOrigin(r *http.Request) string {
+	if via(r) == viaSession {
+		return s.machineAddress(r)
+	}
+	return origin(r)
 }
 
 // origin is the address the request reached, as well as the server can tell: behind a
