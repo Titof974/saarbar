@@ -151,7 +151,8 @@ articles:
   browser: http://browser:8099
 ```
 
-It publishes no port, refuses the addresses of its own network for whatever a page leads
+It publishes no port, so that only what shares its network can ask it for a page, with no
+token: keep that network to Saarbar's own containers.  It refuses the addresses of its own network for whatever a page leads
 it to, and reads one page at a time.  Its own network is all it knows of: to refuse the
 public address of the host it runs on too, which a page could otherwise reach, name it in
 `BROWSER_REFUSE` in the service's environment, with any other network, comma-separated.  Its image is about 1.5 GB.  These sites turn

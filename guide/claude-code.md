@@ -46,6 +46,9 @@ Any other MCP client takes the address and the header `Authorization: Bearer <to
 - **The token** starts `sbr_`, is shown once, and only its hash is kept.  The page lists a
   person's tokens with when each was last used, and revokes one at once.  A token makes no
   other, and a person removed from the users loses theirs.  One person holds at most 20.
+- **An integration** may be let in on `POST /mcp` too, and then names among its `routes`
+  those its tools call as well, `GET /v1/threats` for `threats` say: a tool whose route is
+  missing answers 401, though the agent is connected.
 - **On the API too**: a personal token is accepted in the `Authorization` header by every
   route, on the main listener and the public one, as its person.
 - A server on a loopback address that asks for no token takes the address alone:
