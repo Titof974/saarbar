@@ -5,7 +5,6 @@ import (
 	"encoding/xml"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 )
 
@@ -50,20 +49,16 @@ type atomCategory struct {
 // recently found first, for a feed reader or a chat's integration: GET /v1/feed/atom.  Each
 // links to its OSV record and to its articles.
 func (s *Server) handleAtomFeed(w http.ResponseWriter, r *http.Request) {
-	records, err := s.osvRecords()
+	from, err := s.feedFor(r)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	slices.SortStableFunc(records, func(a, b OSV) int {
-		return cmp.Or(cmp.Compare(b.Modified, a.Modified), cmp.Compare(a.ID, b.ID))
-	})
-	records = records[:min(len(records), atomEntries)]
 	base := origin(r)
 	feed := atomFeed{ID: base + "/v1/feed/atom", Title: "Vulnerabilities the articles report",
 		Updated: "1970-01-01T00:00:00Z", Author: atomAuthor{Name: "saarbar"},
 		Links: []atomLink{{Rel: "self", Type: "application/atom+xml", Href: base + "/v1/feed/atom"}}}
-	for _, o := range records {
+	for _, o := range from.newest {
 		feed.Updated = max(feed.Updated, o.Modified)
 		record := base + "/v1/feed/osv/" + url.PathEscape(o.ID)
 		e := atomEntry{ID: record, Title: atomTitle(o), Updated: o.Modified, Published: o.Published,

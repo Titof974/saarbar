@@ -97,6 +97,8 @@ type Server struct {
 	// publicReports keeps a visitor's reports a while, so that the public does not have one
 	// built for each request.
 	publicReports reportCache
+	// publicFeed keeps, for the same reason, the records the open feeds give a visitor.
+	publicFeed feedCache
 	// Gravatar fetches a project's icon from an address, nil where it is not fetched.
 	Gravatar GravatarFetcher
 	// Embeddings searches by meaning, nil when no embedding model is configured.

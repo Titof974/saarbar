@@ -8,6 +8,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 - Tests pin who is refused: a project's reader who disables or enables a branch or changes its VEX document, anyone but an admin reading the connectors, anyone who may add no branch listing the organization, and a user whose last role was taken back, who is let in and sees nothing until an admin removes them.
 - The MCP tools on the public address are their caller's whatever the main listener asks for.  With `auth.token` unset, a main listener on a loopback address beside a public one, every tool called through the public `/mcp` ran as the owner: anyone who could sign in, with no role at all, read every project's findings and had any repository checked.  A server set up that way should be updated at once; one with `auth.token` set was not exposed.  An agent connected by a browser's session is now its person too.
+- With `articles.public_report` on, the Atom feed and the OSV records are made for visitors once and kept five minutes, as the public weekly report is, rather than have every article read again for each request of anyone.  A caller with a session or a token still reads the articles as they stand.
 
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.

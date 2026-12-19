@@ -1,9 +1,7 @@
 package httpapi
 
 import (
-	"archive/zip"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -155,8 +153,16 @@ func osvRange(p store.ArticlePackage) (OSVRange, bool) {
 
 // osvRecords makes a record of every vulnerability the articles kept report.
 func (s *Server) osvRecords() ([]OSV, error) {
-	articles, err := s.Store.Articles(store.ArticleQuery{})
+	articles, err := s.Store.Articles(store.ArticleQuery{Lean: true})
 	if err != nil {
+		return nil, err
+	}
+	// A lean reading leaves out what is known of exploitation, which a record says.
+	all := make([]*store.Article, len(articles))
+	for i := range articles {
+		all[i] = &articles[i]
+	}
+	if err := s.Store.AnnotateArticles(all...); err != nil {
 		return nil, err
 	}
 	groups := joinArticles(articles)
@@ -172,31 +178,19 @@ func (s *Server) osvRecords() ([]OSV, error) {
 // one JSON file per record: GET /v1/feed/osv/all.zip for all of them, and
 // GET /v1/feed/osv/{ecosystem}/all.zip for those affecting a package of one ecosystem.
 func (s *Server) handleOSVArchive(w http.ResponseWriter, r *http.Request) {
-	records, err := s.osvRecords()
+	feed, err := s.feedFor(r)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	if ecosystem := r.PathValue("ecosystem"); ecosystem != "" {
-		records = slices.DeleteFunc(records, func(o OSV) bool {
-			return !slices.ContainsFunc(o.Affected, func(a OSVAffected) bool { return a.Package.Ecosystem == ecosystem })
-		})
+	archive, err := feed.archive(r.PathValue("ecosystem"))
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="all.zip"`)
-	z := zip.NewWriter(w)
-	for _, o := range records {
-		f, err := z.Create(o.ID + ".json")
-		if err != nil {
-			s.Log.Warn("osv archive", "error", err)
-			return
-		}
-		if err := json.NewEncoder(f).Encode(o); err != nil {
-			s.Log.Warn("osv archive", "error", err)
-			return
-		}
-	}
-	if err := z.Close(); err != nil {
+	if _, err := w.Write(archive); err != nil {
 		s.Log.Warn("osv archive", "error", err)
 	}
 }
@@ -204,17 +198,15 @@ func (s *Server) handleOSVArchive(w http.ResponseWriter, r *http.Request) {
 // handleOSVRecord answers one record, by its id or any of its aliases:
 // GET /v1/feed/osv/{id}.
 func (s *Server) handleOSVRecord(w http.ResponseWriter, r *http.Request) {
-	records, err := s.osvRecords()
+	feed, err := s.feedFor(r)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	id := strings.TrimSuffix(r.PathValue("id"), ".json")
-	for _, o := range records {
-		if strings.EqualFold(o.ID, id) || slices.ContainsFunc(o.Aliases, func(a string) bool { return strings.EqualFold(a, id) }) {
-			writeJSON(w, http.StatusOK, o)
-			return
-		}
+	o, ok := feed.record(strings.TrimSuffix(r.PathValue("id"), ".json"))
+	if !ok {
+		s.fail(w, http.StatusNotFound, errNoRecord)
+		return
 	}
-	s.fail(w, http.StatusNotFound, errNoRecord)
+	writeJSON(w, http.StatusOK, o)
 }

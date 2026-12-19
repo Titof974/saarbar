@@ -1686,6 +1686,11 @@ its OSV record's address, titled by its identifier, or `Unnamed vulnerability` w
 articles give none, and the packages it affects, categorised by its severity, summarised by
 its summary, and linking to its articles.
 
+Opened to anyone by `articles.public_report`, the OSV records and the Atom feed are made for
+visitors once and kept five minutes, as the public weekly report is, so that the requests of
+no one in particular do not each read every article.  A caller let in by a session or a
+token reads the articles as they stand.
+
 Beside its own model reading the sources, a server takes what other servers' models read:
 its *engines*, each another saarbar named on the settings page by a name, its address and
 the token of an integration it accepts on `GET /v1/feed/articles`, sealed under the secret

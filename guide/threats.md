@@ -179,7 +179,7 @@ The same vulnerabilities come as OSV records, for osv-scanner and the tools that
 unconfirmed, since a model read it in prose.  An integration reading them names those routes.
 `GET /v1/feed/atom` gives the 50 most recently found to a feed reader.  With
 `articles.public_report: true`, the Atom feed and the OSV records open to anyone, as the
-report does.
+report does, and give a visitor what was read up to five minutes before.
 
 To have one server read the articles for several, add it to each of the others as an
 **engine**, on the **settings** page under *the article watch*: a name, its address, and the
