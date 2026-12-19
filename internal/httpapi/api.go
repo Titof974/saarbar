@@ -50,6 +50,8 @@ type Server struct {
 	Channels []notify.Channel
 	// Notifier sends the test a branch's target is sent on request; nil, and none is.
 	Notifier *notify.Notifier
+	// tests bounds the tests sent.
+	tests testLimit
 	// DependencyTrack is the Dependency-Track connector, nil without one.
 	DependencyTrack *dependencytrack.Connector
 	// Metrics are the counters the server updates, which /metrics serves; nil counts

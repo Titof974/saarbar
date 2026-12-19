@@ -1811,6 +1811,14 @@ read at each delivery, so a target on a host no longer allowed is refused as it 
 a Chat webhook's, never answered whole.  A secret signs each body with HMAC-SHA256.
 Redirects are not followed, and an answer other than 2xx fails the delivery.
 
+### Tests of a target
+
+Nobody confirmed that a target wants what it is sent, so the tests sent on request are
+bounded: one a minute to a target, whichever branches notify it, and ten a minute from one
+caller.  Past either, the answer is 429 with `Retry-After`.  Each test is in the audit log,
+kind `notifications`, with who asked for it and whether it went, its target by the label the
+pages show.
+
 ### Incoming webhooks
 
 A forge tells the server what was pushed, at `POST /v1/webhooks/<forge>`: `github`,

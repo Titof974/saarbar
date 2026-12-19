@@ -76,6 +76,8 @@ tab, sends it a short message there and then, to see that it arrives; it is not 
 with what was notified.  `POST /v1/vulns/<repository>/<branch>/notify/test` with the
 target's `{"medium": "slack", "id": 3}` (or `{"medium": "email", "address": "…"}`) does the
 same, answering 409 when the server has no way to send that medium and 502 when sending failed.
+A target is sent one test a minute, and one person may send ten: past that the answer is 429
+and says how long to wait.  Who sent each test is in the audit log.
 
 ## Webhooks
 

@@ -89,6 +89,8 @@ const (
 	AuditRepositories = "repositories"
 	// AuditPersonalToken is a personal token made or revoked.
 	AuditPersonalToken = "personal_token"
+	// AuditNotifications is a test sent to a branch's target on request.
+	AuditNotifications = "notifications"
 )
 
 // AuditEvent is something that happened to who may get in, or to what they may see.

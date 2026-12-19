@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/notify"
@@ -45,9 +48,31 @@ func (s *Server) handleTestTarget(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusNotFound, errors.New("the branch notifies no such target"))
 		return
 	}
+	// A medium the server does not send by sends nothing to bound: it is answered why.
+	_, sends := s.Notifier.Transports[targets[i].Medium]
+	if sends {
+		// One mailbox is one target, whichever branches notify it and however it is written.
+		target := targets[i].Medium + " " + strings.ToLower(targets[i].Address)
+		if wait := s.tests.take(s.who(r), target, time.Now()); wait > 0 {
+			seconds := int(math.Ceil(wait.Seconds()))
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			s.fail(w, http.StatusTooManyRequests, fmt.Errorf(
+				"a target is sent one test a minute, and you may send %d: try again in %d seconds", testsPerCaller, seconds))
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	if err := s.Notifier.SendTest(ctx, b, targets[i], callerOf(r).login); err != nil {
+	err = s.Notifier.SendTest(ctx, b, targets[i], callerOf(r).login)
+	if sends {
+		outcome := "sent"
+		if err != nil {
+			outcome = "could not send"
+		}
+		s.audit(store.AuditNotifications, s.who(r), r, fmt.Sprintf("%s %s/%s's %s target %s a test",
+			outcome, b.Repository, b.Name, targets[i].Medium, notify.Label(targets[i])))
+	}
+	if err != nil {
 		status := http.StatusBadGateway
 		if errors.Is(err, notify.ErrNoTransport) {
 			status = http.StatusConflict
