@@ -1,0 +1,6 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Moves what is pinned by its content.  The browser image's Python packages are chosen by scripts/pin-browser.sh, and osv-scanner's version and commit move together, by hand.",
+  "extends": ["config:recommended", "docker:pinDigests", "helpers:pinGitHubActionDigests"],
+  "ignorePaths": ["browser/requirements.in", "browser/requirements.txt"]
+}

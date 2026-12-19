@@ -29,6 +29,8 @@ make e2e            # the pages in a browser, with Playwright
 make security       # known vulnerabilities and leaked secrets; it reaches the network
 ```
 
+`.github/workflows/checks.yml` runs `make lint`, `make test`, `make security` and CodeQL on a pull request, on `main`, and each week for the advisories that came out since.  `renovate.json` has Renovate, where it is installed, propose the new digest of a base image or an action, and the new version of a module.
+
 To run the same thing by hand, one package at a time:
 
 ```sh
