@@ -442,3 +442,14 @@ func TestEveryToolSaysAllFourHints(t *testing.T) {
 		}
 	}
 }
+
+// The command says what it lacks rather than start: the server's address, or a command line
+// it takes nothing from.
+func TestTheCommandSaysWhatItLacks(t *testing.T) {
+	t.Setenv("SAARBAR_URL", "")
+	for want, args := range map[string][]string{"SAARBAR_URL is not set": nil, "unexpected argument": {"findings"}} {
+		if err := Run(context.Background(), args); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Run(%q) = %v, want %q", args, err, want)
+		}
+	}
+}

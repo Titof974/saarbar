@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -335,13 +336,37 @@ func (s *Server) wrap(mux *http.ServeMux, authenticate func(http.Handler) http.H
 	return logRequests(s.Log, requests, cross.Handler(s.admitIntegrations(mux, inner, authenticate(inner))))
 }
 
-// calls is the API as the MCP endpoint calls it, in-process, with its caller's credential:
-// the main listener's routes and authentication, without the request log, which recorded
-// the call to /mcp already, nor the cross-site check, which a call made here never needs.
+// calls is the API as the MCP endpoint calls it, in-process: the routes both listeners
+// serve, without the request log, which recorded the call to /mcp already, nor the
+// cross-site check, which a call made here never needs.  It authenticates no one itself,
+// since what the main listener lets in, everyone when it has no token, says nothing of who
+// came by the public one: a call is answered as whoever OnBehalfOf says it is for, whom the
+// listener let in, and refused when that is no one.  An integration's token is read again,
+// so that its tools keep to the routes it names.
 func (s *Server) calls() http.Handler {
 	mux := s.routes().ServeMux
 	inner := s.withCaller(mux)
-	return s.admitIntegrations(mux, inner, s.authenticate(inner))
+	return s.admitIntegrations(mux, inner, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, person := viewer(r)
+		if _, admitted := r.Context().Value(admittedKey{}).(admission); !person && !admitted {
+			s.fail(w, http.StatusUnauthorized, errors.New("this call to the API is made for no one"))
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+}
+
+// OnBehalfOf has a call made to the API in-process carry who let the request it answers in:
+// the person, and how they got in, or what admitted it otherwise.  An integration is not
+// carried: its token, sent with the call, lets it in on its own routes alone.
+func OnBehalfOf(call, of *http.Request) *http.Request {
+	ctx := call.Context()
+	for _, key := range []any{viewerKey{}, viaKey{}, admittedKey{}} {
+		if v := of.Context().Value(key); v != nil {
+			ctx = context.WithValue(ctx, key, v)
+		}
+	}
+	return call.WithContext(ctx)
 }
 
 // handleMCP serves the MCP tools over streamable HTTP, to a caller already let in: a

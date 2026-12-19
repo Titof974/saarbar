@@ -200,7 +200,7 @@ func TestTheMCPEndpointCallsTheAPIAsItsCaller(t *testing.T) {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				inner := httptest.NewRequest("GET", "/v1/me", nil)
 				inner.Header.Set("Authorization", r.Header.Get("Authorization"))
-				api.ServeHTTP(w, inner)
+				api.ServeHTTP(w, OnBehalfOf(inner, r))
 			})
 		}}
 	ts := httptest.NewServer(srv.Handler())

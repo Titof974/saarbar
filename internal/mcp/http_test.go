@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -111,6 +113,52 @@ func TestTheServerServesTheToolsOverHTTP(t *testing.T) {
 	}
 	if _, err := connect(ts, "sbr_never-made"); err == nil || !strings.Contains(err.Error(), "Unauthorized") {
 		t.Errorf("an unknown token: %v", err)
+	}
+}
+
+// On the public address, beside a main listener with no token on a loopback one, the tools
+// are still their caller's: they were once the owner's, every project and all.
+func TestThePublicToolsAreTheirCallersWithNoMainToken(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	id, err := s.EnsureRepository(store.Unassigned, "widgets", "git@github.com:acme/widgets.git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddBranch(id, "main", nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.FindBranch("widgets", "main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	complete(t, s, b, "0123456789abcdef", vulnerable...)
+	if _, err := s.AddUser("ana@example.org", "owner@example.org"); err != nil {
+		t.Fatal(err)
+	}
+	api := &httpapi.Server{Store: s, Trigger: noTrigger{}, DefaultPeriod: time.Hour,
+		Owners: []string{"owner@example.org"}, MCP: Handler, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Public: &httpapi.Public{URL: &url.URL{Scheme: "https", Host: "saarbar.example.org"},
+			Proxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}}}
+	public := api.PublicHandler()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Forwarded-For", "198.51.100.7")
+		public.ServeHTTP(w, r)
+	}))
+	t.Cleanup(ts.Close)
+	for login, sees := range map[string]bool{"owner@example.org": true, "ana@example.org": false} {
+		session, err := connect(ts, personal(t, s, login, "sbr_token-for-the-test-of-"+login))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { session.Close() })
+		r, failure := call(t, session, "findings", map[string]string{"repository": "widgets", "branch": "main"})
+		if sees != (failure == "" && len(r.Findings) == 1) {
+			t.Errorf("%s: the findings = %+v %s", login, r, failure)
+		}
 	}
 }
 

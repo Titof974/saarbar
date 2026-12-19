@@ -97,7 +97,9 @@ auth:
 ```
 
 - **Who gets in** is the owners and the users of the **access** page.  The main listener
-  can stay on a loopback address, or take a token for the programs that call it.  The
+  can stay on a loopback address, or take a token for the programs that call it.  With no
+  token it lets in as its owner whoever is on the machine, and no one who comes by the
+  public address, their agents' tools included.  The
   provider has to vouch for the e-mail address, which has to be of an allowed domain:
   `allowed_domains` is required.  With Google, the account must also belong to that domain's
   organization (its `hd` claim), since a personal Google account can be made with any

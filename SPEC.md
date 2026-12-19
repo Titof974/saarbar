@@ -1206,11 +1206,14 @@ goes on and its number is the answer, which is how the caller reads it afterward
 
 The server serves its tools to an MCP client, such as Claude Code or Codex, at `POST /mcp`,
 over streamable HTTP, without sessions: each request is answered on its own, and the tools
-call the API in-process with the request's own credential, so a tool answers what its
-caller sees and records what it does as theirs.  A person connects with a
+call the API in-process as whoever the listener let the request in as, so a tool answers
+what its caller sees and records what it does as theirs.  A person connects with a
 [personal token](#personal-tokens); a server asking for no token, on a loopback address,
-takes none.  The public listener answers a request to it with no credential 401, not with
-the sign-in page.
+takes none.  That holds for its loopback address alone: beside it, the public listener's
+tools are still their caller's, and a call made for no one is refused.  The public listener
+answers a request to it with no credential 401, not with the sign-in page.  An
+[integration](#integrations) let in on `POST /mcp` needs among its routes those its tools
+call too.
 
 `saarbar mcp` serves the same tools over stdin and stdout, for a client that starts its
 servers itself.  It is a client of the API and runs where the MCP client runs; the server's
