@@ -1,0 +1,5 @@
+# Camoufox, the Firefox that sites turning programs away let in, with the Playwright it drives
+# it through.  Pinned: a new release changes the browser a site sees.  The image installs
+# requirements.txt, which scripts/pin-browser.sh makes from this file: every package it
+# brings, at one version, by its hash.
+camoufox==0.5.9

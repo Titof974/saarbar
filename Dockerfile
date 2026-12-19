@@ -1,6 +1,10 @@
 # The builder runs on the machine doing the building, and the compiler is told what to
 # emit, so building for another architecture does not put the toolchain under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+#
+# Each base is named by its digest, so that a tag moved to something else changes nothing
+# here.  It no longer moves to a fix either: take the tag's new digest, which
+# `docker buildx imagetools inspect <image>:<tag>` prints, when the image scan asks for it.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 
 WORKDIR /src
 
@@ -39,15 +43,19 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # 2.7.0 is not taken yet: it no longer looks up an npm package whose lockfile entry has no
 # "resolved" address, which is every package of a lockfile written with npm's
 # omit-lockfile-registry-resolved, so such a repository would lose all its npm findings.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS scanner
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS scanner
 
 ARG OSV_SCANNER_VERSION=v2.5.1
+# The commit the tag names, which the two move together with: a tag moved to another commit
+# fails the build.
+ARG OSV_SCANNER_COMMIT=c84fa4568f2526d0333e9a914ea8a0a5f74ad68b
 ARG TARGETOS
 ARG TARGETARCH
 
 RUN apk add --no-cache git
 WORKDIR /src
-RUN git clone --quiet --depth 1 --branch "$OSV_SCANNER_VERSION" https://github.com/google/osv-scanner .
+RUN git clone --quiet --depth 1 --branch "$OSV_SCANNER_VERSION" https://github.com/google/osv-scanner . \
+ && test "$(git rev-parse HEAD)" = "$OSV_SCANNER_COMMIT"
 RUN --mount=type=cache,target=/root/.cache/go-build \
     go get github.com/klauspost/compress@v1.20.2 go.opentelemetry.io/otel@v1.47.0 \
       go.opentelemetry.io/otel/trace@v1.47.0 golang.org/x/crypto@v0.58.0 \
@@ -56,7 +64,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
  && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags="-s -w" \
       -o /out/osv-scanner ./cmd/osv-scanner
 
-FROM alpine:3.24 AS runtime
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 
 # The tag is rebuilt some time after Alpine fixes a package, so what the base holds is
 # brought up to the repository's own versions here, rather than waiting for the tag.

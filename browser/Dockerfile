@@ -1,6 +1,7 @@
 # The browser service: Camoufox behind a small HTTP server, for Saarbar's article watch to
 # read the sites that turn a plain request away.  See server.py.
-FROM python:3.12-slim-bookworm
+# Its base is named by its digest, as the server's own Dockerfile names its bases and says why.
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 # What Firefox needs to run, and a virtual display for it: a headless browser is easier to
 # tell from a person's.
@@ -11,8 +12,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN useradd --create-home --uid 10002 browser
 WORKDIR /app
+# Every package is held to the hash scripts/pin-browser.sh found for it.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 # The browser and the model of the fingerprints it shows are downloaded once, into the
 # image, by root, which owns where Python keeps the model; the browser goes to a folder the

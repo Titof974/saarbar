@@ -18,6 +18,8 @@ make build          # ./saarbar, with the version stamped from git describe
 
 To run what you built, `config.example.yaml` describes every setting.  Without `auth.token` the server accepts a loopback address alone.  It asks `osv-scanner` for its version when it starts, so the binary must be on `PATH` or named by `scanner_path`.
 
+The images are built from what is pinned by its content, which `cmd/saarbar/pins_test.go` holds them to.  A base image takes a fix by its new digest, which `docker buildx imagetools inspect <image>:<tag>` prints; osv-scanner moves by its version and its commit together; and `scripts/pin-browser.sh` chooses the browser image's Python packages again, with their hashes, from `browser/requirements.in`.
+
 ## Testing
 
 ```sh
