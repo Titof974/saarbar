@@ -58,6 +58,9 @@ func TestParseAddressRefuses(t *testing.T) {
 		{Token, "https://git.example.org/"},
 		{Token, "https://git.example.org/acme/widgets?x=1"},
 		{Password, "https://git.example.org/acme widgets"},
+		{Token, "https://169.254.169.254/acme/widgets"},
+		{SSH, "ssh://git@[fe80::1]/acme/widgets"},
+		{SSH, "git@169.254.169.254:acme/widgets"},
 		{"mail", "https://git.example.org/acme/widgets"},
 	} {
 		if a, err := ParseAddress(c.method, c.address); err == nil {

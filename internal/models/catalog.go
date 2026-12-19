@@ -13,6 +13,7 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/llm"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -20,6 +21,9 @@ import (
 // maxModels bounds how many models a provider's listing is read for: OpenRouter lists a
 // few hundred, and a menu longer than this is no help.
 const maxModels = 500
+
+// listingTimeout bounds how long a provider may take to list its models.
+const listingTimeout = 20 * time.Second
 
 // Catalog asks a provider which models it serves, which is how the settings page tests it
 // and fills a task's menu.  The provider's key is used and never answered.
@@ -32,7 +36,7 @@ func (r *Registry) Catalog(ctx context.Context, id int64) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, listingTimeout)
 	defer cancel()
 	var names []string
 	switch p.Kind {
@@ -87,7 +91,7 @@ func listing(ctx context.Context, address, key string, parse func([]byte) ([]str
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := fetch.ServiceClient(listingTimeout).Do(req)
 	if err != nil {
 		return nil, err
 	}

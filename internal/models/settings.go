@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -159,9 +160,11 @@ func checkProvider(in ProviderInput) (ProviderInput, error) {
 		return in, invalid("a %s provider needs its address", in.Kind)
 	}
 	if in.URL != "" {
-		u, err := url.Parse(in.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-			return in, invalid("%q is not an http address", in.URL)
+		if err := fetch.CheckBase(in.URL); err != nil {
+			return in, invalid("%v", err)
+		}
+		if u, _ := url.Parse(in.URL); u.User != nil {
+			return in, invalid("a provider's address holds no user or password: give it a key")
 		}
 	}
 	if in.APIKey != nil {

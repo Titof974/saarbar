@@ -30,7 +30,7 @@ index holds.  An article read by a fallback names it as the model that read it.
 
 ## Providers
 
-A provider is a server that runs models.  **add a provider** opens a dialog with presets:
+A provider is a server that runs models, reached directly, through no proxy.  **add a provider** opens a dialog with presets:
 
 - **Ollama**, on this machine or your network, nothing leaving them.  `gpt-oss:20b` reads an
   article in about forty seconds on a recent laptop, after `ollama pull gpt-oss:20b`.  In a

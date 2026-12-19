@@ -3,9 +3,9 @@ package articles
 import (
 	"context"
 	"errors"
-	"net/url"
 	"strings"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -174,10 +174,11 @@ func (k Kept) RemoveEngine(name string) error {
 
 // checkEngine refuses an address that is no http address, or whose feed does not answer to
 // the token.  An engine is another saarbar the admins name, usually on the same network, as
-// a model's provider is, so an address of the server's own network is allowed.
+// a model's provider is, so an address of the server's own network is allowed; a link-local
+// one, where a cloud serves its metadata and no saarbar is, is not.
 func (k Kept) checkEngine(ctx context.Context, address, token string) error {
-	if u, err := url.Parse(address); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return refuse("%q is not an http address", address)
+	if err := fetch.CheckBase(address); err != nil {
+		return refuse("%v", err)
 	}
 	if k.Watch == nil {
 		return nil

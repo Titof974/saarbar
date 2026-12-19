@@ -12,6 +12,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/anthropics/anthropic-sdk-go/shared/constant"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -32,7 +33,9 @@ func NewClaude(model, apiKey, address string) *Claude {
 // key given: the server's credentials are not sent to an address whoever sets up a
 // provider may choose.
 func ClaudeOptions(apiKey, address string) []option.RequestOption {
-	var opts []option.RequestOption
+	// The address is an admin's to choose, so it is reached as any provider's is.  The SDK
+	// bounds each request itself.
+	opts := []option.RequestOption{option.WithHTTPClient(fetch.ServiceClient(0))}
 	if address != "" {
 		opts = append(opts, option.WithoutEnvironmentDefaults(), option.WithBaseURL(address))
 	}

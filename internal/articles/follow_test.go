@@ -232,6 +232,9 @@ func TestAnEngineIsManagedOnTheSettings(t *testing.T) {
 		{EngineInput{Name: "no name!", URL: ts.URL, Token: &good}, "an engine's name"},
 		{EngineInput{Name: "central", URL: "ftp://x", Token: &good}, "not an http address"},
 		{EngineInput{Name: "central", URL: ts.URL, Token: &bad}, "401"},
+		{EngineInput{Name: "central", URL: "http://169.254.169.254/", Token: &good}, "link-local"},
+		{EngineInput{Name: "central", URL: ts.URL + "/x?", Token: &good}, "before any ?"},
+		{EngineInput{Name: "central", URL: ts.URL + "/x#", Token: &good}, "before any ?"},
 	} {
 		if err := k.AddEngine(ctx, c.in, "ana@example.org"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("adding %+v = %v, want it refused for %q", c.in, err, c.want)

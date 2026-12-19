@@ -201,6 +201,14 @@ Upstream providers are refused for embeddings and for another kind of provider. 
 A provider's address makes the server call any host, a private one included, since a
 model on the same machine or network is the usual case: only an admin may add one.
 
+No provider, and no article engine, is reached at a link-local or multicast address or at a
+cloud's metadata service (169.254.169.254, fd00:ec2::254, fd20:ce::254, 100.100.100.200),
+where a cloud answers its machines with their credentials: an address written so is
+refused, and so is the connection, whatever name led to it, a redirect's included.  Their
+addresses take no `?` or `#`, which would swallow the path the server adds, and their
+requests go through no proxy, whatever the environment names.  A repository added by hand is
+refused at such an address too when it is written out; git resolves a name itself.
+
 ## Dependency-Track
 
 A connector reads an OWASP Dependency-Track, versions 4.x and 5.x through REST API v1 (an
@@ -513,7 +521,7 @@ another server's.  The settings answer each engine with the last four characters
 token, when it is at least sixteen long, and how its last taking went.
 Every change is recorded in the audit log, kind `articles`, never with a token.  An address
 makes the server call any host, a private one included, which is why only an admin may
-give one.
+give one.  It is held to the bounds of a [model provider's](#models).
 
 A source is read by the model, or by a template: a reader written for the format of an
 advisory feed, which takes the advisory's own record rather than its prose and asks no

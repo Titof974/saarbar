@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/canarytech-io/saarbar/internal/fetch"
 )
 
 // Method is how the server proves to the host that it may read the repository.
@@ -146,6 +149,10 @@ func ParseAddress(m Method, address string) (Address, error) {
 	}
 	if !hostname.MatchString(a.Hostname) && net.ParseIP(a.Hostname) == nil {
 		return Address{}, fmt.Errorf("%w: %q is no host name", ErrInvalid, a.Hostname)
+	}
+	// Git resolves a name itself, so only an address written out is held to this.
+	if ip, err := netip.ParseAddr(a.Hostname); err == nil && fetch.LinkLocal(ip) {
+		return Address{}, fmt.Errorf("%w: %s is link-local, where no repository is", ErrInvalid, a.Hostname)
 	}
 	a.Path = strings.TrimSuffix(strings.Trim(a.Path, "/"), ".git")
 	if a.Path == "" || strings.Contains(a.Path, "..") || strings.HasPrefix(a.Path, "-") {

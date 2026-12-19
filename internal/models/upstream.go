@@ -92,7 +92,7 @@ func (r *Registry) Upstreams(ctx context.Context, id int64, model string) ([]Ups
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, listingTimeout)
 	defer cancel()
 	// The model's name keeps its slashes, which are part of the path OpenRouter routes.
 	parts := strings.Split(model, "/")

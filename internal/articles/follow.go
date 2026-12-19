@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
@@ -159,7 +160,7 @@ func feedPage(ctx context.Context, client *http.Client, e Engine, after int64, l
 	}
 	req.Header.Set("Accept", "application/json")
 	if client == nil {
-		client = http.DefaultClient
+		client = fetch.ServiceClient(2 * time.Minute)
 	}
 	res, err := client.Do(req)
 	if err != nil {

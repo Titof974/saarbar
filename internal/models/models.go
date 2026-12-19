@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/config"
 	"github.com/canarytech-io/saarbar/internal/embed"
+	"github.com/canarytech-io/saarbar/internal/fetch"
 	"github.com/canarytech-io/saarbar/internal/llm"
 	"github.com/canarytech-io/saarbar/internal/secrets"
 	"github.com/canarytech-io/saarbar/internal/store"
@@ -196,10 +196,10 @@ func newReader(p store.ModelProvider, key, model string, o Options) (articles.Ex
 	case KindOllama:
 		// A model on a laptop takes its time over a long article.
 		return &articles.Ollama{URL: p.URL, Model: model, Context: contextOf(o), KeepAlive: keepAliveOf(o),
-			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
+			HTTP: fetch.ServiceClient(15 * time.Minute)}, nil
 	case KindOpenAI:
 		return &articles.OpenAI{URL: p.URL, Model: model, APIKey: key, Effort: effortOf(o),
-			Context: contextOf(o), Route: routeOf(o), HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
+			Context: contextOf(o), Route: routeOf(o), HTTP: fetch.ServiceClient(15 * time.Minute)}, nil
 	}
 	return nil, fmt.Errorf("%q is no kind of provider", p.Kind)
 }
@@ -211,10 +211,10 @@ func newAnswerer(p store.ModelProvider, key, model string, o Options) (llm.Clien
 		return llm.NewClaude(model, key, p.URL), nil
 	case KindOllama:
 		return &llm.Ollama{URL: p.URL, Model: model, Context: contextOf(o), KeepAlive: keepAliveOf(o),
-			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
+			HTTP: fetch.ServiceClient(15 * time.Minute)}, nil
 	case KindOpenAI:
 		return &llm.OpenAI{URL: p.URL, Model: model, APIKey: key, Effort: effortOf(o), Route: routeOf(o),
-			HTTP: &http.Client{Timeout: 15 * time.Minute}}, nil
+			HTTP: fetch.ServiceClient(15 * time.Minute)}, nil
 	}
 	return nil, fmt.Errorf("%q is no kind of provider", p.Kind)
 }
@@ -238,7 +238,7 @@ func newEmbedder(p store.ModelProvider, key, model string, o Options) (embed.Pro
 		query = *o.QueryPrefix
 	}
 	return &embed.OpenAI{URL: url, Model: model, Revision: o.Revision, APIKey: key,
-		DocumentPrefix: document, QueryPrefix: query, HTTP: &http.Client{Timeout: 2 * time.Minute}}, nil
+		DocumentPrefix: document, QueryPrefix: query, HTTP: fetch.ServiceClient(2 * time.Minute)}, nil
 }
 
 func contextOf(o Options) int {
