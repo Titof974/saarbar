@@ -111,5 +111,5 @@ func storeToken(w http.ResponseWriter, r *http.Request, token string) {
 	q := clean.Query()
 	q.Del("token")
 	clean.RawQuery = q.Encode()
-	http.Redirect(w, r, clean.RequestURI(), http.StatusFound)
+	http.Redirect(w, r, safeNext(clean.RequestURI()), http.StatusFound)
 }

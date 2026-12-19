@@ -23,6 +23,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - `make security` looks for known vulnerabilities in the Go code and the lockfiles, and for secrets in the repository's history, this server's own tokens among them.  A binary built outside the image is built with Go 1.27.5, whose standard library has the fixes 1.27.1 lacks.
 - The guide says that an integration let in on `POST /mcp` must also name the routes its tools call, and that whatever shares the browser service's network can ask it for a page.
 - The image's osv-scanner is built with `golang.org/x/net` 0.64.0, past two advisories, and the browser image no longer holds pip.  Neither image has a known vulnerability with a fix to take.
+- Opening a link that carries the main token never leads to another site, whatever its path.
 
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
