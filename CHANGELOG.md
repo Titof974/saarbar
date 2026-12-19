@@ -16,6 +16,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - The Atom feed's links are built on `public.url`, or else on `-base-url`, rather than on the host a request names, which a cache in front of the server could have kept for everyone.  A feed reader that follows the server by another address sees its entries once more, under their new ids.  The API and settings pages name the public address to someone signed in.
 - A webhook delivery of GitHub, Gitea or Forgejo that had a check queued is not acted on again for a day: the same body is answered 200 with `ignored`, so that a delivery someone captured cannot be repeated to have old commits checked.  To check a branch again, use **check now** rather than the forge's redelivery; a delivery that was ignored may still be redelivered.
 - The access page, and the question asked before a role is taken back, say that someone whose last role is taken back still signs in, and sees nothing, until an admin removes them from the users.
+- The guide and the example configuration say that the main token crosses the network in clear when the main listener is on an address others reach with no `tls` and no proxy holding a certificate.
 
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.

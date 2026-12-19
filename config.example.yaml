@@ -1,6 +1,8 @@
 # Address the API and the dashboards are served on.  Without auth.token the server only
 # accepts a loopback address, and then lets in whoever reaches it as its owner:
 # one person running it on their own machine needs nothing under auth.
+# On any other address the token crosses the network in clear unless tls below is set or a
+# proxy in front holds a certificate.
 listen: 0.0.0.0:8080
 
 # The two paths a container mounts as volumes.  A relative path is taken from the directory

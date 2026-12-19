@@ -40,6 +40,13 @@ A browser has no way to send that header, so a dashboard link may carry the toke
 dashboard's own requests then authenticate with that cookie.  The server refuses to listen
 on anything but a loopback address when no token is configured.
 
+The main token opens everything, and over plain HTTP whoever is on the way reads it, in the
+header, the link or the cookie.  Keep the main listener where no network carries it: on a
+loopback address, or in a container whose port is published on one, as the compose file does
+(`127.0.0.1:8080:8080`).  Anywhere else, give the server a certificate under `tls`, or put a
+proxy that has one in front of it.  The server does not refuse such an address, as it cannot
+tell a container's from one others reach.
+
 The cookie's lifetime is set to 30 days, so the following is needed once at the beginning
 and then every 30 days or when the browser's cookies are cleared.  From the root of the
 project:
