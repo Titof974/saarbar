@@ -402,7 +402,8 @@ against.  A runtime classpath ships unless its name says it tests, measures or b
 counts, since it runs on devices too.  The settings' and the build script's lockfiles, and
 those under `buildSrc` or `build-logic`, speak for how the project is built, and all their
 packages are `dev`.  A lockfile the server cannot read, or a package it does not find in
-one, is left in no group rather than hidden among the tools.
+one, is left in no group rather than hidden among the tools.  A lockfile is read
+only as a regular file of the checkout, never through a link.
 
 The scanner lists them when asked for all packages.  The output stored with the check is
 what it prints without that request, the packages carrying no vulnerability being dropped

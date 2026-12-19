@@ -2,6 +2,7 @@ package scanner
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,10 +52,36 @@ func buildOnly(lockfile string) bool {
 	})
 }
 
-// readGradleLockfile maps each package of a lockfile, as group:artifact:version, to the
-// configurations that resolve it.
-func readGradleLockfile(path string) (map[string][]string, error) {
-	f, err := os.Open(path)
+// openInCheckout opens a file of a checkout by its path there, or its whole path.  Whoever
+// commits to the repository chooses what is in it, so only a regular file is opened, never
+// what a link leads to nor a pipe, and none outside the checkout.
+func openInCheckout(dir, path string) (*os.File, error) {
+	if filepath.IsAbs(path) {
+		relative, err := filepath.Rel(dir, path)
+		if err != nil {
+			return nil, err
+		}
+		path = relative
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	info, err := root.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is no regular file", path)
+	}
+	return root.Open(path)
+}
+
+// readGradleLockfile maps each package of a checkout's lockfile, as group:artifact:version,
+// to the configurations that resolve it.
+func readGradleLockfile(dir, path string) (map[string][]string, error) {
+	f, err := openInCheckout(dir, path)
 	if err != nil {
 		return nil, err
 	}
@@ -87,11 +114,7 @@ func markBuildOnly(dir string, packages []store.Package) {
 		if !buildOnly(p.SourcePath) {
 			configurations, read := lockfiles[p.SourcePath]
 			if !read {
-				path := p.SourcePath
-				if !filepath.IsAbs(path) {
-					path = filepath.Join(dir, path)
-				}
-				configurations, _ = readGradleLockfile(path)
+				configurations, _ = readGradleLockfile(dir, p.SourcePath)
 				lockfiles[p.SourcePath] = configurations
 			}
 			names, found := configurations[p.Name+":"+p.Version]

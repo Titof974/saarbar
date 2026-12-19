@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -166,6 +168,57 @@ func TestAGradlePackageNotFoundInItsLockfileIsLeftAlone(t *testing.T) {
 	}
 }
 
+// A lockfile that is a link, or that a linked directory leads to outside the checkout, is
+// not read: whoever commits to a repository does not choose which of the server's files it
+// opens.  Nor is one that is no file, which would hold the check up.
+func TestAGradleLockfileIsReadInItsCheckoutAlone(t *testing.T) {
+	outside, dir := t.TempDir(), t.TempDir()
+	const lint = "org.jdom:jdom2:2.0.6=androidLintTool\n"
+	for _, path := range []string{filepath.Join(outside, "gradle.lockfile"), filepath.Join(dir, "gradle.lockfile")} {
+		if err := os.WriteFile(path, []byte(lint), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, sub := range []string{"linked", "pipe", "within"} {
+		if err := os.Mkdir(filepath.Join(dir, sub), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for from, to := range map[string]string{
+		"linked/gradle.lockfile": filepath.Join(outside, "gradle.lockfile"),
+		"within/gradle.lockfile": "../gradle.lockfile",
+		"directory":              outside,
+	} {
+		if err := os.Symlink(to, filepath.Join(dir, from)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := syscall.Mkfifo(filepath.Join(dir, "pipe", "gradle.lockfile"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string][]string{
+		"gradle.lockfile":                         {"dev"},
+		filepath.Join(dir, "gradle.lockfile"):     {"dev"},
+		"linked/gradle.lockfile":                  nil,
+		"within/gradle.lockfile":                  nil,
+		"directory/gradle.lockfile":               nil,
+		"pipe/gradle.lockfile":                    nil,
+		filepath.Join(outside, "gradle.lockfile"): nil,
+	} {
+		packages := []store.Package{{Ecosystem: "Maven", Name: "org.jdom:jdom2", Version: "2.0.6", SourcePath: path}}
+		done := make(chan struct{})
+		go func() { defer close(done); markBuildOnly(dir, packages) }()
+		select {
+		case <-done:
+			if !slices.Equal(packages[0].Groups, want) {
+				t.Errorf("%s: jdom2 is in %v, want %v", path, packages[0].Groups, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s: still reading", path)
+		}
+	}
+}
+
 // With the real scanner, a package only lint resolves is dev, and one the release ships is
 // in no group.
 func TestTheRealScannerReadsAGradleLockfilesConfigurations(t *testing.T) {
@@ -189,5 +242,19 @@ func TestTheRealScannerReadsAGradleLockfilesConfigurations(t *testing.T) {
 	}
 	if groups := groupsOf(t, report.Packages, "app/gradle.lockfile", "com.squareup.okio:okio"); len(groups) != 0 {
 		t.Errorf("okio is in %v, want no group", groups)
+	}
+}
+
+// A checkout gone, or a path that cannot be told to be in it, opens nothing.
+func TestNoFileIsOpenedWithoutItsCheckout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gradle.lockfile")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{filepath.Join(t.TempDir(), "gone"), "relative"} {
+		if f, err := openInCheckout(dir, path); err == nil {
+			f.Close()
+			t.Errorf("%s was opened from %s", path, dir)
+		}
 	}
 }
