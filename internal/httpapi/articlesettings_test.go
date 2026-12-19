@@ -202,3 +202,29 @@ func TestOnlyAnAdminKeepsTheArticleSources(t *testing.T) {
 		t.Errorf("the page of a server with no watch = %d", res.StatusCode)
 	}
 }
+
+// A source's change is logged by what it was changed to, not by where in memory the
+// request held it: a pause logged as an address helps no one reading the log.
+func TestTheLogSaysWhatASourceWasChangedTo(t *testing.T) {
+	w := articleServer(t)
+	if res, raw := w.send(t, owner, "POST", "/v1/settings/articles/sources", `{"name": "feed", "url": "`+w.feed+`"}`); res.StatusCode != 201 {
+		t.Fatalf("adding a feed = %d: %s", res.StatusCode, raw)
+	}
+	var out strings.Builder
+	w.srv.Log = slog.New(slog.NewTextHandler(&out, nil))
+	for _, change := range []struct{ body, want, not string }{
+		{`{"paused": true}`, "paused=true", "url="},
+		{`{"paused": false}`, "paused=false", "template="},
+		{`{"url": "` + w.feed + `?v=2"}`, `url="` + w.feed + `?v=2"`, "paused="},
+	} {
+		out.Reset()
+		if res, raw := w.send(t, owner, "PATCH", "/v1/settings/articles/sources/feed", change.body); res.StatusCode != 200 {
+			t.Fatalf("%s = %d: %s", change.body, res.StatusCode, raw)
+		}
+		line := out.String()
+		if !strings.Contains(line, "source=feed") || !strings.Contains(line, change.want) ||
+			strings.Contains(line, change.not) || strings.Contains(line, "0x") {
+			t.Errorf("%s is logged as %q, want %s and no %s", change.body, line, change.want, change.not)
+		}
+	}
+}
