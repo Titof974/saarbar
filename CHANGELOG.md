@@ -4,6 +4,10 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ## Unreleased
 
+### Security
+
+- Tests pin who is refused: a project's reader who disables or enables a branch or changes its VEX document, anyone but an admin reading the connectors, anyone who may add no branch listing the organization, and a user whose last role was taken back, who is let in and sees nothing until an admin removes them.
+
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
 

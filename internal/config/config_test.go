@@ -427,6 +427,20 @@ func TestTheDefaultsOfTheOptionalSections(t *testing.T) {
 	}
 }
 
+// Signing in on the public listener needs no token of the main one, which may stay on a
+// loopback address with none: it then lets in whoever is on the machine, and no one who
+// came by the public address.
+func TestAPublicListenerNeedsNoTokenBesideALoopbackOne(t *testing.T) {
+	c, err := Load(write(t, public))
+	if err != nil || c.Auth.Token != "" || !c.Public.Enabled() {
+		t.Errorf("a loopback listener with no token = %+v, %v", c, err)
+	}
+	if _, err := Load(write(t, strings.Replace(public, "listen: 127.0.0.1:8080", "listen: 192.0.2.22:8080", 1))); err == nil ||
+		!strings.Contains(err.Error(), "auth.token is not set") {
+		t.Errorf("another address with no token: %v", err)
+	}
+}
+
 func TestLoadRejectsAPublicListenerThatDoesNotHoldTogether(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"no proxy":          {"trusted_proxies: [192.0.2.4]", "trusted_proxies: []"},
