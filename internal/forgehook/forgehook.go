@@ -106,6 +106,10 @@ func Verify(forge, secret string, header http.Header, body []byte) error {
 	return nil
 }
 
+// Signs reports whether a forge signs its deliveries, so that their body is its own, rather
+// than sending the secret beside whatever they say.
+func Signs(forge string) bool { return forge == GitHub || forge == Gitea }
+
 // signed reports whether given is the hex HMAC-SHA256 of the body under the secret.
 func signed(secret string, body []byte, given string) bool {
 	want, err := hex.DecodeString(strings.TrimSpace(given))

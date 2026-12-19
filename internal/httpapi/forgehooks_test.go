@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -95,8 +96,21 @@ func (w hookWorld) call(t *testing.T, login, method, path, body string) (int, ma
 	return res.StatusCode, answer, string(raw)
 }
 
-// deliver posts a delivery as a forge does: no token, its event in a header, signed.
+// deliveries counts the deliveries made, so that each says something of its own.
+var deliveries atomic.Int64
+
+// deliver posts a delivery as a forge does: no token, its event in a header, signed.  As a
+// forge's do, by the times they give, no two deliveries of an object read alike.
 func deliver(t *testing.T, ts *httptest.Server, forge, event, secret, body string) (int, map[string]any) {
+	t.Helper()
+	if rest, ok := strings.CutPrefix(body, "{"); ok && strings.Contains(rest, ":") {
+		body = fmt.Sprintf(`{"delivery":%d,%s`, deliveries.Add(1), rest)
+	}
+	return deliverAgain(t, ts, forge, event, secret, body)
+}
+
+// deliverAgain posts a delivery as it is given, the same as any made before.
+func deliverAgain(t *testing.T, ts *httptest.Server, forge, event, secret, body string) (int, map[string]any) {
 	t.Helper()
 	req, err := http.NewRequest("POST", ts.URL+"/v1/webhooks/"+forge, strings.NewReader(body))
 	if err != nil {

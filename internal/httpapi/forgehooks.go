@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/canarytech-io/saarbar/internal/forgehook"
 	"github.com/canarytech-io/saarbar/internal/scheduler"
@@ -85,8 +86,16 @@ func (s *Server) handleForgeHook(w http.ResponseWriter, r *http.Request) {
 		ignore(w, event, event.Ignored)
 	case !hook.Acts(name):
 		ignore(w, event, "the configuration does not act on "+name+" events of "+forge)
-	default:
+	case !forgehook.Signs(forge):
+		// Its token lets in any delivery whoever holds it cares to write: there is nothing
+		// to gain from telling one repeated.
 		s.actOnHook(w, r, forge, hook, event)
+	case !s.deliveries.claim(forge, body, time.Now()):
+		ignore(w, event, "this delivery was already acted on")
+	default:
+		if !s.actOnHook(w, r, forge, hook, event) {
+			s.deliveries.release(forge, body)
+		}
 	}
 }
 
@@ -98,19 +107,20 @@ func ignore(w http.ResponseWriter, event forgehook.Event, why string) {
 // actOnHook checks the branch a push or a pull request names, in the repository the server
 // holds under one of the addresses the forge gives, on a host the forge's webhook acts for.
 // The signature says which forge sent the delivery, not that the repository is that forge's:
-// held to its own hosts, one forge's secret has no repository of another host checked.
-func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, forge string, hook webhooks.Incoming, event forgehook.Event) {
+// held to its own hosts, one forge's secret has no repository of another host checked.  It
+// reports whether a check came of it.
+func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, forge string, hook webhooks.Incoming, event forgehook.Event) bool {
 	if !store.ValidBranchName(event.Branch) {
 		s.fail(w, http.StatusBadRequest, fmt.Errorf("%q is not a branch name git takes", event.Branch))
-		return
+		return false
 	}
 	if event.Commit != "" && !commitRE.MatchString(event.Commit) {
 		s.fail(w, http.StatusBadRequest, errors.New("the commit is not a hexadecimal object name"))
-		return
+		return false
 	}
 	if len(hook.Hosts) == 0 {
 		ignore(w, event, "the webhook of "+forge+" acts for no host: name the hosts of its repositories in the settings")
-		return
+		return false
 	}
 	addresses := slices.DeleteFunc(slices.Clone(event.Addresses), func(a string) bool { return !hook.Covers(a) })
 	if len(addresses) == 0 && len(event.Addresses) > 0 {
@@ -118,27 +128,26 @@ func (s *Server) actOnHook(w http.ResponseWriter, r *http.Request, forge string,
 			"forge", forge, "event", event.Name, "hosts", hook.Hosts)
 		ignore(w, event, "the repository is on none of the hosts the webhook of "+forge+" acts for: "+
 			strings.Join(hook.Hosts, ", "))
-		return
+		return false
 	}
 	repositoryID, name, err := s.repositoryOf(addresses)
 	if errors.Is(err, store.ErrNotFound) {
 		// An organization's webhook delivers every repository's events, most of them of
 		// repositories nobody added.
 		ignore(w, event, "no repository the server checks has this address")
-		return
+		return false
 	}
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
-		return
+		return false
 	}
 	if _, ok := s.allowRepository(w, r, name, store.PermChecks); !ok {
-		return
+		return false
 	}
 	if event.Kind == forgehook.Push {
-		s.checkPushed(w, event, name)
-		return
+		return s.checkPushed(w, event, name)
 	}
-	s.checkPullRequest(w, event, repositoryID, name)
+	return s.checkPullRequest(w, event, repositoryID, name)
 }
 
 // repositoryOf is the repository stored under any of the addresses.
@@ -155,36 +164,36 @@ func (s *Server) repositoryOf(addresses []string) (int64, string, error) {
 // checkPushed queues a check of a branch pushed to, when the server monitors it.  A branch
 // a request created is left to its pull request's deliveries, and one nobody added is not
 // checked: the dashboard says what is monitored, and a push does not add to it.
-func (s *Server) checkPushed(w http.ResponseWriter, event forgehook.Event, repository string) {
+func (s *Server) checkPushed(w http.ResponseWriter, event forgehook.Event, repository string) bool {
 	b, err := s.Store.FindBranch(repository, event.Branch)
 	switch {
 	case errors.Is(err, store.ErrNotFound) || (err == nil && b.Source == store.SourceRequest):
 		ignore(w, event, fmt.Sprintf("%s/%s is not a branch the server monitors", repository, event.Branch))
-		return
+		return false
 	case err != nil:
 		s.fail(w, http.StatusInternalServerError, err)
-		return
+		return false
 	case b.Disabled:
 		ignore(w, event, fmt.Sprintf("%s/%s: the checks of this branch are disabled", repository, b.Name))
-		return
+		return false
 	}
 	// The check reads the branch's latest commit as it starts, so one already queued has
 	// nothing to add, and one running is followed by another.
 	id, err := s.Trigger.Follow(b, store.TriggerManual, "", "")
-	s.answerHookCheck(w, event, repository, b.Name, id, err)
+	return s.answerHookCheck(w, event, repository, b.Name, id, err)
 }
 
 // checkPullRequest checks a pull request's head, creating its branch as a request does.  It
 // does not wait for the check: a forge gives up on an answer after a few seconds.
-func (s *Server) checkPullRequest(w http.ResponseWriter, event forgehook.Event, repositoryID int64, repository string) {
+func (s *Server) checkPullRequest(w http.ResponseWriter, event forgehook.Event, repositoryID int64, repository string) bool {
 	b, err := s.Store.EnsureBranch(repositoryID, event.Branch)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
-		return
+		return false
 	}
 	if b.Disabled {
 		ignore(w, event, fmt.Sprintf("%s/%s: the checks of this branch are disabled", repository, b.Name))
-		return
+		return false
 	}
 	// The dashboard makes a link of it, so one that leads elsewhere than the repository is
 	// left out rather than kept.
@@ -193,12 +202,13 @@ func (s *Server) checkPullRequest(w http.ResponseWriter, event forgehook.Event, 
 		page = ""
 	}
 	id, err := s.Trigger.Follow(b, store.TriggerRequest, event.Commit, page)
-	s.answerHookCheck(w, event, repository, b.Name, id, err)
+	return s.answerHookCheck(w, event, repository, b.Name, id, err)
 }
 
 // answerHookCheck answers with the check queued, the one under way that it is to follow, or
-// the one already queued that leaves it nothing to do.
-func (s *Server) answerHookCheck(w http.ResponseWriter, event forgehook.Event, repository, branch string, id int64, err error) {
+// the one already queued that leaves it nothing to do, and reports whether there is one.
+func (s *Server) answerHookCheck(w http.ResponseWriter, event forgehook.Event, repository, branch string, id int64, err error) bool {
+	acted := true
 	switch {
 	case errors.Is(err, scheduler.ErrFollows):
 		writeJSON(w, http.StatusAccepted, map[string]any{"event": event.Name, "running_check_id": id,
@@ -210,8 +220,10 @@ func (s *Server) answerHookCheck(w http.ResponseWriter, event forgehook.Event, r
 			"ignored": "a check of this branch is already queued, which reads its latest commit"})
 	case err != nil && id == 0:
 		s.fail(w, http.StatusInternalServerError, err)
+		acted = false
 	default:
 		writeJSON(w, http.StatusAccepted, map[string]any{"event": event.Name, "check_id": id,
 			"repository": repository, "branch": branch, "status": store.StatusQueued})
 	}
+	return acted
 }

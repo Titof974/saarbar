@@ -79,6 +79,10 @@ events.  A pull request from a fork is not checked, as the server never clones a
 nobody entered.  A push while the branch is being checked has it checked again once that
 check ends, at the commit pushed last.
 
+A delivery of GitHub or Gitea that had a branch checked does nothing when it is delivered
+again within a day, so that a copy of one is of no use: have the branch checked from its page
+instead.  One that was ignored may be redelivered once what it was ignored for is put right.
+
 ## Where a package is used
 
 Every check records the packages it found, vulnerable or not.  When an advisory or an

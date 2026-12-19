@@ -45,6 +45,8 @@ type Server struct {
 	// Webhooks keeps the forges whose deliveries are read and where a webhook target may
 	// post, which the settings page changes; nil reads none and allows no webhook target.
 	Webhooks *webhooks.Keeper
+	// deliveries remembers those acted on, so that one repeated is not.
+	deliveries seenDeliveries
 	// Channels are the chat services beside Google Chat a branch may post to: Slack, Teams,
 	// Discord, and Telegram when a bot is configured.
 	Channels []notify.Channel

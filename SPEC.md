@@ -1875,7 +1875,9 @@ failure.  A check queued is answered 202 with its `check_id`.  A push while a ch
 branch runs, or a pull request's new head while one is queued or running, has another
 queued once that one ends, in place of any other waiting to, so that the branch ends at the
 commit pushed last: it is answered 202 with `status` `following` and the `running_check_id`
-it follows.  What is to follow is kept in memory, and a restart forgets it, the branch's
+it follows.  A delivery of GitHub, Gitea or Forgejo a check came of is not acted on again for
+a day, the same body being answered 200 with `ignored`; one that was ignored may be delivered
+again.  GitLab signs nothing, so its deliveries are not told apart.  What is to follow is kept in memory, and a restart forgets it, the branch's
 next period checking its latest commit.  A forge's ping is answered 200.
 
 ## Dashboards
