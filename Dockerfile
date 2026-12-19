@@ -65,8 +65,8 @@ RUN printf '%s\n' 'package main' \
       > cmd/osv-scanner/outward.go
 RUN --mount=type=cache,target=/root/.cache/go-build \
     go get github.com/klauspost/compress@v1.20.2 go.opentelemetry.io/otel@v1.47.0 \
-      go.opentelemetry.io/otel/trace@v1.47.0 golang.org/x/crypto@v0.58.0 \
-      golang.org/x/mod@v0.41.0 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 \
+      go.opentelemetry.io/otel/trace@v1.47.0 golang.org/x/crypto@v0.60.0 \
+      golang.org/x/mod@v0.42.0 golang.org/x/net@v0.64.0 golang.org/x/text@v0.44.0 \
       google.golang.org/grpc@v1.83.2 \
  && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags="-s -w" \
       -o /out/osv-scanner ./cmd/osv-scanner

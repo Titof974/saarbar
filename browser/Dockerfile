@@ -12,9 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN useradd --create-home --uid 10002 browser
 WORKDIR /app
-# Every package is held to the hash scripts/pin-browser.sh found for it.
+# Every package is held to the hash scripts/pin-browser.sh found for it.  Nothing installs
+# more as the service runs, so pip goes after, with the copy Python keeps to install it:
+# the base brings both, and their vulnerabilities.
 COPY requirements.txt .
-RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt \
+ && python -m pip uninstall --yes pip && rm -r /usr/local/lib/python3.12/ensurepip
 
 # The browser and the model of the fingerprints it shows are downloaded once, into the
 # image, by root, which owns where Python keeps the model; the browser goes to a folder the
