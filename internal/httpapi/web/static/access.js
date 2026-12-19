@@ -66,7 +66,8 @@
   submit(document.getElementById("add-group"), (f) => changeThenReload("POST", "/v1/groups",
     {name: f.name.value.trim(), description: f.description.value.trim()}, f));
 
-  on(".revoke", (b) => askThen(b, {title: "Take this role back?", action: "Take back"},
+  on(".revoke", (b) => askThen(b, {title: "Take this role back?",
+    detail: "Someone left with no role still signs in, and sees nothing, until an admin removes them from the users.", action: "Take back"},
     "DELETE", `/v1/grants/${b.dataset.grant}`));
   submit(document.getElementById("add-grant"), (f) => {
     const login = f.login.value.trim(), group = f.group ? f.group.value : "";

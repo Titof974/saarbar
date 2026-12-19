@@ -213,7 +213,9 @@ project or the Dependency-Track connector creates starts unassigned.
 - **A role is given** to a person or to a group, on one project or on every project.  What a
   person may do in a project is everything their own roles and their groups' roles allow
   there.  Whoever holds `access` on a project gives roles on it; only an admin gives one on
-  every project.  Giving someone a role, or putting them in a group, lets them in.
+  every project.  Giving someone a role, or putting them in a group, lets them in.  Taking
+  their last role back does not keep them out: they still sign in, and see nothing, until an
+  admin removes them from the users.
 
 What someone does not see answers as if it did not exist: another project's repository,
 threat, alert or graph node is 404, its branches unnamed, its threats left out of search and

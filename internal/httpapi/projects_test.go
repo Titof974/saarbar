@@ -533,7 +533,7 @@ func TestTheLastPagesAreLaidOut(t *testing.T) {
 			fmt.Sprintf(`class="project wrap project-card p%d" data-slug="acme"`, projectColour("acme")),
 			`class="project unassigned-tray" data-slug=""`, `class="form-inline new-project"`,
 		},
-		"/access": {`<a href="#users">users</a>`, `<section class="access-section" id="roles">`, `<span class="kind owner">owner</span>`,
+		"/access": {`<a href="#users">users</a>`, "Taking back someone's last role leaves them here", `<section class="access-section" id="roles">`, `<span class="kind owner">owner</span>`,
 			// A role says what it is for under its name, where a keyboard and a finger reach it too.
 			`<td class="role-name"><b>viewer</b><small class="muted">Reads the project, asks of it and follows its threats.</small></td>`},
 		"/glossary": {`class="glossary-index chip-nav"`},

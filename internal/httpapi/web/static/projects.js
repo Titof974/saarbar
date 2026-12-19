@@ -14,7 +14,9 @@
     });
     for (const b of section.querySelectorAll(".revoke")) {
       b.addEventListener("click", async () => {
-        if (await confirmAction({title: "Take this role back?", action: "Take back"})) {
+        if (await confirmAction({title: "Take this role back?",
+          detail: "Someone left with no role still signs in, and sees nothing, until an admin removes them from the users.",
+          action: "Take back"})) {
           changeThenReload("DELETE", `/v1/grants/${b.dataset.grant}`, undefined, b);
         }
       });
