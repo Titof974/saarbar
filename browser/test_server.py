@@ -25,7 +25,8 @@ class OutsideTest(unittest.TestCase):
 
     def test_this_machine_and_network_are_not(self):
         for address in ["127.0.0.1", "10.0.0.5", "172.18.0.3", "192.168.1.10", "169.254.169.254",
-                        "100.64.0.1", "0.0.0.0", "::1", "fe80::1%eth0", "fd00::1", "::ffff:10.0.0.5"]:
+                        "100.64.0.1", "0.0.0.0", "::1", "fe80::1%eth0", "fd00::1", "::ffff:10.0.0.5",
+                        "64:ff9b::a9fe:a9fe", "2002:a9fe:a9fe::1", "fec0::1", "240.0.0.1"]:
             with self.subTest(address=address):
                 self.assertFalse(outside("inside", resolving(address)))
 

@@ -17,6 +17,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - A webhook delivery of GitHub, Gitea or Forgejo that had a check queued is not acted on again for a day: the same body is answered 200 with `ignored`, so that a delivery someone captured cannot be repeated to have old commits checked.  To check a branch again, use **check now** rather than the forge's redelivery; a delivery that was ignored may still be redelivered.
 - The access page, and the question asked before a role is taken back, say that someone whose last role is taken back still signs in, and sees nothing, until an admin removes them from the users.
 - The guide and the example configuration say that the main token crosses the network in clear when the main listener is on an address others reach with no `tls` and no proxy holding a certificate.
+- An IPv6 address that stands for an IPv4 one, by NAT64 or 6to4, is refused when that one is of this machine or its network, and so are the networks reserved for no site's use.  Such an address, given for a feed, an article or a webhook, could lead the server to its own network where one translates them.
 
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.

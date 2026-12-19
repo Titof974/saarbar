@@ -25,7 +25,7 @@ var metadataAddresses = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip
 // LinkLocal reports whether an address is one a service an admin names cannot be at:
 // link-local, multicast, or a cloud's metadata service.
 func LinkLocal(addr netip.Addr) bool {
-	ip := addr.Unmap()
+	ip := reached(addr)
 	return ip.IsLinkLocalUnicast() || ip.IsMulticast() || slices.Contains(metadataAddresses, ip)
 }
 
