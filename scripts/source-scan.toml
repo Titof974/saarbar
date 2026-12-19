@@ -1,0 +1,30 @@
+# What the scan of the lockfiles accepts, each with why and until when, as image-scan.toml
+# does for the image.
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+ignoreUntil = 2027-03-01
+reason = """orjson has no fixed release.  In the browser image it reads and writes only the \
+fingerprints built into it, and nothing of a page.  Take the fix when there is one, or \
+review when this expires."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+ignoreUntil = 2027-03-01
+reason = """orjson has no fixed release.  In the browser image it reads and writes only the \
+fingerprints built into it, and nothing of a page.  Take the fix when there is one, or \
+review when this expires."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+ignoreUntil = 2027-03-01
+reason = """orjson has no fixed release.  In the browser image it reads and writes only the \
+fingerprints built into it, and nothing of a page.  Take the fix when there is one, or \
+review when this expires."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+ignoreUntil = 2027-03-01
+reason = """orjson has no fixed release.  In the browser image it reads and writes only the \
+fingerprints built into it, and nothing of a page.  Take the fix when there is one, or \
+review when this expires."""

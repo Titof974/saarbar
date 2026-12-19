@@ -26,6 +26,7 @@ The images are built from what is pinned by its content, which `cmd/saarbar/pins
 make test           # the tests, with the race detector, one package at a time
 make lint           # fails on unformatted code, and runs go vet
 make e2e            # the pages in a browser, with Playwright
+make security       # known vulnerabilities and leaked secrets; it reaches the network
 ```
 
 To run the same thing by hand, one package at a time:

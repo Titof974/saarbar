@@ -1,0 +1,24 @@
+# What `make security` looks for in the repository's history: gitleaks' own rules, and the
+# tokens this server makes.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "saarbar-token"
+description = "A personal token or a machine's token of a saarbar server: 32 bytes in base64"
+regex = '''\bsbrm?_[A-Za-z0-9_-]{43}'''
+keywords = ["sbr_", "sbrm_"]
+
+# The tests' made-up values, each by itself rather than the tests as a whole, so that a real
+# one pasted into a test is still found.
+[[allowlists]]
+description = "Values the tests make up"
+regexTarget = "line"
+regexes = [
+  '''glpat-0123456789abcdef"''',
+  '''glpat-test-0000-not-a-real-token''',
+  '''not-a-real-key''',
+  '''hooks\.slack\.com/services/T0123ABCD/B0456EFGH/abcdefghijklmnopqrstuvwx''',
+  '''Xy9z_Ab-cD0eF1gH2iJ3kL4mN5oP6qR7sT8uV9wX0yZ=''',
+]

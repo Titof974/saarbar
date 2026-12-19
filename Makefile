@@ -26,7 +26,7 @@ endef
 SOURCES := $(shell git ls-files cmd internal go.mod go.sum Dockerfile 2>/dev/null)
 BUILT := .built
 
-.PHONY: build test e2e lint up image image-amd64 clean force install-claude \
+.PHONY: build test e2e lint security up image image-amd64 clean force install-claude \
 	selfcheck selfcheck-install selfcheck-uninstall selfcheck-status
 
 build:
@@ -53,6 +53,20 @@ lint:
 	  exit 1; \
 	fi
 	GOFLAGS=-p=1 go vet ./...
+
+# What is known of the code's dependencies and of the secrets in its history: the Go code and
+# the modules it calls, each lockfile with the scanner the server runs, and every commit.  It
+# reaches the network, and each runs whatever the others found.  The images are selfcheck's.
+# Each tool is pinned, and go.sum's public database holds it to what was published.
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
+GITLEAKS := github.com/zricethezav/gitleaks/v8@v8.30.1
+OSV_SCANNER := github.com/google/osv-scanner/v2/cmd/osv-scanner@$(shell sed -n 's/^ARG OSV_SCANNER_VERSION=//p' Dockerfile)
+security:
+	@failed=0; \
+	go run $(GOVULNCHECK) ./... || failed=1; \
+	go run $(OSV_SCANNER) scan source --recursive --no-resolve --config scripts/source-scan.toml . || failed=1; \
+	go run $(GITLEAKS) git --no-banner --redact --verbose --config scripts/gitleaks.toml . || failed=1; \
+	exit $$failed
 
 # Runs the deployment in ./deploy, stamped with what the working tree reports.  The image
 # is built only when something it is built from has changed; the container is recreated
