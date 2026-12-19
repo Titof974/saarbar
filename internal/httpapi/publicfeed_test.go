@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -141,5 +142,42 @@ func TestAnOSVRecordTellsOfExploitation(t *testing.T) {
 	_, raw := send(t, "GET", ts.URL+"/v1/feed/osv/CVE-2026-10007", "", "")
 	if err := json.Unmarshal(raw, &o); err != nil || !o.DatabaseSpecific.Exploited || o.DatabaseSpecific.EPSS != 0.94 {
 		t.Errorf("the record = %s, %v", raw, err)
+	}
+}
+
+// feedBudget is the most the feed may take to make from a library of 10,000 articles, some
+// way above what a small machine takes: past it, the five minutes it is kept are too few.
+const feedBudget = 10 * time.Second
+
+// BenchmarkVisitorsFeed measures the reading the open feeds keep for visitors, and fails past
+// feedBudget: go test ./internal/httpapi -run '^$' -bench VisitorsFeed
+func BenchmarkVisitorsFeed(b *testing.B) {
+	s, err := store.Open(filepath.Join(b.TempDir(), "db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer s.Close()
+	for i := range 10000 {
+		guid := fmt.Sprint(i)
+		id, err := s.AddArticle(store.Article{Source: "oss", GUID: guid, URL: "https://example.org/" + guid,
+			Title: "about " + guid, State: store.ArticlePending})
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := s.ArticleExtracted(id, "test:model", "p1", store.Extraction{Vulnerability: true, Severity: "high",
+			IDs:      []string{fmt.Sprintf("CVE-2026-%d", 10000+i)},
+			Packages: []store.ArticlePackage{{Ecosystem: "npm", Name: "lib" + guid, Fixed: "1.2.3"}}}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	srv := &Server{Store: s, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	for b.Loop() {
+		feed, err := srv.newFeed()
+		if err != nil || len(feed.records) != 10000 {
+			b.Fatalf("%d records, %v", len(feed.records), err)
+		}
+	}
+	if each := b.Elapsed() / time.Duration(b.N); each > feedBudget {
+		b.Errorf("a reading took %s, over %s", each, feedBudget)
 	}
 }

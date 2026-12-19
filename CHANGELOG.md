@@ -19,6 +19,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - The guide and the example configuration say that the main token crosses the network in clear when the main listener is on an address others reach with no `tls` and no proxy holding a certificate.
 - An IPv6 address that stands for an IPv4 one, by NAT64 or 6to4, is refused when that one is of this machine or its network, and so are the networks reserved for no site's use.  Such an address, given for a feed, an article or a webhook, could lead the server to its own network where one translates them.
 - The image's osv-scanner connects only outside the server's machine and network.  A `pom.xml` names the registries the scanner asks, so whoever could push to a branch could have it ask an address the server alone reaches.  **If your `pom.xml` files name a registry on your own network, list it in `SAARBAR_SCANNER_INSIDE`** (`nexus.example.org:443`): without it their transitive packages are no longer found.  An osv-scanner installed by other means is not held.
+- Tests hold every route to letting no caller do more through an MCP tool than directly, every handler to asking who calls, every HTTP client to naming what it may reach, and what a branch holds to following its repository from one project to another.
 
 ### Added
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
