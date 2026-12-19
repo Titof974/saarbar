@@ -56,6 +56,13 @@ RUN apk add --no-cache git
 WORKDIR /src
 RUN git clone --quiet --depth 1 --branch "$OSV_SCANNER_VERSION" https://github.com/google/osv-scanner . \
  && test "$(git rev-parse HEAD)" = "$OSV_SCANNER_COMMIT"
+# A repository's pom.xml names registries the scanner asks, so its connections are held to
+# the outside by the server's own rule.  Every client it makes uses the default transport.
+COPY internal/fetch/outward.go internal/fetch/scanner.go ./internal/saarbar/fetch/
+RUN printf '%s\n' 'package main' \
+      'import ("net/http"; "os"; "github.com/google/osv-scanner/v2/internal/saarbar/fetch")' \
+      'func init() { http.DefaultTransport = fetch.ScannerTransport(os.Getenv) }' \
+      > cmd/osv-scanner/outward.go
 RUN --mount=type=cache,target=/root/.cache/go-build \
     go get github.com/klauspost/compress@v1.20.2 go.opentelemetry.io/otel@v1.47.0 \
       go.opentelemetry.io/otel/trace@v1.47.0 golang.org/x/crypto@v0.58.0 \

@@ -54,3 +54,17 @@ func TestTheImagesAreBuiltFromWhatIsPinned(t *testing.T) {
 		}
 	}
 }
+
+// The scanner of the image is built holding its connections to the outside, since a
+// repository's manifest names addresses it asks.
+func TestTheImagesScannerIsHeldToTheOutside(t *testing.T) {
+	raw, err := os.ReadFile("../../Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"COPY internal/fetch/outward.go internal/fetch/scanner.go ", "fetch.ScannerTransport(os.Getenv)"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("Dockerfile lacks %q", want)
+		}
+	}
+}

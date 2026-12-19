@@ -61,6 +61,7 @@ file, so a change to one takes a recreated container (`make up`).
 | `SAARBAR_GITHUB_TOKEN`  | no       | A GitHub token, for listing and cloning the organization's private repositories |
 | `SAARBAR_REQUEST_TOKEN` | no       | The token a CI workflow holds to ask for a check                   |
 | `SAARBAR_BASE_URL`      | no       | The address notifications link to, the public one for a team; empty, they carry no link |
+| `SAARBAR_SCANNER_INSIDE` | no      | The package registries on your own network a `pom.xml` may have the scanner ask, as `nexus.example.org:443`, comma-separated; any other address inside is refused |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | no | The SMTP credentials                                       |
 | `SAARBAR_IMAGE_DIGEST`  | no       | The image's digest, which the server logs at start, since it cannot read it from inside |
 

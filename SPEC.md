@@ -393,6 +393,14 @@ is stored once by the digest of its content, which counts the licences only wher
 some: one recorded before them keeps its digest, and the same packages found with licences
 are another inventory.
 
+To find what a `pom.xml` or a `requirements.txt` brings in, the scanner asks registries, and a
+`pom.xml` names its own.  The image's scanner is built to connect only outside the server's
+machine and network, by a manifest's address or by a redirect, so that whoever may push to a
+branch has it ask nothing the server alone reaches.  The proxies of the environment are used,
+and `SAARBAR_SCANNER_INSIDE` names the registries inside that it may ask, each a `host:port`,
+comma-separated.  One refused leaves the scan with the packages the manifest itself names.  A
+scanner the server is given from elsewhere is not so held.
+
 The scanner gives no group to a Gradle lockfile's packages, though each line names the
 configurations that resolve it, so the server reads them.  A package no shipped runtime
 classpath resolves is put in `dev`: one only Android lint, ktlint, KSP, kapt or an
