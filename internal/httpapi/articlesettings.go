@@ -134,18 +134,23 @@ func (s *Server) handleChangeArticleSource(w http.ResponseWriter, r *http.Reques
 		s.failArticleSettings(w, err)
 		return
 	}
+	// The log, like the audit, names only what the request changed, and by its value: a
+	// pointer logged as it is shows an address, or <nil> for what was left alone.
 	var done []string
+	logged := []any{"source", name}
 	if in.URL != "" {
 		done = append(done, "now at "+in.URL)
+		logged = append(logged, "url", in.URL)
 	}
 	if in.Paused != nil {
 		done = append(done, map[bool]string{true: "paused", false: "resumed"}[*in.Paused])
+		logged = append(logged, "paused", *in.Paused)
 	}
 	if in.Template != nil {
 		done = append(done, "read by "+readBy(*in.Template))
+		logged = append(logged, "template", *in.Template)
 	}
-	s.Log.Info("article source changed", "source", name, "url", in.URL, "paused", in.Paused,
-		"template", in.Template, "by", s.who(r))
+	s.Log.Info("article source changed", append(logged, "by", s.who(r))...)
 	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("source %s %s", name, joinAnd(done)))
 	s.answerArticleSettings(w, http.StatusOK)
 }

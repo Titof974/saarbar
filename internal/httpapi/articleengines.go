@@ -58,17 +58,24 @@ func (s *Server) handleChangeArticleEngine(w http.ResponseWriter, r *http.Reques
 		s.failArticleEngine(w, err)
 		return
 	}
+	// The log, like the audit, names only what the request changed, and by its value: a
+	// pointer logged as it is shows an address, or <nil> for what was left alone.  A token
+	// is logged as given, never as itself.
 	var done []string
+	logged := []any{"engine", name}
 	if in.URL != "" {
 		done = append(done, "now at "+in.URL)
+		logged = append(logged, "url", in.URL)
 	}
 	if in.Token != nil {
 		done = append(done, "given another token")
+		logged = append(logged, "token", "another")
 	}
 	if in.Paused != nil {
 		done = append(done, map[bool]string{true: "paused", false: "resumed"}[*in.Paused])
+		logged = append(logged, "paused", *in.Paused)
 	}
-	s.Log.Info("article engine changed", "engine", name, "url", in.URL, "token", in.Token != nil, "paused", in.Paused, "by", s.who(r))
+	s.Log.Info("article engine changed", append(logged, "by", s.who(r))...)
 	s.audit(store.AuditArticles, s.who(r), r, fmt.Sprintf("engine %s %s", name, joinAll(done)))
 	s.answerArticleSettings(w, http.StatusOK)
 }

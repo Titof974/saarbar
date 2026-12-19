@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,8 +72,15 @@ func TestAnAdminKeepsTheArticleEngines(t *testing.T) {
 	if _, raw := w.send(t, owner, "GET", "/settings", ""); !strings.Contains(string(raw), "only the engines below read") {
 		t.Error("the settings do not say the engines read alone")
 	}
+	// The log says what the engine was changed to, never where the request held it.
+	var logged strings.Builder
+	w.srv.Log = slog.New(slog.NewTextHandler(&logged, nil))
 	res, raw = w.send(t, owner, "PATCH", "/v1/settings/articles/engines/central", `{"url": "`+engine.URL+`/", "paused": true}`)
 	status("changing it", res, raw, 200)
+	if line := logged.String(); !strings.Contains(line, "engine=central") || !strings.Contains(line, "paused=true") ||
+		strings.Contains(line, "token=") || strings.Contains(line, "0x") {
+		t.Errorf("the change is logged as %q", line)
+	}
 	if err := json.Unmarshal(raw, &o); err != nil || o.Engines[0].PausedBy != owner || o.Engines[0].URL != engine.URL+"/" {
 		t.Errorf("the engine changed = %+v", o.Engines)
 	}
