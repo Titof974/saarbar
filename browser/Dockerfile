@@ -1,12 +1,12 @@
 # The browser service: Camoufox behind a small HTTP server, for Saarbar's article watch to
 # read the sites that turn a plain request away.  See server.py.
 # Its base is named by its digest, as the server's own Dockerfile names its bases and says why.
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+FROM python:3.12-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 
 # What Firefox needs to run, and a virtual display for it: a headless browser is easier to
 # tell from a person's.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libgtk-3-0 libdbus-glib-1-2 libx11-xcb1 libxtst6 libxt6 libasound2 libpci3 \
+      libgtk-3-0t64 libdbus-glib-1-2 libx11-xcb1 libxtst6 libxt6t64 libasound2t64 libpci3 \
       xvfb xauth fonts-liberation ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
