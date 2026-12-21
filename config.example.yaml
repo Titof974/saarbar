@@ -182,7 +182,9 @@ advisories:
   # disabled: true
   # A mirror of OSV, in place of its own addresses: the index of modified advisories per
   # ecosystem, and the API serving one by id, which a check of a machine asks too, of its
-  # kernel's flaws known to be exploited.
+  # kernel's flaws known to be exploited.  All the flaws of the kernels are read from it too,
+  # with /v1/querybatch, apart from the checks: thousands of advisories, several gigabytes
+  # the first time for Ubuntu's.  None is when the watch is disabled.
   # osv_index: https://osv-vulnerabilities.storage.googleapis.com
   # osv_api:   https://api.osv.dev
 

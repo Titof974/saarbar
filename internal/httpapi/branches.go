@@ -181,6 +181,9 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	if len(left.Kernels) > 0 {
 		body["kernels_not_scanned"] = left.Kernels
 		body["exploited_kernel_flaws_checked"] = left.Exploited
+		if len(left.Readings) > 0 {
+			body["kernel_flaws"] = left.Readings
+		}
 	}
 	s.writeTagged(w, r, body)
 }

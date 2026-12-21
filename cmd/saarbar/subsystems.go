@@ -76,6 +76,8 @@ type subsystems struct {
 	// logins logins keeps, which get the secret key once the models have opened it.
 	images *images.Watcher
 	logins *images.Logins
+	// kernels reads the advisories of the kernels the checks leave out of their scan.
+	kernels *kernel.Lookup
 
 	// What the configuration may leave out, nil when it does.
 	dtrack       *dependencytrack.Connector
@@ -187,6 +189,8 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	s.repositories = &gitaccess.Keeper{Store: s.db}
 	s.buildImages()
 	s.matcher = newMatcher(cfg, s.db, s.notifier, s.counted, s.log)
+	s.kernels = &kernel.Lookup{Exploited: s.db.ExploitedKernelCVEs,
+		API: cmp.Or(cfg.Advisories.OSVAPI, advisories.DefaultAPI), HTTP: &http.Client{Timeout: time.Minute}}
 	check := &checker.Checker{
 		Store:                  s.db,
 		Scanner:                scan,
@@ -202,8 +206,7 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 		UntrustedRepositoryVEX: cfg.VEX.RepositoryUntrusted(),
 		Inventoried:            s.matcher,
 		Images:                 s.images,
-		Kernels: &kernel.Lookup{Exploited: s.db.ExploitedKernelCVEs,
-			API: cmp.Or(cfg.Advisories.OSVAPI, advisories.DefaultAPI), HTTP: &http.Client{Timeout: time.Minute}},
+		Kernels:                s.kernels,
 	}
 	s.sched = scheduler.New(s.db, check, cfg.DefaultPeriod, cfg.MaxConcurrentChecks, s.log)
 	s.sched.RetryDelay = cfg.RetryDelay

@@ -21,7 +21,7 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   {{- else}}
   <td colspan="2" class="muted">waiting for its first report</td>
   {{- end}}
-  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
+  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Readings}}{{range .Readings}}<div class="muted">{{readingLine .}}</div>{{end}}{{else if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
   <td class="action"><div class="row-actions">{{if .MayToken}}<button type="button" class="btn new-token">new command</button>{{end}}{{if .MayRemove}}<button type="button" class="btn destructive remove-machine">remove</button>{{end}}</div></td>
 </tr>
 {{else}}
@@ -43,7 +43,8 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   <label class="field">Environment
     <input id="machine-environment" autocomplete="off" value="production" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" required>
   </label>
-  <p id="machine-error" class="failed" hidden></p>
+  {{if .ReadsKernels}}<p id="machine-first-load" class="muted"><b>Ubuntu:</b> the first machine of a release has the server download the advisories of its kernel, several gigabytes, for a quarter of an hour or more.  Its other findings do not wait for them, and the next machines with that kernel reuse them.</p>
+  {{end}}<p id="machine-error" class="failed" hidden></p>
   <div class="actions">
     <button id="machine-cancel" type="button" class="btn quiet">Cancel</button>
     <button type="submit" class="btn quiet">Add</button>

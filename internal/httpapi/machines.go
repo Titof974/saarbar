@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/canarytech-io/saarbar/internal/machines"
@@ -362,9 +363,20 @@ func reportSummary(address string, b store.Branch, report machines.Report, store
 			c.Critical, c.High, c.Medium, c.Low, c.Unknown)
 	}
 	if len(left.Kernels) > 0 {
-		fmt.Fprintf(&out, "saarbar: the kernel is not scanned: %s.\n", left.Names())
+		if len(left.Readings) > 0 {
+			out.WriteString("saarbar: the kernel is scanned apart from this check, and its flaws are counted on the page.\n")
+		} else {
+			fmt.Fprintf(&out, "saarbar: the kernel is not scanned: %s.\n", left.Names())
+		}
 		if looked := left.Looked(); looked != "" {
 			fmt.Fprintf(&out, "saarbar: %s.\n", looked)
+		}
+		for _, k := range left.Readings {
+			fmt.Fprintf(&out, "saarbar: %s.\n", readingLine(k))
+		}
+		if slices.ContainsFunc(left.Readings, firstLoad) {
+			out.WriteString("saarbar: the first scan of an Ubuntu release's kernel has the server download several gigabytes, " +
+				"and takes a quarter of an hour or more.\n")
 		}
 	}
 	if newest := report.NewestKernel(); newest != "" && newest != report.Running {
@@ -404,6 +416,9 @@ func deref(s *string) string {
 type machinesView struct {
 	Machines []machineView
 	MayAdd   bool
+	// ReadsKernels is whether the server reads every flaw of the kernels, whose first load the
+	// dialog that adds a machine warns of.
+	ReadsKernels bool
 	pageHead
 }
 
@@ -416,5 +431,6 @@ func (s *Server) handleMachinesDashboard(w http.ResponseWriter, r *http.Request)
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	s.render(w, r, "machines.html", machinesView{Machines: list, MayAdd: c.mayAnywhere(store.PermSBOM), pageHead: s.pageHead()})
+	s.render(w, r, "machines.html", machinesView{Machines: list, MayAdd: c.mayAnywhere(store.PermSBOM),
+		ReadsKernels: s.AdvisoryPeriod > 0, pageHead: s.pageHead()})
 }

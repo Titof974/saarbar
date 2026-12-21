@@ -566,17 +566,56 @@ function render(data) {
   const kernels = data.kernels_not_scanned ?? [];
   if (kernels.length) {
     const looked = data.exploited_kernel_flaws_checked ?? 0;
+    const readings = data.kernel_flaws ?? [];
     const names = kernels.map((k) => `${k.package} ${k.version}`).join(', ');
-    parts.push(el('p', {class: 'note', role: 'note'},
-      el('b', {text: 'The kernel is not scanned: '}), `${names}.  Its advisories run to thousands, too many to read at once.  `
-      + 'The last kernel, once the machine is rebooted, has the fixes released so far; many flaws have none yet.'
-      + (looked ? `  Only its ${looked} flaws known to be exploited are looked up.` : '')));
+    parts.push(readings.length
+      ? el('div', {class: 'note', role: 'note'},
+        el('p', {}, el('b', {text: 'The kernel is scanned apart: '}), 'its flaws are counted here, and are not among the findings'
+          + (looked ? `, but for the ${looked} known to be exploited that are looked up.` : '.')), ...kernelFlaws(readings))
+      : el('p', {class: 'note', role: 'note'},
+        el('b', {text: 'The kernel is not scanned: '}), `${names}.  Its advisories run to thousands, too many to read at once.  `
+        + 'The last kernel, once the machine is rebooted, has the fixes released so far; many flaws have none yet.'
+        + (looked ? `  Only its ${looked} flaws known to be exploited are looked up.` : '')));
   }
   if (c.status === 'succeeded') parts.push(changesOf(c));
 
   // Every finding the check reported, whatever its ecosystem, in one table to sort and filter.
   if ((data.findings ?? []).length > 0) parts.push(findingsTable(data.findings));
   result.replaceChildren(...parts);
+}
+
+// Every flaw of the kernels, read apart from the checks: a line for each
+// kernel, how many a later version fixes and how many nothing fixes yet, by severity.
+function kernelFlaws(readings) {
+  const said = (counts) => {
+    const levels = ['critical', 'high', 'medium', 'low', 'unknown'].filter((l) => counts[l] > 0);
+    const total = levels.reduce((sum, l) => sum + counts[l], 0);
+    const each = levels.map((l) => `${counts[l].toLocaleString('en')} ${l === 'unknown' ? 'unrated' : l}`).join(', ');
+    return total.toLocaleString('en') + (each ? ` (${each})` : '');
+  };
+  const lines = readings.map((k) => {
+    let text;
+    if (k.read_at) {
+      text = `${said(k.fixable)} of its flaws are fixed in a later version, and ${said(k.unfixed)} have no fix yet, as of `;
+    } else if (k.error) {
+      text = 'its flaws could not be read, and will be tried again.';
+    } else if (!k.flaws) {
+      text = 'its flaws are about to be read.';
+    } else {
+      text = `reading its flaws, ${k.read.toLocaleString('en')} of ${k.flaws.toLocaleString('en')}.`;
+    }
+    const line = el('p', {class: 'kernel-flaws'}, el('b', {text: `${k.package} ${k.version}: `}), text);
+    if (k.read_at) line.append(el('time', {datetime: k.read_at, text: showDate(k.read_at)}), '.');
+    if (k.read_at && k.error) line.append('  The last reading failed, and will be tried again.');
+    return line;
+  });
+  // Debian's advisories are small: only Ubuntu's are worth a warning.
+  if (readings.some((k) => !k.read_at && !k.error && k.ecosystem.startsWith('Ubuntu'))) {
+    lines.push(el('p', {class: 'kernel-flaws first-load'}, el('b', {text: 'First scan: '}),
+      'the server is downloading the advisories of this Ubuntu release\'s kernel, several gigabytes, which takes a quarter of an hour or more.  '
+      + 'The findings below do not wait for it.'));
+  }
+  return lines;
 }
 
 // What changed since the revision before: the packages, and the vulnerabilities that came

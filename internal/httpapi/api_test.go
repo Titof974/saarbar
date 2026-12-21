@@ -925,7 +925,7 @@ func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequ
 	return id, true, rq.err
 }
 
-func requestServer(t *testing.T) (*httptest.Server, *store.Store, *requester) {
+func requestServer(t *testing.T, set ...func(*Server)) (*httptest.Server, *store.Store, *requester) {
 	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
@@ -939,6 +939,9 @@ func requestServer(t *testing.T) (*httptest.Server, *store.Store, *requester) {
 		Integrations: []Integration{{Name: "pipeline", Token: pipelineToken,
 			Routes: []string{"PUT /v1/vulns/{repository}/{branch}/sbom"}}},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	for _, f := range set {
+		f(srv)
+	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts, s, rq

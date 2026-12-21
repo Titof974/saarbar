@@ -39,6 +39,8 @@ type Result struct {
 	Kernels []store.Package `json:"kernels_not_scanned,omitempty"`
 	// Exploited is how many flaws of the kernel known to be exploited were looked up on them.
 	Exploited int `json:"exploited_kernel_flaws_checked,omitempty"`
+	// Readings count every flaw of those kernels, read apart from the check.
+	Readings []store.KernelReading `json:"kernel_flaws,omitempty"`
 }
 
 // Inventory is where a package is installed, and the branches that cannot say.

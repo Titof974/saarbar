@@ -2561,7 +2561,8 @@ that is no machine is answered 404.
 The Linux kernel an SBOM lists, a machine's or an uploaded one, is left out of the scan when it
 is Ubuntu's or Debian's.  Both record each flaw of the kernel as an advisory of its own,
 thousands for one version, and Ubuntu's take half a megabyte each: the scanner reads them all
-at once, and the check of one machine took several gigabytes.  The last kernel, once the
+at once, and the check of one machine took several gigabytes.  The server reads them itself
+instead, apart from the checks, as said below.  The last kernel, once the
 machine is rebooted, has the fixes released so far, and many flaws have none yet.  The kernels are
 the source packages `linux`, `linux-<version>` and `linux-<flavour>`, `linux-aws-6.8` for one;
 `linux-firmware` and `linux-base` are none, and are scanned.  The kernels of the RPM
@@ -2571,11 +2572,11 @@ scanner itself leaves the kernel out of a container image, which runs its host's
 The kernels left out are in the check's inventory, so that a search finds them and an article
 is matched against them.  The advisory watch leaves them out as a check does.  Nothing found on
 the kernel is then not a kernel with nothing to fix, and whoever reads the check is told: the
-branch's page names the kernels above the findings, the machines page says *kernel not scanned*
-beside the counts, the script prints them, and
-`GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP tools answer
-them under `kernels_not_scanned`, each with its `ecosystem`, `package` and `version`.  The field
-is absent when there is none, and for a check made before the kernel was left out.
+branch's page says it above the findings, the machines page beside the counts, and the script
+prints it.  `GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP
+tools answer the kernels under `kernels_not_scanned`, each with its `ecosystem`, `package` and
+`version`.  The field is absent when there is none, and for a check made before the kernel was
+left out.
 
 Of the kernel's flaws, those known to be exploited are looked up all the same, some forty of
 the thousands: the ones CISA's catalog, which the [exploitation watch](#exploitation-watch) keeps,
@@ -2588,6 +2589,29 @@ old one kept to start from is reported until it is removed.  An advisory that ca
 asked twice, fails the check, since the findings it leaves out would be taken for fixed ones.
 `exploited_kernel_flaws_checked` says how many were looked up, and the pages and the script say
 it too; with `exploitation.disabled`, or before the catalog is first read, it is 0 and none is.
+
+All the kernel's flaws are read apart from the checks, which neither wait for that nor fail with
+it, for a machine and for an uploaded SBOM alike.  Within a minute of the check, then every day,
+the server asks OSV, or `advisories.osv_api`, which advisories match each version of a kernel the
+last check left out, by id, and reads those it does not keep or that were modified since, ten at a
+time.  Of each it keeps the severity and the versions that fix it, by the distribution's release
+and the kernel's package, so that neither another version nor another machine reads them again.  A
+reading stopped by a restart goes on from the advisories kept.  One that fails does too, five
+minutes later, each request having been made four times; what the last one counted stands
+meanwhile.  A kernel no enabled branch has had for thirty days is deleted.  A first reading of
+Ubuntu's downloads several gigabytes, once for all the machines of a release, which the dialog
+that adds a machine warns of, as do the branch's page and the script until it is over.  With
+`advisories.disabled` nothing is read, and the pages and the script say *kernel not scanned* and
+name the kernels.
+
+What is read is counted and not listed: how many flaws a later version fixes and how many nothing
+fixes yet, by severity, for each kernel installed.  They are no findings: no count of the check
+holds them, no target is notified of them, and those known to be exploited are looked up as
+findings all the same.  The branch's page shows them above the findings, the machines page and
+the script's answer their totals, and the check's result, `GET /v1/machines` and the MCP tools
+answer them under `kernel_flaws`: for each kernel its `flaws`, how many were `read`, `fixable`
+and `unfixed` by severity, `read_at`, absent until a first reading is over, and `error` when the
+last one failed.  They say what is known now, whichever check is read.
 
 A machine keeps running the kernel it started with until it is rebooted, whatever has been
 installed since.  Its report says which one that is, and on Debian and Ubuntu the server

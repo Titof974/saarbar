@@ -5,12 +5,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/canarytech-io/saarbar/internal/store"
 )
 
-// Whoever reads the check of a machine is told its kernel was left out: the script's
-// answer, the API, and the machines page.  A subject that lists none is told nothing.
+// Whoever reads the check of a machine is told its kernel was left out, and is not read apart
+// where the server watches no advisory: the script's answer, the API, and the machines page.  A subject that lists none is told nothing.
 func TestAMachinesKernelIsSaidNotToBeScanned(t *testing.T) {
 	ts, _, rq := requestServer(t)
 	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
@@ -50,7 +51,7 @@ func TestAMachinesKernelIsSaidNotToBeScanned(t *testing.T) {
 		Exploited int             `json:"exploited_kernel_flaws_checked"`
 	}
 	if _, raw := send(t, "GET", result, token, ""); json.Unmarshal(raw, &said) != nil || len(said.Kernels) != 2 ||
-		said.Kernels[1].Version != "6.1.140-1" || said.Exploited != 38 {
+		said.Kernels[1].Version != "6.1.140-1" || said.Exploited != 38 || strings.Contains(string(raw), `"kernel_flaws"`) {
 		t.Errorf("the check = %s", raw)
 	}
 	if _, raw := send(t, "GET", ts.URL+"/v1/machines", token, ""); !strings.Contains(string(raw), `"kernels_not_scanned"`) ||
@@ -122,6 +123,95 @@ func TestAMachineIsSaidToBeDueAReboot(t *testing.T) {
 		if strings.Contains(string(page), "reboot due") != c.due || strings.Contains(string(own), "A reboot is due") != c.due ||
 			strings.Contains(string(own), "<dt>kernel</dt>") != (c.running != "") {
 			t.Errorf("running %q: the pages do not say whether a reboot is due", c.running)
+		}
+	}
+}
+
+// Every flaw of a machine's kernel is counted, in the script's answer, the API and the machines
+// page, apart from the findings; none is where the server watches no advisory.
+func TestTheFlawsOfAKernelAreCounted(t *testing.T) {
+	ts, db, rq := requestServer(t, func(s *Server) { s.AdvisoryPeriod = time.Hour })
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	k := store.Package{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.128-1", SourcePath: "bom.cdx.json"}
+	rq.packages, rq.kernel = []store.Package{k}, &store.KernelScan{}
+	reading := store.KernelReading{Ecosystem: k.Ecosystem, Package: k.Name, Version: k.Version, StartedAt: store.Now()}
+	machine := ts.URL + "/v1/machines/web-01/production"
+	says := func(when, script, page string, readings int) {
+		t.Helper()
+		_, text := sendAs(t, "POST", machine+"/report", made.Token, report, asText)
+		if !strings.Contains(text, script) {
+			t.Errorf("%s, the answer does not say %q:\n%s", when, script, text)
+		}
+		if _, raw := send(t, "GET", ts.URL+"/machines", token, ""); !strings.Contains(string(raw), page) {
+			t.Errorf("%s, the machines page does not say %q", when, page)
+		}
+		var said struct {
+			Findings []store.Finding       `json:"findings"`
+			Readings []store.KernelReading `json:"kernel_flaws"`
+		}
+		_, raw := send(t, "GET", ts.URL+"/v1/vulns/web-01/production/checks/latest", token, "")
+		if err := json.Unmarshal(raw, &said); err != nil || len(said.Readings) != readings || len(said.Findings) != 0 {
+			t.Errorf("%s, the check = %s", when, raw)
+		}
+	}
+	says("just reported", "the kernel is scanned apart from this check", "linux 6.1.128-1: its flaws are about to be read", 1)
+	put := func() {
+		t.Helper()
+		if err := db.PutKernelReading(reading); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reading.Flaws, reading.Read = 2000, 700
+	put()
+	says("during the reading", "linux 6.1.128-1: reading its flaws, 700 of 2000", "reading its flaws, 700 of 2000", 1)
+	reading.Error = "OSV said no"
+	put()
+	says("once it failed", "its flaws could not be read, and will be tried again", "could not be read", 1)
+	reading.Error, reading.ReadAt, reading.Read = "", store.Now(), 2000
+	reading.Fixable, reading.Unfixed = store.Counts{High: 300, Critical: 5}, store.Counts{Unknown: 1695}
+	put()
+	says("once read", "linux 6.1.128-1: 305 flaws fixed since, 1695 with no fix yet", "305 flaws fixed since, 1695 with no fix yet", 1)
+	if _, raw := send(t, "GET", ts.URL+"/v1/machines", token, ""); !strings.Contains(string(raw), `"kernel_flaws"`) {
+		t.Errorf("the machines = %s", raw)
+	}
+}
+
+// The first reading of an Ubuntu kernel, several gigabytes, is warned of: before a machine is
+// added, and by the script's answer until it is over.  Debian's is small, and a server that
+// watches no advisory downloads none.
+func TestTheFirstLoadOfAnUbuntuKernelIsWarnedOf(t *testing.T) {
+	const warning, dialog = "download several gigabytes", `id="machine-first-load"`
+	quiet, _, _ := requestServer(t)
+	if _, raw := send(t, "GET", quiet.URL+"/machines", token, ""); strings.Contains(string(raw), dialog) {
+		t.Error("a server that watches no advisory warns of a download")
+	}
+	ts, db, rq := requestServer(t, func(s *Server) { s.AdvisoryPeriod = time.Hour })
+	if _, raw := send(t, "GET", ts.URL+"/machines", token, ""); !strings.Contains(string(raw), dialog) {
+		t.Error("the dialog that adds a machine does not warn of the download")
+	}
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	rq.kernel = &store.KernelScan{}
+	for _, c := range []struct {
+		ecosystem, read, failed string
+		warned                  bool
+	}{{"Debian:12", "", "", false}, {"Ubuntu:24.04:LTS", "", "", true}, {"Ubuntu:24.04:LTS", "", "OSV said no", false},
+		{"Ubuntu:24.04:LTS", store.Now(), "", false}} {
+		rq.packages = []store.Package{{Ecosystem: c.ecosystem, Name: "linux", Version: "6.8.0-124.124", SourcePath: "bom.cdx.json"}}
+		if err := db.PutKernelReading(store.KernelReading{Ecosystem: c.ecosystem, Package: "linux", Version: "6.8.0-124.124",
+			Flaws: 10, StartedAt: store.Now(), ReadAt: c.read, Error: c.failed}); err != nil {
+			t.Fatal(err)
+		}
+		_, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
+		if strings.Contains(text, warning) != c.warned {
+			t.Errorf("%+v, the answer:\n%s", c, text)
 		}
 	}
 }

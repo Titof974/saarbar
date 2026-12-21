@@ -9,6 +9,7 @@ import (
 
 	"github.com/canarytech-io/saarbar/internal/advisories"
 	"github.com/canarytech-io/saarbar/internal/exploitation"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 )
 
 // loops are the background loops.  Each runs until the context ends; one the configuration
@@ -18,6 +19,7 @@ func (s *subsystems) loops() []func(context.Context) {
 		s.sched.Run,
 		s.watchAdvisories,
 		s.watchExploitation,
+		s.readKernels,
 		s.watchArticles,
 		s.watchImages,
 		s.reconcileArticles,
@@ -67,6 +69,15 @@ func (s *subsystems) watchExploitation(ctx context.Context) {
 	}
 	s.log.Info("watching exploitation", "period", cfg.Exploitation.Period, "kev", watch.KEV, "epss", watch.EPSS)
 	watch.Run(ctx)
+}
+
+// readKernels reads every flaw of the kernels the checks leave out of their scan.  It asks OSV
+// for thousands of advisories, as the watch of them does, and is disabled with it.
+func (s *subsystems) readKernels(ctx context.Context) {
+	if s.cfg.Advisories.Disabled {
+		return
+	}
+	(&kernel.Reader{Store: s.db, Lookup: s.kernels, Log: s.log, Pause: time.Second}).Run(ctx)
 }
 
 func (s *subsystems) watchImages(ctx context.Context) {

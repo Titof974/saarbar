@@ -290,15 +290,20 @@ changed since the one before, and takes a VEX.  **new command** on its row makes
 which stops the old one at once, a daily job's included: run the new daily command to install
 it again.  **remove** deletes it with its checks.
 
-The Linux kernel of an Ubuntu or a Debian machine is **not scanned**: its advisories run to
-thousands, too many to read at once.  The last kernel, once the machine is rebooted, has the
-fixes released so far, and many flaws have none yet.  The
-machine's page, the machines page and the script's answer name the kernels left out, so no
-finding on the kernel does not mean it is up to date.  Only its flaws **known to be exploited**,
-some forty in CISA's catalog, are looked up, one by one, on every kernel installed, and are
-findings as any other; none is when `exploitation` is disabled.  An old kernel kept beside the
-new one is reported until you remove it.  Upgrade the kernel with the system's packages
-and start the machine again.  The same goes for an SBOM you upload that lists such a kernel.
+The Linux kernel of an Ubuntu or a Debian machine is scanned **apart from its checks**: its
+advisories run to thousands, too many to read at once.  The server reads them a few at a time,
+and the machine's page counts, for each kernel installed, the flaws a later version fixes and
+those nothing fixes yet.  The first reading of an Ubuntu release's kernel downloads several
+gigabytes and takes a quarter of an hour or more, which **add machine**, the machine's page and
+the script's answer warn of; after it, only new and modified advisories are read, once
+a day.  The flaws counted there are not findings, and notify no one.  With `advisories.disabled`
+they are not read, and the pages say that the kernel is not scanned.
+
+The kernel's flaws **known to be exploited**, some forty in CISA's catalog, are looked up at each
+check on every kernel installed, and are findings as any other; none is when `exploitation` is
+disabled.  An old kernel kept beside the new one is reported until you remove it.  Upgrade the
+kernel with the system's packages and start the machine again.  The same goes for an SBOM you
+upload that lists such a kernel.
 
 On Debian and Ubuntu the pages and the script's answer also say when **a reboot is due**: a
 newer kernel is installed than the one that ran at the last report.  A daily job installed

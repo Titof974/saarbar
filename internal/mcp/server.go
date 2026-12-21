@@ -148,7 +148,9 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"kernels of a Debian or an Ubuntu machine the check left out: no finding " +
 			"on them does not mean they have no vulnerability.  Only the flaws of the " +
 			"kernel known to be exploited, exploited_kernel_flaws_checked of them, were " +
-			"looked up.",
+			"looked up.  kernel_flaws counts all the " +
+			"flaws of each of those kernels, none of which is in the findings: fixable " +
+			"those a later version fixes, unfixed those nothing fixes yet.",
 		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in findingsInput) (*sdk.CallToolResult, Result, error) {
 		r, err := c.Findings(ctx, in.Repository, in.Branch)

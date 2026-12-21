@@ -75,3 +75,61 @@ test("a machine due a reboot says so on both pages", async ({page, request}, inf
   }
   expect(errors).toEqual([]);
 });
+
+// What is known of every flaw of a kernel stands above the findings.  The tests' server reads
+// no advisory: the counts are given here.
+test("every flaw of a kernel is counted apart from the findings", async ({page, request}, info) => {
+  const errors = consoleErrors(page);
+  const name = `vm-scanned-${info.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  expect((await upload(request, name, [deb("linux", "6.8.0-155.155")])).ok()).toBe(true);
+  await page.route(`**/v1/vulns/${name}/production/checks/*`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), kernel_flaws: [{ecosystem: "Ubuntu:24.04:LTS",
+      package: "linux", version: "6.8.0-155.155", flaws: 2634, read: 2634, read_at: "2026-01-02T03:04:05Z",
+      fixable: {critical: 0, high: 2, medium: 1, low: 0, unknown: 0},
+      unfixed: {critical: 1, high: 0, medium: 2600, low: 0, unknown: 30}}]}});
+  });
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({colorScheme});
+    await page.goto(`/dashboard/${name}/production`);
+    const note = page.getByRole("note");
+    await expect(note).toContainText("The kernel is scanned apart");
+    await expect(note).toContainText("3 (2 high, 1 medium) of its flaws are fixed in a later version, "
+      + "and 2,631 (1 critical, 2,600 medium, 30 unrated) have no fix yet");
+    await expect(note.locator("time")).toHaveText("2026-01-02 03:04:05");
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+// The first reading of an Ubuntu kernel takes a while: its page says so until it is over.
+test("the first load of an Ubuntu kernel is warned of on its page", async ({page, request}, info) => {
+  const errors = consoleErrors(page);
+  const name = `vm-loading-${info.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  expect((await upload(request, name, [deb("linux", "6.8.0-155.155")])).ok()).toBe(true);
+  let reading;
+  await page.route(`**/v1/vulns/${name}/production/checks/*`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), kernel_flaws: [
+      {package: "linux", version: "6.8.0-155.155", flaws: 2634, read: 700, fixable: {}, unfixed: {}, ...reading}]}});
+  });
+  for (const [ecosystem, read_at, warned] of [["Ubuntu:24.04:LTS", undefined, 1], ["Debian:12", undefined, 0],
+    ["Ubuntu:24.04:LTS", "2026-01-02T03:04:05Z", 0]]) {
+    reading = {ecosystem, read_at};
+    await page.goto(`/dashboard/${name}/production`);
+    await expect(page.getByRole("note")).toContainText("linux 6.8.0-155.155: ");
+    await expect(page.locator(".first-load")).toHaveCount(warned);
+  }
+  reading = {ecosystem: "Ubuntu:24.04:LTS"};
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({colorScheme});
+    await page.goto(`/dashboard/${name}/production`);
+    await expect(page.locator(".first-load")).toContainText("several gigabytes");
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});
