@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/claude"
+	"github.com/canarytech-io/saarbar/internal/advisories"
 	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/checker"
 	"github.com/canarytech-io/saarbar/internal/config"
@@ -26,6 +28,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/gravatar"
 	"github.com/canarytech-io/saarbar/internal/httpapi"
 	"github.com/canarytech-io/saarbar/internal/images"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/logging"
 	"github.com/canarytech-io/saarbar/internal/maturity"
 	"github.com/canarytech-io/saarbar/internal/mcp"
@@ -199,6 +202,8 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 		UntrustedRepositoryVEX: cfg.VEX.RepositoryUntrusted(),
 		Inventoried:            s.matcher,
 		Images:                 s.images,
+		Kernels: &kernel.Lookup{Exploited: s.db.ExploitedKernelCVEs,
+			API: cmp.Or(cfg.Advisories.OSVAPI, advisories.DefaultAPI), HTTP: &http.Client{Timeout: time.Minute}},
 	}
 	s.sched = scheduler.New(s.db, check, cfg.DefaultPeriod, cfg.MaxConcurrentChecks, s.log)
 	s.sched.RetryDelay = cfg.RetryDelay

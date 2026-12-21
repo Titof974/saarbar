@@ -181,7 +181,8 @@ advisories:
   period: 15m
   # disabled: true
   # A mirror of OSV, in place of its own addresses: the index of modified advisories per
-  # ecosystem, and the API serving one by id.
+  # ecosystem, and the API serving one by id, which a check of a machine asks too, of its
+  # kernel's flaws known to be exploited.
   # osv_index: https://osv-vulnerabilities.storage.googleapis.com
   # osv_api:   https://api.osv.dev
 

@@ -294,7 +294,10 @@ The Linux kernel of an Ubuntu or a Debian machine is **not scanned**: its adviso
 thousands, too many to read at once.  The last kernel, once the machine is rebooted, has the
 fixes released so far, and many flaws have none yet.  The
 machine's page, the machines page and the script's answer name the kernels left out, so no
-finding on the kernel does not mean it is up to date.  Upgrade it with the system's packages
+finding on the kernel does not mean it is up to date.  Only its flaws **known to be exploited**,
+some forty in CISA's catalog, are looked up, one by one, on every kernel installed, and are
+findings as any other; none is when `exploitation` is disabled.  An old kernel kept beside the
+new one is reported until you remove it.  Upgrade the kernel with the system's packages
 and start the machine again.  The same goes for an SBOM you upload that lists such a kernel.
 
 On Debian and Ubuntu the pages and the script's answer also say when **a reboot is due**: a

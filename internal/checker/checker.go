@@ -16,6 +16,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/git"
 	"github.com/canarytech-io/saarbar/internal/ignores"
 	"github.com/canarytech-io/saarbar/internal/images"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/sbom"
 	"github.com/canarytech-io/saarbar/internal/scanner"
@@ -65,6 +66,9 @@ type Checker struct {
 	Inventoried Inventoried
 	// Images pulls the image a branch of an image watched names; nil, such a branch fails.
 	Images Images
+	// Kernels looks up the exploited flaws of the kernels left out of a scan; nil looks up
+	// none.
+	Kernels *kernel.Lookup
 }
 
 // Images pulls the image a branch of an image watched names, as the tarball the scanner reads,
@@ -252,12 +256,13 @@ func (c *Checker) scanSBOM(ctx context.Context, b store.Branch) (store.Result, e
 	// An RPM machine is scanned from rpm's database it reported with the SBOM, any other
 	// subject from the SBOM, without the kernel.
 	var report scanner.Report
+	var left *store.KernelScan
 	db, err := c.Store.PackageDatabaseOf(b.ID, doc.Digest)
 	switch {
 	case err == nil:
 		report, err = c.scanPackageDatabase(ctx, db)
 	case errors.Is(err, store.ErrNotFound):
-		report, err = c.scanDocument(ctx, dir, name, doc.Body)
+		report, left, err = c.scanDocument(ctx, dir, name, doc.Body)
 	}
 	if err != nil {
 		return store.Result{}, err
@@ -279,6 +284,7 @@ func (c *Checker) scanSBOM(ctx context.Context, b store.Branch) (store.Result, e
 		Findings:       report.Findings,
 		Packages:       report.Packages,
 		RawOutput:      report.Raw,
+		Kernel:         left,
 	}, nil
 }
 

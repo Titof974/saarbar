@@ -151,7 +151,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
-	branch, check, ok := s.checkOf(w, r)
+	_, check, ok := s.checkOf(w, r)
 	if !ok {
 		return
 	}
@@ -173,13 +173,14 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 		ecosystems = []string{}
 	}
 	body := map[string]any{"check": check, "ecosystems": ecosystems, "findings": findings}
-	kernels, err := s.kernelsOf(branch, check)
+	left, err := s.kernelsOf(check)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	if len(kernels) > 0 {
-		body["kernels_not_scanned"] = kernels
+	if len(left.Kernels) > 0 {
+		body["kernels_not_scanned"] = left.Kernels
+		body["exploited_kernel_flaws_checked"] = left.Exploited
 	}
 	s.writeTagged(w, r, body)
 }

@@ -39,7 +39,7 @@ var apiRoutes = []RouteGroup{
 		{"POST /v1/vulns/{repository}/{branch}/enable", "Checks the branch on its period again."},
 		{"DELETE /v1/vulns/{repository}/{branch}", "Removes the branch and everything recorded against it."},
 		{"GET /v1/vulns/{repository}/{branch}/checks", "The branch's checks, most recent first, a page at a time: limit, and before with the next_before of the page read."},
-		{"GET /v1/vulns/{repository}/{branch}/checks/{id}", "One check and its findings; latest for the most recent.  kernels_not_scanned names the kernels of an Ubuntu or a Debian SBOM the check left out."},
+		{"GET /v1/vulns/{repository}/{branch}/checks/{id}", "One check and its findings; latest for the most recent.  kernels_not_scanned names the kernels of an Ubuntu or a Debian SBOM the check left out, and exploited_kernel_flaws_checked how many of their flaws known to be exploited it looked up."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/packages", "The packages a check found installed."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom", "A succeeded check as a CycloneDX 1.6 SBOM, or SPDX 2.3 with format=spdx."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom/contents", "What that SBOM holds, read as the SBOM page draws it, with what the check found on each component."},

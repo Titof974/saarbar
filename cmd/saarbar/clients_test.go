@@ -14,7 +14,7 @@ import (
 // each asks only an address of the configuration file, or one written in the code.
 var plainClients = map[string]int{
 	"cmd/saarbar/loops.go":               2, // the advisories' and the exploitation's sources
-	"cmd/saarbar/subsystems.go":          2, // the research's searches, and the browser service
+	"cmd/saarbar/subsystems.go":          3, // the kernel's advisories, the research's searches, and the browser service
 	"internal/dependencytrack/client.go": 1,
 	"internal/github/client.go":          1,
 	"internal/httpapi/oidc.go":           1, // the sign-in's issuer

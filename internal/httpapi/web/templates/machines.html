@@ -21,7 +21,7 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   {{- else}}
   <td colspan="2" class="muted">waiting for its first report</td>
   {{- end}}
-  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{with .Kernels}}<div class="muted" title="{{kernelNames .}}">kernel not scanned</div>{{end}}</td>
+  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
   <td class="action"><div class="row-actions">{{if .MayToken}}<button type="button" class="btn new-token">new command</button>{{end}}{{if .MayRemove}}<button type="button" class="btn destructive remove-machine">remove</button>{{end}}</div></td>
 </tr>
 {{else}}

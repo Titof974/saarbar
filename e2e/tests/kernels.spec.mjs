@@ -28,6 +28,18 @@ test("a machine's kernel is said not to be scanned", async ({page, request}, inf
   expect(errors).toEqual([]);
 });
 
+// The tests' server reads no catalog of exploited flaws: the count is given here.
+test("the exploited flaws looked up on a kernel are counted", async ({page, request}, info) => {
+  const subject = `vm-looked-${info.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  expect((await upload(request, subject, [deb("linux", "6.8.0-124.124")])).ok()).toBe(true);
+  await page.route(`**/v1/vulns/${subject}/production/checks/*`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), exploited_kernel_flaws_checked: 38}});
+  });
+  await page.goto(`/dashboard/${subject}/production`);
+  await expect(page.getByRole("note")).toContainText("Only its 38 flaws known to be exploited are looked up.");
+});
+
 test("a subject without a kernel is told nothing of one", async ({page}) => {
   await page.goto("/dashboard/shop-app/production");
   await expect(page.locator("#result h2")).toBeVisible();

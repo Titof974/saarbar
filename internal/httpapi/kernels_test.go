@@ -32,34 +32,52 @@ func TestAMachinesKernelIsSaidNotToBeScanned(t *testing.T) {
 	rq.packages = []store.Package{{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.128-1", SourcePath: "bom.cdx.json"},
 		{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.140-1", SourcePath: "bom.cdx.json"},
 		{Ecosystem: "Debian:12", Name: "openssl", Version: "3.0.11-1", SourcePath: "bom.cdx.json"}}
+	rq.kernel = &store.KernelScan{}
 	_, text = sendAs(t, "POST", machine, made.Token, report, asText)
 	if !strings.Contains(text, "saarbar: the kernel is not scanned: linux 6.1.128-1, linux 6.1.140-1.\n") {
 		t.Errorf("the answer does not say the kernel was left out:\n%s", text)
 	}
+	if strings.Contains(text, "exploited") {
+		t.Errorf("no list of exploited flaws is read, and the answer speaks of one:\n%s", text)
+	}
+	rq.kernel.Exploited = 38
+	_, text = sendAs(t, "POST", machine, made.Token, report, asText)
+	if !strings.Contains(text, "saarbar: only its 38 flaws known to be exploited are looked up.\n") {
+		t.Errorf("the answer does not say what was looked up:\n%s", text)
+	}
 	var said struct {
-		Kernels []store.Package `json:"kernels_not_scanned"`
+		Kernels   []store.Package `json:"kernels_not_scanned"`
+		Exploited int             `json:"exploited_kernel_flaws_checked"`
 	}
 	if _, raw := send(t, "GET", result, token, ""); json.Unmarshal(raw, &said) != nil || len(said.Kernels) != 2 ||
-		said.Kernels[1].Version != "6.1.140-1" {
+		said.Kernels[1].Version != "6.1.140-1" || said.Exploited != 38 {
 		t.Errorf("the check = %s", raw)
 	}
-	if _, raw := send(t, "GET", ts.URL+"/machines", token, ""); !strings.Contains(string(raw), "kernel not scanned") ||
+	if _, raw := send(t, "GET", ts.URL+"/v1/machines", token, ""); !strings.Contains(string(raw), `"kernels_not_scanned"`) ||
+		!strings.Contains(string(raw), `"exploited_kernel_flaws_checked": 38`) {
+		t.Errorf("the machines = %s", raw)
+	}
+	if _, raw := send(t, "GET", ts.URL+"/machines", token, ""); !strings.Contains(string(raw), "kernel not scanned, exploited flaws only") ||
 		!strings.Contains(string(raw), "linux 6.1.128-1, linux 6.1.140-1") {
 		t.Error("the machines page does not say the kernel was left out")
 	}
 }
 
-// Only an SBOM's kernels are left out: a repository's or an image's packages are scanned as
-// they are, whatever their names.
-func TestOnlyAnSBOMsKernelIsLeftOut(t *testing.T) {
-	s := &Server{}
-	for _, b := range []store.Branch{{Source: store.SourceImage}, {}} {
-		if got, err := s.kernelsOf(b, store.Check{Status: store.StatusSucceeded}); got != nil || err != nil {
-			t.Errorf("kernelsOf(%q) = %v, %v", b.Source, got, err)
-		}
+// A check made before the kernel was left out scanned it: nothing says otherwise of it, though
+// its inventory lists a kernel.
+func TestACheckThatScannedTheKernelSaysNothing(t *testing.T) {
+	ts, _, rq := requestServer(t)
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
 	}
-	if got, err := s.kernelsOf(store.Branch{Source: store.SourceSBOM}, store.Check{Status: store.StatusFailed}); got != nil || err != nil {
-		t.Errorf("a failed check = %v, %v", got, err)
+	rq.packages = []store.Package{{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.128-1", SourcePath: "bom.cdx.json"}}
+	_, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", madeOf(t, string(raw)).Token, report, asText)
+	if strings.Contains(text, "not scanned") {
+		t.Errorf("the answer:\n%s", text)
+	}
+	if _, raw := send(t, "GET", ts.URL+"/v1/vulns/web-01/production/checks/latest", token, ""); strings.Contains(string(raw), "not_scanned") {
+		t.Errorf("the check = %s", raw)
 	}
 }
 

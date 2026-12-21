@@ -1248,7 +1248,8 @@ requested checks accept.
 
 Both return the check, the findings the checkout's configuration does not suppress, and,
 in a separate list, the ones it suppresses, with the reason and the date it gives.  They name
-the kernels the check left out of its scan under `kernels_not_scanned`.
+the kernels the check left out of its scan under `kernels_not_scanned`, and how many exploited flaws were looked up on them under
+`exploited_kernel_flaws_checked`.
 
 - `packages` searches the inventory, as `GET /v1/inventory` does.
 - `advisories` returns what the advisory watch matched, as `GET /v1/advisories` does.
@@ -2574,7 +2575,19 @@ branch's page names the kernels above the findings, the machines page says *kern
 beside the counts, the script prints them, and
 `GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP tools answer
 them under `kernels_not_scanned`, each with its `ecosystem`, `package` and `version`.  The field
-is absent when there is none.
+is absent when there is none, and for a check made before the kernel was left out.
+
+Of the kernel's flaws, those known to be exploited are looked up all the same, some forty of
+the thousands: the ones CISA's catalog, which the [exploitation watch](#exploitation-watch) keeps,
+lists for the Linux or the Android kernel.  The distribution's advisory of each,
+`UBUNTU-CVE-…` or `DEBIAN-CVE-…`, is read by itself from OSV, or from `advisories.osv_api`, and
+matched against every kernel installed as the advisory watch matches any.  What it finds is a
+finding as any other, counted, notified and suppressed alike.  A flaw the catalog adds later
+is found at the next check.  Every kernel installed is matched, not only the one that runs: an
+old one kept to start from is reported until it is removed.  An advisory that cannot be read,
+asked twice, fails the check, since the findings it leaves out would be taken for fixed ones.
+`exploited_kernel_flaws_checked` says how many were looked up, and the pages and the script say
+it too; with `exploitation.disabled`, or before the catalog is first read, it is 0 and none is.
 
 A machine keeps running the kernel it started with until it is rebooted, whatever has been
 installed since.  Its report says which one that is, and on Debian and Ubuntu the server
