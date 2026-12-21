@@ -169,6 +169,22 @@ func (s *Server) handlePutTagWatch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, stored)
 }
 
+// tagRepositories names the git repositories whose tags a caller may watch: those of the
+// projects where they may add branches.
+func (s *Server) tagRepositories(c caller) ([]string, error) {
+	held, err := s.Store.GitRepositories(c.scope())
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, r := range held {
+		if c.may(r.ProjectID, store.PermBranches) {
+			names = append(names, r.Name)
+		}
+	}
+	return names, nil
+}
+
 // describeRules says what rules select, for the audit log.
 func describeRules(rules []store.TagRule) string {
 	var parts []string

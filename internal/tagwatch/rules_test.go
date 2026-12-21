@@ -125,6 +125,13 @@ func TestSelect(t *testing.T) {
 		{"a prefix", []store.TagRule{{Pattern: `^release-(\d+\.\d+\.\d+)$`}}, "release-3.1.0 release-3.0.0"},
 		{"a named group", []store.TagRule{{Pattern: `^(api)/v(?P<version>.+)$`, Latest: 1}}, "api/v4.1.0"},
 		{"four numbers", []store.TagRule{{Range: ">5.0.0.1"}}, "5.0.0.2"},
+		{"a template", []store.TagRule{{Pattern: "v$X.$Y.$Z", Range: "<1.2"}}, "v1.1.1 v1.1.0 v1.0.0"},
+		{"a template and its pre-releases", []store.TagRule{{Pattern: "v$X.$Y.$Z", Range: "2.0.x", Prereleases: true}},
+			"v2.0.0 v2.0.0-rc.1"},
+		{"a template with a prefix", []store.TagRule{{Pattern: "release-$X.$Y.$Z"}}, "release-3.1.0 release-3.0.0"},
+		{"a template of any prefix", []store.TagRule{{Pattern: "*/v$X.$Y.$Z", Latest: 1}}, "api/v4.1.0"},
+		{"a template of four numbers", []store.TagRule{{Pattern: "$X.$Y.$Z.$W"}}, "5.0.0.2 5.0.0.1"},
+		{"a template of fewer numbers", []store.TagRule{{Pattern: "$X.$Y"}}, ""},
 		{"rules together, once each", []store.TagRule{{Range: "1.2.2"}, {Range: "1.2.x", Latest: 1}, {Pattern: `^api/v(.+)$`, Latest: 1}},
 			"api/v4.1.0 v1.2.2"},
 	}
@@ -132,6 +139,11 @@ func TestSelect(t *testing.T) {
 		got, _, err := Select(c.rules, tags)
 		if err != nil || strings.Join(got, " ") != c.want {
 			t.Errorf("%s: %v, %v; want %s", c.name, got, err, c.want)
+		}
+	}
+	for _, bad := range []string{"v$X.$Z", "$X.$Y-$Z", "$X.$X", "$Y"} {
+		if err := Check([]store.TagRule{{Pattern: bad}}); bad != "$Y" && !errors.Is(err, ErrInvalid) {
+			t.Errorf("the template %q: %v", bad, err)
 		}
 	}
 	if _, _, err := Select([]store.TagRule{{Pattern: "("}}, tags); !errors.Is(err, ErrInvalid) {

@@ -292,3 +292,20 @@ func (s *Store) RepositoryAddress(name string) (string, error) {
 	}
 	return address, err
 }
+
+// GitRepository is a repository cloned from an address, whose tags may be watched.
+type GitRepository struct {
+	Name      string
+	ProjectID int64
+}
+
+// GitRepositories lists the repositories with an address within a scope, by name: those of
+// the organization and those added by hand, not the images watched nor the SBOM subjects.
+func (s *Store) GitRepositories(scope Scope) ([]GitRepository, error) {
+	where, args := scope.filter("p.project_id")
+	return queryAll(s.db, func(row rowScanner) (GitRepository, error) {
+		var r GitRepository
+		err := row.Scan(&r.Name, &r.ProjectID)
+		return r, err
+	}, `SELECT p.name, p.project_id FROM repository p WHERE p.repo_url != ''`+where+` ORDER BY p.name`, args...)
+}

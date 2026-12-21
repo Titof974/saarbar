@@ -35,6 +35,9 @@ type globalView struct {
 	// WatchesImages offers to watch a container image, to those who may add branches, on
 	// a server that watches them; WatchesTags, to watch a git repository's tags.
 	WatchesImages, WatchesTags bool
+	// TagRepositories are the git repositories whose tags the reader may watch, by name, which
+	// the tag watch offers to choose from when it is opened from the bar.
+	TagRepositories []string
 	pageHead
 }
 
@@ -237,6 +240,12 @@ func (s *Server) renderGlobal(w http.ResponseWriter, r *http.Request, scope stor
 	}
 	view.WatchesImages = s.Images != nil && view.MayAddBranches
 	view.WatchesTags = s.Tags != nil && view.MayAddBranches
+	if view.WatchesTags {
+		var err error
+		if view.TagRepositories, err = s.tagRepositories(c); err != nil {
+			s.Log.Error("reading the git repositories for the tag watch", "err", err)
+		}
+	}
 	if threats, err := s.assessed(scope, store.ThreatQuery{}); err != nil {
 		s.Log.Error("reading the threats for the overview", "err", err)
 	} else {

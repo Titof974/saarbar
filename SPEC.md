@@ -2341,9 +2341,12 @@ the audit log, kind `images` or `registries`, with who made it and never a secre
 
 ## Watched tags
 
-The tags of a git repository the server holds are followed by rules: **Tag watch** in the menu
-of any of its branches, for those holding `branches` on its project, or `PUT
-/v1/tag-watches/<repository>`.  Each tag the rules select is a branch of source `tag`, beside
+The tags of a git repository the server holds are followed by rules, for those holding
+`branches` on its project: **watch tags** on the dashboard, which offers the git repositories
+of the projects where the reader holds it; **Tags of** the repository in the menu of any of its
+branches; **tags** beside a repository added by hand on the settings page's **repositories**
+tab, an admin's; or `PUT /v1/tag-watches/<repository>`.  The watch is the repository's, whatever
+branch it is opened from: a tag names a commit, not a branch.  Each tag the rules select is a branch of source `tag`, beside
 the repository's own branches: checked on the default period, its packages matched by the
 advisory, article and exploitation watches, its threats triaged, its targets notified, as any
 branch is.  A tag's branch is fetched by its ref, `refs/tags/<name>`, so that a branch of the
@@ -2353,10 +2356,15 @@ names.
 A watch has one rule or more, at most 20, and follows every tag one of them selects, the 50
 highest versions at most, saying how many it left out.  A rule has:
 
-- `pattern`, a regular expression in Go's syntax that a tag's name has to match, and which
-  takes the version out of it: the group named `version`, as in `^api/v(?P<version>.+)$`, else
-  the first group, as in `^release-(.+)$`, else the whole match.  Empty, it takes a version
-  with or without a `v` before it, `^[vV]?(\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?)$`.
+- `pattern`, how the tags are named, which takes the version out of a tag's name.  A template
+  writes the version `$X`, `$X.$Y`, `$X.$Y.$Z` or `$X.$Y.$Z.$W`, the major, minor, patch and a
+  fourth number, which a pre-release after a dash may follow; `*` is any text, and the rest is
+  matched as it is written: `v$X.$Y.$Z` reads `v1.2.3`, `release-$X.$Y` `release-2.4`, and
+  `*/v$X.$Y.$Z` `api/v1.2.3`.  A pattern holding no `$X` is a regular expression in Go's syntax
+  that a tag's name has to match, the version being the group named `version`, as in
+  `^api/v(?P<version>.+)$`, else the first group, as in `^release-(.+)$`, else the whole
+  match.  Empty, it takes a version with or without a `v` before it,
+  `^[vV]?(\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?)$`.
 - `range`, the versions kept, as npm writes a range: alternatives apart with `||`, comparisons
   within one apart with spaces, each an operator, `=`, `!=`, `>`, `>=`, `<` or `<=`, and a
   version, or a version alone, which is that one.  `1.2.x`, `1.2.*` and a short `1.2` are the

@@ -209,9 +209,11 @@ images:
 
 ### Watching a repository's tags
 
-A project that ships from tags is followed by rules rather than by hand: **Tag watch**, in the
-menu of any branch of a git repository the server holds, for whoever may add branches to its
-project.  Each tag the rules select is a branch, marked **tag** and listed under **tags**,
+A project that ships from tags is followed by rules rather than by hand, by whoever may add
+branches to its project: **watch tags** on the dashboard, where the repository is chosen;
+**Tags of** the repository in the menu of any of its branches; or, for an admin, **tags** beside
+a repository added by hand on the settings page.  The watch is the repository's: a tag names a
+commit, whatever branch it was made on.  Each tag the rules select is a branch, marked **tag** and listed under **tags**,
 beside the repository's own branches: checked on the default period, matched by every watch,
 notified like a branch.  The tags are read when the watch is saved and every quarter of an
 hour, with what the repository is cloned with: a tag released that the rules select becomes a
@@ -222,7 +224,7 @@ A rule takes the version out of a tag's name, then keeps some versions:
 
 | Field | Says | Example |
 |---|---|---|
-| tag pattern | a regular expression the tag matches; the version is its group named `version`, its first group, or the whole match.  Empty, a version with or without a `v` | `^release-(.+)$`, `^api/v(?P<version>.+)$` |
+| tag pattern | how the tags are named, the version written `$X.$Y.$Z`: `$X` the major number, `$Y` the minor, `$Z` the patch, `$W` a fourth; `*` any text.  Empty, a version with or without a `v`.  A regular expression works too, its group named `version`, or its first, being the version | `v$X.$Y.$Z`, `release-$X.$Y`, `*/v$X.$Y.$Z`, `^api/v(?P<version>.+)$` |
 | versions | the range kept, as npm writes one; empty keeps every version | `>=1.2.0 <1.4.0`, `2.x \|\| >=3.1`, `~1.4`, `^2.1.0` |
 | latest | how many of the highest are kept, 0 or empty for all | `3` |
 | counted | each version, or one per major, minor or patch line, its highest | per minor line |

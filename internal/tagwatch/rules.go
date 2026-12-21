@@ -37,12 +37,55 @@ type rule struct {
 	prereleases bool
 }
 
-// compile checks a rule and readies it.  The version is taken from the group named version,
-// or the first group, or the whole match.
+// placeholders are the numbers of a version in a template, in order: major, minor, patch and a
+// fourth.
+var placeholders = []string{"$X", "$Y", "$Z", "$W"}
+
+// IsTemplate reports whether a pattern is a template, as v$X.$Y.$Z, rather than a regular
+// expression: in one, $X can match nothing, since $ ends the text.
+func IsTemplate(pattern string) bool { return strings.Contains(pattern, "$X") }
+
+// templateRE turns a template into the regular expression it stands for.  $X, $X.$Y,
+// $X.$Y.$Z or $X.$Y.$Z.$W is the version, which a pre-release after a dash may follow, as
+// 1.2.3-rc.1; * is any text; the rest is matched as it is written.  v$X.$Y.$Z matches v1.2.3,
+// release-$X.$Y matches release-2.4, and */v$X.$Y.$Z matches api/v1.2.3.
+func templateRE(template string) (string, error) {
+	start := strings.Index(template, "$X")
+	end := start + 2
+	n := 1
+	for n < len(placeholders) && strings.HasPrefix(template[end:], "."+placeholders[n]) {
+		end += 3
+		n++
+	}
+	before, after := template[:start], template[end:]
+	if strings.Contains(before+after, "$") {
+		return "", fmt.Errorf("%w: the template %q: write the version as $X, $X.$Y, $X.$Y.$Z or $X.$Y.$Z.$W, "+
+			"once, the numbers apart with dots", ErrInvalid, template)
+	}
+	literal := func(s string) string {
+		parts := strings.Split(s, "*")
+		for i, p := range parts {
+			parts[i] = regexp.QuoteMeta(p)
+		}
+		return strings.Join(parts, ".*")
+	}
+	version := `\d+` + strings.Repeat(`\.\d+`, n-1) + `(?:-[0-9A-Za-z.-]+)?`
+	return "^" + literal(before) + "(?P<version>" + version + ")" + literal(after) + "$", nil
+}
+
+// compile checks a rule and readies it.  The pattern is a template, as v$X.$Y.$Z, or a regular
+// expression, from which the version is taken from the group named version, or the first
+// group, or the whole match.
 func compile(r store.TagRule) (rule, error) {
 	text := r.Pattern
 	if strings.TrimSpace(text) == "" {
 		text = DefaultPattern
+	}
+	if IsTemplate(text) {
+		var err error
+		if text, err = templateRE(text); err != nil {
+			return rule{}, err
+		}
 	}
 	re, err := regexp.Compile(text)
 	if err != nil {

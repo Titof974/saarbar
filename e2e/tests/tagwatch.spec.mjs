@@ -55,13 +55,15 @@ for (const scheme of ["light", "dark"]) {
 
     await dialog.locator("#tag-add-rule").click();
     const rule = dialog.locator(".tag-rule");
+    await expect(rule.locator(".rule-pattern")).toHaveAttribute("placeholder", /v\$X\.\$Y\.\$Z/);
+    await rule.locator(".rule-pattern").fill("v$X.$Y.$Z");
     await rule.locator(".rule-range").fill(">=2.0.0");
     await rule.locator(".rule-latest").fill("2");
     await rule.locator(".rule-per").selectOption("minor");
     await dialog.locator("#tag-preview").click();
     await expect(dialog.locator("#tag-preview-what")).toHaveText(
       "Of the 7 tags, these would be followed: v2.1.0, v2.0.3.");
-    expect(previewed[0].rules).toEqual([{pattern: "", range: ">=2.0.0", latest: 2, per: "minor", prereleases: false}]);
+    expect(previewed[0].rules).toEqual([{pattern: "v$X.$Y.$Z", range: ">=2.0.0", latest: 2, per: "minor", prereleases: false}]);
 
     const overflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -88,3 +90,43 @@ for (const scheme of ["light", "dark"]) {
     expect(errors).toEqual([]);
   });
 }
+
+// The dashboard's bar opens the dialog on a repository chosen there, its own branches aside.
+test("a repository's tags are watched from the dashboard's bar", async ({page}) => {
+  const errors = consoleErrors(page);
+  await page.goto("/dashboard");
+  await page.locator("#tag-open").click();
+  const dialog = page.locator("#tag-watcher");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#tag-repository")).toHaveValue(REPOSITORY);
+  await expect(dialog.locator("#tag-title")).toHaveText(`Watch the tags of ${REPOSITORY}`);
+  await expect(dialog.locator(".tag-rule")).toHaveCount(1);
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await dialog.locator("#tag-cancel").click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// The settings page opens the same dialog from a repository added by hand.
+test("a repository added by hand opens its tag watch from the settings", async ({page}) => {
+  const errors = consoleErrors(page);
+  await page.route(`**/v1/tag-watches/${REPOSITORY}/preview`,
+    (route) => route.fulfill({json: {followed: ["v1.0.0"], note: "", tags: 1}}));
+  await page.goto("/settings#tab=repositories");
+  const row = page.locator(`tr.manual-repository[data-name="${REPOSITORY}"]`);
+  await row.locator("button.tag-watch").click();
+  const dialog = page.locator("#tag-watcher");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#tag-title")).toHaveText(`Watch the tags of ${REPOSITORY}`);
+  await expect(dialog.locator(".tag-rule")).toHaveCount(1);
+  await dialog.locator("#tag-preview").click();
+  await expect(dialog.locator("#tag-preview-what")).toHaveText("Of the 1 tags, these would be followed: v1.0.0.");
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await dialog.locator("#tag-cancel").click();
+  await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/canarytech-io/saarbar/internal/gitaccess"
 	"github.com/canarytech-io/saarbar/internal/store"
 	"github.com/canarytech-io/saarbar/internal/tagwatch"
 )
@@ -249,11 +250,19 @@ func TestTheTagsOnThePages(t *testing.T) {
 	}
 	_, raw := w.send(t, projectAdder, "GET", "/dashboard", "")
 	page := string(raw)
-	for _, want := range []string{`id="tag-watcher"`, `class="tag-watch"`, `source=tag`,
+	for _, want := range []string{`id="tag-watcher"`, `class="tag-watch"`, `source=tag`, `id="tag-open"`,
+		`<option value="lib">lib</option>`, `>Tags of lib</button>`,
 		`title="a git tag the rules of the tag watch of its repository select">tag</span>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the dashboard lacks %s", want)
 		}
+	}
+	// Another project's repository is not offered to choose from, though an owner is.
+	if strings.Contains(page, `<option value="vault">`) {
+		t.Error("a repository of another project is offered")
+	}
+	if _, raw := w.send(t, owner, "GET", "/dashboard", ""); !strings.Contains(string(raw), `<option value="vault">vault</option>`) {
+		t.Error("the owner is not offered every repository")
 	}
 	if _, raw := w.send(t, projectAdder, "GET", "/dashboard?source=tag", ""); !strings.Contains(string(raw), "/ v2.0.0") ||
 		strings.Contains(string(raw), "/ main") {
@@ -267,5 +276,37 @@ func TestTheTagsOnThePages(t *testing.T) {
 	}
 	if _, raw := settingsServer(t, true, true).send(t, owner, "GET", "/dashboard", ""); strings.Contains(string(raw), `id="tag-watcher"`) {
 		t.Error("a server that watches no tags offers a watch")
+	}
+}
+
+// The settings page offers a tag watch on each repository added by hand, and loads what runs
+// it; a server that watches no tags offers none.
+func TestTheTagsInTheSettings(t *testing.T) {
+	for _, watches := range []bool{true, false} {
+		s, err := store.Open(filepath.Join(t.TempDir(), "db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { s.Close() })
+		if _, err := s.AddManualRepository(store.RepositoryAccess{Repository: "widgets", Method: "ssh", Host: "gitlab",
+			Address: "git@gitlab.example.org:acme/widgets.git", Secret: "v1:sealed",
+			PublicKey: "ssh-ed25519 AAAA saarbar@widgets", CreatedBy: owner}); err != nil {
+			t.Fatal(err)
+		}
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		srv := &Server{Store: s, Trigger: &trigger{}, DefaultPeriod: time.Hour, Timezone: "UTC", Owners: []string{owner},
+			Log: log, Repositories: &gitaccess.Keeper{Store: s}}
+		if watches {
+			srv.Tags = &tagwatch.Watcher{Store: s, Log: log}
+		}
+		who := &signer{store: s}
+		w := settingsWorld{ts: who.serve(t, srv), who: who, store: s}
+		_, raw := w.send(t, owner, "GET", "/settings", "")
+		page := string(raw)
+		for _, want := range []string{`class="tag-watch btn"`, `id="tag-watcher"`, `src="/static/tagwatch.js"`} {
+			if strings.Contains(page, want) != watches {
+				t.Errorf("watching tags %v, the settings page holds %s: %v", watches, want, !watches)
+			}
+		}
 	}
 }

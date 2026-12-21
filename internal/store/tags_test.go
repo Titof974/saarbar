@@ -110,6 +110,13 @@ func TestATagWatchIsChangedAndStopped(t *testing.T) {
 	if all, err := s.TagWatches(Everywhere); err != nil || len(all) != 1 {
 		t.Errorf("watches = %+v, %v", all, err)
 	}
+	watchNginx(t, s, Unassigned)
+	if git, err := s.GitRepositories(Everywhere); err != nil || len(git) != 1 || git[0].Name != "api" {
+		t.Errorf("git repositories = %+v, %v, want api alone", git, err)
+	}
+	if none, err := s.GitRepositories(Within(5)); err != nil || len(none) != 0 {
+		t.Errorf("git repositories of another project = %+v, %v", none, err)
+	}
 	if none, err := s.TagWatches(Within(5)); err != nil || len(none) != 0 {
 		t.Errorf("watches of another project = %+v, %v", none, err)
 	}

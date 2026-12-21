@@ -5,6 +5,7 @@
 <span class="bar-actions">
 {{if .Organization}}<button id="add" type="button" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
 {{if .WatchesImages}}<button id="image-open" type="button" class="btn" title="pull a container image from its registry and check its tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.7 1.7 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.7 1.7 0 0 0 1.8 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg>watch image</button>{{end}}
+{{if and .WatchesTags .TagRepositories}}<button id="tag-open" type="button" class="btn" title="follow a git repository's tags by version"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>watch tags</button>{{end}}
 <button id="sbom-open" type="button" class="btn" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
 </span>
 </div>
@@ -128,38 +129,7 @@
   </section>
 </dialog>
 {{end}}
-{{if .WatchesTags}}
-<dialog id="tag-watcher" class="modal wide">
-  <h2 id="tag-title">Watch the tags</h2>
-  <section id="tag-form">
-  <p class="muted">Each tag the rules select is a branch, checked on every period and matched by every watch like one,
-  beside the repository's own branches.  The tags are read again every quarter of an hour: a tag selected is added, and
-  one no longer selected goes with its history.  A tag is selected when any rule selects it, the 50 highest versions at
-  most.</p>
-  <p class="muted">A rule's pattern takes the version out of a tag's name: its group named <code>version</code>, its
-  first group, or the whole match.  Left empty, it takes a version with or without a <code>v</code>, as
-  <code>v1.2.3</code> or <code>1.2</code>.  Versions are kept as <code>&gt;=1.2.0 &lt;2.0.0 || 3.x</code>,
-  <code>~1.4</code> or <code>^2.1.0</code> say, then the latest of them, or of their lines.</p>
-  <ol id="tag-rules" class="tag-rules"></ol>
-  <p><button id="tag-add-rule" type="button" class="btn quiet">add a rule</button></p>
-  <label class="field">Notify by e-mail
-    <textarea id="tag-notify" rows="2" placeholder="one address per line"></textarea>
-  </label>
-  <label class="field">Post to Google Chat (webhook URLs)
-    <textarea id="tag-chat" rows="2" placeholder="one URL per line"></textarea>
-  </label>
-  <p id="tag-read" class="muted" hidden></p>
-  <p id="tag-preview-what" role="status" hidden></p>
-  <p id="tag-error" class="failed" hidden></p>
-  <div class="actions">
-    <button id="tag-stop" type="button" class="btn quiet destructive" hidden>Stop watching</button>
-    <button id="tag-cancel" type="button" class="btn quiet">Cancel</button>
-    <button id="tag-preview" type="button" class="btn quiet">Preview</button>
-    <button id="tag-send" type="button" class="btn quiet">Watch</button>
-  </div>
-  </section>
-</dialog>
-{{end}}
+{{if .WatchesTags}}{{template "tagWatcher" .TagRepositories}}{{end}}
 <dialog id="notifier" class="modal wide">
   <h2 id="notifier-what"></h2>
   <div id="notifier-tabs" class="segmented" role="group" aria-label="the means of notification"></div>
@@ -280,7 +250,7 @@
         {{if and (fromImage $b) $.WatchesImages}}<button class="image-watch" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}">Image watch</button>{{end}}
         {{if and $b.RepoURL $.WatchesTags}}<button class="tag-watch" type="button" role="menuitem" tabindex="-1"
-          data-repository="{{$b.Repository}}">Tag watch</button>{{end}}
+          data-repository="{{$b.Repository}}">Tags of {{$b.Repository}}</button>{{end}}
         <button class="delete destructive" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
       </span>
@@ -321,5 +291,6 @@
 </div>{{else}}<p class="muted">Nothing to show.</p>{{end}}
 {{end}}
 </div></main>
+{{if .WatchesTags}}<script defer src="/static/tagwatch.js"></script>{{end}}
 <script defer src="/static/global.js"></script>
 {{template "foot"}}
