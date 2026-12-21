@@ -250,17 +250,14 @@ func (c *Checker) scanSBOM(ctx context.Context, b store.Branch) (store.Result, e
 		}
 	}
 	// An RPM machine is scanned from rpm's database it reported with the SBOM, any other
-	// subject from the SBOM.
+	// subject from the SBOM, without the kernel.
 	var report scanner.Report
 	db, err := c.Store.PackageDatabaseOf(b.ID, doc.Digest)
 	switch {
 	case err == nil:
 		report, err = c.scanPackageDatabase(ctx, db)
 	case errors.Is(err, store.ErrNotFound):
-		report, err = c.Scanner.Scan(ctx, dir)
-		if errors.Is(err, scanner.ErrNothingToScan) {
-			err = errors.New("the scanner found no package it can match in the SBOM: none carries a purl")
-		}
+		report, err = c.scanDocument(ctx, dir, name, doc.Body)
 	}
 	if err != nil {
 		return store.Result{}, err

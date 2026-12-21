@@ -455,7 +455,8 @@ ecosystem and the installed version lies in one of its ranges, or in its list of
 as the OSV schema defines them.  A version the ranges cannot be compared with is matched and
 marked undetermined, as the inventory search does.  A withdrawn advisory affects nothing.
 An advisory the branch's last check already reports for the package, under any of its ids,
-is not matched: the check notified about it.
+is not matched: the check notified about it.  Nor is an advisory of the kernel an SBOM lists,
+which its checks leave out: see [The kernel](#the-kernel).
 
 A match is recorded once per branch and installed package, so an advisory modified again
 is not matched twice; it takes what the advisory says at its last modification.  The
@@ -1246,7 +1247,8 @@ requested checks accept.
   another commit.
 
 Both return the check, the findings the checkout's configuration does not suppress, and,
-in a separate list, the ones it suppresses, with the reason and the date it gives.
+in a separate list, the ones it suppresses, with the reason and the date it gives.  They name
+the kernels the check left out of its scan under `kernels_not_scanned`.
 
 - `packages` searches the inventory, as `GET /v1/inventory` does.
 - `advisories` returns what the advisory watch matched, as `GET /v1/advisories` does.
@@ -2552,6 +2554,27 @@ and `warning` when the commands would send the token over `http`, beside the pro
 landed in.  `POST /v1/machines/<name>/<environment>/token` makes it a
 new token, for whoever holds `sbom` on its project, and answers the same `made`; a subject
 that is no machine is answered 404.
+
+### The kernel
+
+The Linux kernel an SBOM lists, a machine's or an uploaded one, is left out of the scan when it
+is Ubuntu's or Debian's.  Both record each flaw of the kernel as an advisory of its own,
+thousands for one version, and Ubuntu's take half a megabyte each: the scanner reads them all
+at once, and the check of one machine took several gigabytes.  The last kernel, once the
+machine is rebooted, has the fixes released so far, and many flaws have none yet.  The kernels are
+the source packages `linux`, `linux-<version>` and `linux-<flavour>`, `linux-aws-6.8` for one;
+`linux-firmware` and `linux-base` are none, and are scanned.  The kernels of the RPM
+distributions have about a hundred small advisories, and are scanned as any package.  The
+scanner itself leaves the kernel out of a container image, which runs its host's.
+
+The kernels left out are in the check's inventory, so that a search finds them and an article
+is matched against them.  The advisory watch leaves them out as a check does.  Nothing found on
+the kernel is then not a kernel with nothing to fix, and whoever reads the check is told: the
+branch's page names the kernels above the findings, the machines page says *kernel not scanned*
+beside the counts, the script prints them, and
+`GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP tools answer
+them under `kernels_not_scanned`, each with its `ecosystem`, `package` and `version`.  The field
+is absent when there is none.
 
 ### Reading an SBOM
 

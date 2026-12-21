@@ -901,6 +901,7 @@ type requester struct {
 	finished    bool
 	err         error
 	id          int64
+	packages    []store.Package
 }
 
 func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequest string) (int64, bool, error) {
@@ -917,7 +918,7 @@ func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequ
 			return 0, false, err
 		}
 	}
-	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit}); err != nil {
+	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit, Packages: rq.packages}); err != nil {
 		return 0, false, err
 	}
 	return id, true, rq.err

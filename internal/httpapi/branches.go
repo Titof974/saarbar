@@ -151,7 +151,7 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
-	_, check, ok := s.checkOf(w, r)
+	branch, check, ok := s.checkOf(w, r)
 	if !ok {
 		return
 	}
@@ -172,6 +172,14 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	if ecosystems == nil {
 		ecosystems = []string{}
 	}
-	s.writeTagged(w, r,
-		map[string]any{"check": check, "ecosystems": ecosystems, "findings": findings})
+	body := map[string]any{"check": check, "ecosystems": ecosystems, "findings": findings}
+	kernels, err := s.kernelsOf(branch, check)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	if len(kernels) > 0 {
+		body["kernels_not_scanned"] = kernels
+	}
+	s.writeTagged(w, r, body)
 }

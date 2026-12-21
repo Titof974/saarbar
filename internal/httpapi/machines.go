@@ -44,6 +44,8 @@ func isMachineCall(r *http.Request) bool {
 type machineView struct {
 	store.Machine
 	Latest *store.Check `json:"latest,omitempty"`
+	// Kernels are those its last check left out of its scan.
+	Kernels []store.Package `json:"kernels_not_scanned,omitempty"`
 	// MayToken and MayRemove say whether the reader may give it a new token, and remove it.
 	MayToken  bool `json:"-"`
 	MayRemove bool `json:"-"`
@@ -68,6 +70,11 @@ func (s *Server) machinesOf(c caller) ([]machineView, error) {
 		out[i] = machineView{Machine: m, Latest: latest[m.Branch.ID],
 			MayToken:  c.may(m.Branch.ProjectID, store.PermSBOM),
 			MayRemove: c.may(m.Branch.ProjectID, store.PermBranches)}
+		if check := latest[m.Branch.ID]; check != nil {
+			if out[i].Kernels, err = s.kernelsOf(m.Branch, *check); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -294,9 +301,16 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, answer)
 		return
 	}
+	var kernels []store.Package
+	if check, ok := answer["check"].(store.Check); ok {
+		if kernels, err = s.kernelsOf(b, check); err != nil {
+			s.machineFail(w, r, http.StatusInternalServerError, err)
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
-	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer))
+	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer, kernels))
 }
 
 // putMachineReport records the SBOM written from a machine's report, and with it rpm's
@@ -323,8 +337,9 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 }
 
 // reportSummary is what the script shows whoever ran it: what was sent, what the check
-// found, and where to read it.
-func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any) string {
+// found, which kernels it left out, and where to read it.
+func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any,
+	kernels []store.Package) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "saarbar: %s/%s reported %d packages of %s, built from %d source packages.\n",
 		b.Repository, b.Name, len(report.Packages), report.Name(), stored.Components)
@@ -344,6 +359,9 @@ func reportSummary(address string, b store.Branch, report machines.Report, store
 		c := check.Counts
 		fmt.Fprintf(&out, "saarbar: the check found %d critical, %d high, %d medium, %d low and %d unrated vulnerabilities.\n",
 			c.Critical, c.High, c.Medium, c.Low, c.Unknown)
+	}
+	if len(kernels) > 0 {
+		fmt.Fprintf(&out, "saarbar: the kernel is not scanned: %s.\n", kernelNames(kernels))
 	}
 	fmt.Fprintf(&out, "saarbar: %s/dashboard/%s/%s\n", address, url.PathEscape(b.Repository), url.PathEscape(b.Name))
 	return out.String()

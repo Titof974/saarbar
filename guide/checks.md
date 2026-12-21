@@ -290,6 +290,13 @@ changed since the one before, and takes a VEX.  **new command** on its row makes
 which stops the old one at once, a daily job's included: run the new daily command to install
 it again.  **remove** deletes it with its checks.
 
+The Linux kernel of an Ubuntu or a Debian machine is **not scanned**: its advisories run to
+thousands, too many to read at once.  The last kernel, once the machine is rebooted, has the
+fixes released so far, and many flaws have none yet.  The
+machine's page, the machines page and the script's answer name the kernels left out, so no
+finding on the kernel does not mean it is up to date.  Upgrade it with the system's packages
+and start the machine again.  The same goes for an SBOM you upload that lists such a kernel.
+
 ## Suppressed vulnerabilities
 
 A checkout's own `osv-scanner.toml` files are read by the server, not by the scanner: the

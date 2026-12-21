@@ -562,6 +562,14 @@ function render(data) {
   }
   meta.append(sep(), trigger);
   parts.push(meta);
+  // No finding on the kernel is not a kernel with none: the check says it was left out.
+  const kernels = data.kernels_not_scanned ?? [];
+  if (kernels.length) {
+    const names = kernels.map((k) => `${k.package} ${k.version}`).join(', ');
+    parts.push(el('p', {class: 'note', role: 'note'},
+      el('b', {text: 'The kernel is not scanned: '}), `${names}.  Its advisories run to thousands, too many to read at once.  `
+      + 'The last kernel, once the machine is rebooted, has the fixes released so far; many flaws have none yet.'));
+  }
   if (c.status === 'succeeded') parts.push(changesOf(c));
 
   // Every finding the check reported, whatever its ecosystem, in one table to sort and filter.

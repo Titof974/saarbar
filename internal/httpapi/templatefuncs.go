@@ -139,6 +139,7 @@ var funcs = template.FuncMap{
 	"themes":      func() []string { return themeNames },
 	"navProjects": func() navItem { return navProjects },
 	"ignored":     func(c store.Counts) int { return c.Ignored },
+	"kernelNames": kernelNames,
 	// epssWidth and barWidth size a bar, as the percentage layout.js gives it from data-width:
 	// FIRST's score, and a score out of 100.
 	"epssWidth": func(e *store.Exploitation) float64 {

@@ -35,6 +35,8 @@ type Result struct {
 	Check    store.Check     `json:"check"`
 	Findings []store.Finding `json:"findings"`
 	Ignored  []store.Finding `json:"ignored"`
+	// Kernels are the kernels installed that the check left out of its scan.
+	Kernels []store.Package `json:"kernels_not_scanned,omitempty"`
 }
 
 // Inventory is where a package is installed, and the branches that cannot say.

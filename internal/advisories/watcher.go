@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/fetch"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/metrics"
 	"github.com/canarytech-io/saarbar/internal/periodic"
 	"github.com/canarytech-io/saarbar/internal/scanner"
@@ -273,7 +274,9 @@ func (p *poll) advisory(ctx context.Context, dir, id string) error {
 			return err
 		}
 		for _, u := range usages {
-			if u.Disabled {
+			// The kernel of a machine is left out of its checks, and so of this watch: it would
+			// tell each flaw of the kernel as it is published, dozens a week.
+			if u.Disabled || u.Source == store.SourceSBOM && kernel.Is(u.Ecosystem, u.Name) {
 				continue
 			}
 			hit, err := versions.Affected(u.Ecosystem, u.Version, affected.Ranges, affected.Versions)
