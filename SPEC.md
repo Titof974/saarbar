@@ -2476,8 +2476,8 @@ its standard input, from the shell's own `printf`, so that no command line holds
 user of the machine reads it with `ps`.
 
 The first command reads the machine's script and runs it, as any user: the script runs its
-reporter once, which sends what `/etc/os-release` says and what dpkg, apk or rpm lists as
-installed, in plain text, and prints what the server answered, failing when it refused.  It
+reporter once, which sends what `/etc/os-release` says, the kernel that runs, by `uname -r`, and
+what dpkg, apk or rpm lists as installed, in plain text, and prints what the server answered, failing when it refused.  It
 needs nothing on the machine but `curl` and what a minimal install of a distribution checked
 has; an RPM machine also sends rpm's database, compressed with `gzip` where it is installed,
 in base64.  The
@@ -2543,11 +2543,11 @@ machine's host name, and the digest of rpm's database it was sent with, records 
 subject's SBOM, uploaded by `machine <hostname>`, and checks it, waiting as an upload does.  The SBOM holds no time, so a machine reporting the
 same packages writes the same SBOM, which its checks record as the same revision.  The answer
 is an upload's; asked with `Accept: text/plain`, as the script asks, it is what the script
-prints: how many packages of which system, what the check found by severity, and the
-machine's page.
+prints: how many packages of which system, what the check found by severity, the kernels left
+out, whether a reboot is due, and the machine's page.
 
 `GET /v1/machines` lists the machines the caller sees, with what each last reported, its
-token's first characters and its last check.  `POST /v1/machines` with `{"name",
+`kernel`, its token's first characters and its last check.  `POST /v1/machines` with `{"name",
 "environment", "project"}` makes one, the project chosen as for a new SBOM subject, and
 answers 201 with `made`, the machine, the token, `command`, `daily_command` and `script_url`,
 and `warning` when the commands would send the token over `http`, beside the project it
@@ -2575,6 +2575,19 @@ beside the counts, the script prints them, and
 `GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP tools answer
 them under `kernels_not_scanned`, each with its `ecosystem`, `package` and `version`.  The field
 is absent when there is none.
+
+A machine keeps running the kernel it started with until it is rebooted, whatever has been
+installed since.  Its report says which one that is, and on Debian and Ubuntu the server
+compares it with the kernels installed, the packages `linux-image-<release>`: **a reboot is
+due** when the newest of them, by its version, is newer than the one that runs.  The script's
+answer, the machines page and the machine's own page say so, as of the last report, and
+`GET /v1/machines` answers under `kernel` the release `running`, the `newest_installed` and
+`reboot_due`.  It is a warning on the page alone: no target is notified of it.  Nothing is said
+where it cannot be told: `newest_installed` is absent on another distribution, and where the
+kernel that runs is no package installed, as in a container or with one built by hand; and
+`kernel` is absent for a machine whose reporter was installed before it sent its kernel, until
+its daily command is run again.  A kernel upgraded under the same release is not told apart,
+nor is a newer kernel the distribution offers and the machine has not installed.
 
 ### Reading an SBOM
 

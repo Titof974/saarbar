@@ -18,6 +18,9 @@ report() {
 	echo '[os-release]'
 	if [ -r /etc/os-release ]; then cat /etc/os-release; else cat /usr/lib/os-release; fi
 	echo
+	# The kernel that runs, which is the one installed last only once the machine is rebooted.
+	echo '[kernel]'
+	uname -r
 	if command -v dpkg-query >/dev/null 2>&1; then
 		echo '[dpkg]'
 		dpkg-query -W -f '${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n'

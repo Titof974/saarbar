@@ -11,10 +11,13 @@
 //	[os-release]
 //	ID=debian
 //	VERSION_ID="12"
+//	[kernel]
+//	6.1.0-28-amd64
 //	[dpkg]
 //	ii <tab> libssl3 <tab> 3.0.11-1~deb12u2 <tab> amd64 <tab> openssl <tab> 3.0.11-1~deb12u2
 //
-// The dpkg section is dpkg-query's ${db:Status-Abbrev}, ${Package}, ${Version},
+// The kernel section is the kernel that runs, as uname -r prints it, which the scripts
+// installed before it was read do not send.  The dpkg section is dpkg-query's ${db:Status-Abbrev}, ${Package}, ${Version},
 // ${Architecture}, ${source:Package} and ${source:Version}, separated by tabs; the apk
 // section is the P:, V:, A: and o: lines of /lib/apk/db/installed, a blank line between
 // packages.  The rpm section is rpm's NAME, EPOCH, VERSION-RELEASE, ARCH and SOURCERPM,
@@ -45,6 +48,8 @@ type Report struct {
 	Hostname string
 	// OS is /etc/os-release, its keys and their values unquoted.
 	OS map[string]string
+	// Running is the release of the kernel the machine runs, empty where it did not say.
+	Running string
 	// Packages are the packages installed, from dpkg's database, apk's or rpm's.
 	Packages []Package
 	// Database is rpm's database, which an RPM distribution is matched from; nil for none.
@@ -94,6 +99,10 @@ func Read(body []byte) (Report, error) {
 		case "os-release":
 			if key, value, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(key, "#") {
 				r.OS[strings.TrimSpace(key)] = unquote(strings.TrimSpace(value))
+			}
+		case "kernel":
+			if release := strings.TrimSpace(line); releaseRE.MatchString(release) {
+				r.Running = release
 			}
 		case "dpkg":
 			if p, ok := dpkgPackage(line); ok {

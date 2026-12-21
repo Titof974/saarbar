@@ -62,3 +62,48 @@ func TestOnlyAnSBOMsKernelIsLeftOut(t *testing.T) {
 		t.Errorf("a failed check = %v, %v", got, err)
 	}
 }
+
+// A machine that runs an older kernel than the last installed is said to be due a reboot: by
+// the script's answer, the API, the machines page and its own.  Once rebooted it is not, and
+// one whose script says nothing of its kernel is told nothing.
+func TestAMachineIsSaidToBeDueAReboot(t *testing.T) {
+	ts, _, _ := requestServer(t)
+	res, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("make = %d %s", res.StatusCode, raw)
+	}
+	made := madeOf(t, string(raw))
+	kernels := "ii \tlinux-image-6.1.0-28-amd64\t6.1.119-1\tamd64\tlinux-signed-amd64\t6.1.119+1\n" +
+		"ii \tlinux-image-6.1.0-37-amd64\t6.1.140-1\tamd64\tlinux-signed-amd64\t6.1.140+1\n"
+	const both = "this machine runs the kernel 6.1.0-28-amd64, and 6.1.0-37-amd64 is installed"
+	for _, c := range []struct {
+		running string
+		due     bool
+	}{{"6.1.0-28-amd64", true}, {"6.1.0-37-amd64", false}, {"", false}} {
+		body := report + kernels
+		if c.running != "" {
+			body = strings.Replace(body, "[dpkg]", "[kernel]\n"+c.running+"\n[dpkg]", 1)
+		}
+		_, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, body, asText)
+		if strings.Contains(text, "saarbar: a reboot is due: "+both+".\n") != c.due {
+			t.Errorf("running %q, the answer:\n%s", c.running, text)
+		}
+		var listed struct {
+			Machines []store.Machine `json:"machines"`
+		}
+		_, raw := send(t, "GET", ts.URL+"/v1/machines", token, "")
+		if json.Unmarshal(raw, &listed) != nil || len(listed.Machines) != 1 {
+			t.Fatalf("machines = %s", raw)
+		}
+		if k := listed.Machines[0].Kernel; (k != nil) != (c.running != "") ||
+			k != nil && (k.Running != c.running || k.Newest != "6.1.0-37-amd64" || k.RebootDue != c.due) {
+			t.Errorf("running %q: kernel = %+v", c.running, k)
+		}
+		_, page := send(t, "GET", ts.URL+"/machines", token, "")
+		_, own := send(t, "GET", ts.URL+"/dashboard/web-01/production", token, "")
+		if strings.Contains(string(page), "reboot due") != c.due || strings.Contains(string(own), "A reboot is due") != c.due ||
+			strings.Contains(string(own), "<dt>kernel</dt>") != (c.running != "") {
+			t.Errorf("running %q: the pages do not say whether a reboot is due", c.running)
+		}
+	}
+}

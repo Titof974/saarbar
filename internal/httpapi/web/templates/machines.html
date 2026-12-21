@@ -10,13 +10,13 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
 <div class="wrap inset scrolls wide"><table class="grid machines">
 <thead><tr><th>Machine</th><th>Project</th><th>System</th><th>Last report</th><th>Findings</th><th class="action"></th></tr></thead>
 <tbody>
-{{range .Machines}}
+{{range $m := .Machines}}
 <tr data-repository="{{.Branch.Repository}}" data-branch="{{.Branch.Name}}"{{with .Report}} data-reported="{{.UploadedAt}}"{{end}}>
   <td><a href="{{dashboardPath .Branch.Repository .Branch.Name}}">{{.Branch.Repository}}</a> <span class="mono muted">{{.Branch.Name}}</span>{{if .Branch.Disabled}} <span class="muted">disabled</span>{{end}}
     <div class="muted" title="its token's first characters, made by {{.TokenMadeBy}}">token <span class="mono">{{.TokenHint}}…</span></div></td>
   <td>{{with .Branch.Project}}{{.}}{{else}}<span class="muted">no project</span>{{end}}</td>
   {{- with .Report}}
-  <td>{{.Name}} {{.Version}}<div class="muted">{{.Components}} source packages</div></td>
+  <td>{{.Name}} {{.Version}}<div class="muted">{{.Components}} source packages</div>{{with $m.Kernel}}{{if .RebootDue}}<div title="it runs the kernel {{.Running}}, and {{.Newest}} is installed"><b>reboot due</b></div>{{end}}{{end}}</td>
   <td><time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time><div class="muted">{{.UploadedBy}}</div></td>
   {{- else}}
   <td colspan="2" class="muted">waiting for its first report</td>
@@ -57,7 +57,7 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   <p id="command-warning" class="warning inline" role="alert" hidden></p>
   <section class="machine-command">
     <h3>Report once</h3>
-    <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg, apk or rpm lists, with rpm's database, and needs nothing installed but curl.</p>
+    <p>On the machine, as any user: it sends <code>/etc/os-release</code>, the kernel that runs and the packages dpkg, apk or rpm lists, with rpm's database, and needs nothing installed but curl.</p>
     <div class="code"><pre><code id="command-once"></code></pre></div>
     <h3>Report now and every day</h3>
     <p>As root, it also installs the reporter it runs in <code>/usr/local/lib/saarbar</code>, the token in <code>/etc/saarbar</code>, which root alone reads, and a job in <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that runs the reporter as <code>nobody</code> every day.  Deleting the job stops it.</p>

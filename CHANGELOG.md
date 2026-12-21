@@ -28,6 +28,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 - A workflow runs the lint, the tests, `make security` and CodeQL on each pull request, on `main` and each week, and `renovate.json` keeps what is pinned moving where Renovate is installed.  Tests hold the server to opening a file by its path only where it is known to be safe, and the log to one entry whatever a value holds.
 
 ### Added
+- A machine says which kernel it runs, and is said to be due a reboot when a newer one is installed, on Debian and Ubuntu: on the machines page, on its own and in the script's answer.  A daily job installed before this does not send its kernel until the new daily command is run.  New JSON field: `kernel` in each machine of `GET /v1/machines`, with `running`, `newest_installed` and `reboot_due`.  Database schema: two columns added to `machine`.
 - An admin has the articles of the last days read again under the current instructions, those read as no vulnerability before and those the prefilter kept from the model, within the budget.  New route: `POST /v1/articles/reread`.
 
 - Browser tests: `make e2e` drives the pages in Chromium with Playwright, at a desktop's width and a phone's, against a server of their own with a stand-in scanner.  Every page opens in both themes with nothing in its console and no sideways scroll on a phone, and the theme picker, the tables' sort buttons and the timeline's scale are held to what they do.

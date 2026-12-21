@@ -26,9 +26,11 @@
       {{if fromSBOM $b}}from its SBOM{{else if requested $b}}requested by a pipeline{{else}}added from the dashboard{{end}}</dd></div>
     <div><dt>project</dt><dd><a href="/dashboard?project={{or .Project.Slug "unassigned"}}">{{or .Project.Name "Unassigned"}}</a></dd></div>
     {{if or (fromSBOM $b) (and $c (eq $c.Status "succeeded"))}}<div><dt>SBOM</dt><dd><a href="{{dashboardPath .Repository .Branch}}/sbom">what it holds</a></dd></div>{{end}}
+    {{with .Kernel}}<div><dt>kernel</dt><dd class="mono">{{.Running}}</dd></div>{{end}}
     {{with .BranchLink}}<div><dt>source</dt><dd><a href="{{.}}" target="_blank" rel="noreferrer noopener">the branch on its host</a></dd></div>{{end}}
   </dl>
 </section>
+{{with .Kernel}}{{if .RebootDue}}<p id="reboot-due" class="warning"><b>A reboot is due:</b> when it last reported, this machine ran the kernel {{.Running}}, and {{.Newest}} was installed.</p>{{end}}{{end}}
 <nav class="page-tabs branch-tabs" role="tablist" aria-label="the branch">
   <button type="button" role="tab" data-tab="findings" aria-selected="true">findings</button>
   <button type="button" role="tab" data-tab="checks" aria-selected="false">checks</button>

@@ -39,7 +39,7 @@ func TestRunChecksAnRPMMachineFromItsDatabase(t *testing.T) {
 	body := []byte(`{"bomFormat":"CycloneDX","specVersion":"1.6"}`)
 	doc := store.SBOM{Format: "cyclonedx", SpecVersion: "1.6", Digest: store.Digest(body), UploadedAt: store.Now(), Body: body}
 	if err := s.PutMachineReport(b.ID, doc, &store.PackageDatabase{Path: "/var/lib/rpm/rpmdb.sqlite", Body: gz.Bytes(),
-		Size: int64(len(raw)), Digest: hex.EncodeToString(sum[:]), OSRelease: "ID=\"rocky\"\nVERSION_ID=\"9.0\"\n"}); err != nil {
+		Size: int64(len(raw)), Digest: hex.EncodeToString(sum[:]), OSRelease: "ID=\"rocky\"\nVERSION_ID=\"9.0\"\n"}, store.MachineKernel{}); err != nil {
 		t.Fatal(err)
 	}
 	// The scanner answers a scan of an image, and fails a scan of a directory.
@@ -59,7 +59,7 @@ func TestRunChecksAnRPMMachineFromItsDatabase(t *testing.T) {
 
 	// A database that is not what was recorded fails the check, saying so.
 	if err := s.PutMachineReport(b.ID, doc, &store.PackageDatabase{Path: "/var/lib/rpm/rpmdb.sqlite", Body: gz.Bytes(),
-		Size: int64(len(raw)), Digest: "0", OSRelease: "ID=\"rocky\"\n"}); err != nil {
+		Size: int64(len(raw)), Digest: "0", OSRelease: "ID=\"rocky\"\n"}, store.MachineKernel{}); err != nil {
 		t.Fatal(err)
 	}
 	id, _ = s.QueueCheck(b.ID, store.TriggerManual)

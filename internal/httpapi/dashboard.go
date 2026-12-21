@@ -175,6 +175,8 @@ type repositoryView struct {
 	CommitBase, BranchLink string
 	// SBOM is what an SBOM subject is checked from, nil for a branch of a repository.
 	SBOM *store.SBOM
+	// Kernel is the kernel a machine last said it runs, nil for any other branch.
+	Kernel *store.MachineKernel
 	// Current is the branch shown, with its last check, which the figures over the
 	// timeline read; Project is the project it is in, the zero value for none.
 	Current       store.Summary
@@ -274,6 +276,10 @@ func (s *Server) handleRepositoryDashboard(w http.ResponseWriter, r *http.Reques
 		}
 		if err == nil {
 			view.SBOM = &doc
+		}
+		if view.Kernel, err = s.Store.KernelOfMachine(b.ID); err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
 		}
 	}
 	s.render(w, r, "repository.html", view)

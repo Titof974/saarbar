@@ -33,3 +33,33 @@ test("a subject without a kernel is told nothing of one", async ({page}) => {
   await expect(page.locator("#result h2")).toBeVisible();
   await expect(page.getByRole("note")).toHaveCount(0);
 });
+
+// A machine that runs an older kernel than the last one installed.  The report is what the
+// machine's script sends, let in by the token its making answered.
+test("a machine due a reboot says so on both pages", async ({page, request}, info) => {
+  const errors = consoleErrors(page);
+  const name = `vm-rebooting-${info.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const added = await request.post("/v1/machines", {data: {name}});
+  expect(added.ok()).toBe(true);
+  const {made} = await added.json();
+  const dpkg = (pkg, version, source) => ["ii ", pkg, version, "amd64", source, version].join("\t");
+  const sent = await request.post(`/v1/machines/${name}/production/report`, {
+    headers: {Authorization: `Bearer ${made.token}`, "Content-Type": "text/plain", Accept: "text/plain"},
+    data: ["# saarbar machine report 1", `hostname: ${name}`, "[os-release]", "ID=ubuntu", 'VERSION_ID="24.04"',
+      'PRETTY_NAME="Ubuntu 24.04 LTS"', "[kernel]", "6.8.0-124-generic", "[dpkg]",
+      dpkg("linux-image-6.8.0-124-generic", "6.8.0-124.124", "linux-signed"),
+      dpkg("linux-image-6.8.0-155-generic", "6.8.0-155.155", "linux-signed"), ""].join("\n")});
+  expect(sent.ok()).toBe(true);
+  expect(await sent.text()).toContain("a reboot is due");
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({colorScheme});
+    await page.goto("/machines");
+    await expect(page.locator(`tr[data-repository="${name}"]`)).toContainText("reboot due");
+    await page.goto(`/dashboard/${name}/production`);
+    await expect(page.locator("#reboot-due")).toContainText("6.8.0-155-generic was installed");
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});

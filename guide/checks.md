@@ -258,8 +258,8 @@ printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'http
 printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
 ```
 
-Run the first on the machine, as any user: it sends `/etc/os-release` and the packages dpkg
-or apk lists, and prints what the check found, with the machine's page.  The dialog that
+Run the first on the machine, as any user: it sends `/etc/os-release`, the kernel that runs and
+the packages dpkg or apk lists, and prints what the check found, with the machine's page.  The dialog that
 showed the command says so too once the machine has reported.  The token goes to `curl` on its
 standard input, so that the machine's other users do not see it in `ps`.
 
@@ -296,6 +296,11 @@ fixes released so far, and many flaws have none yet.  The
 machine's page, the machines page and the script's answer name the kernels left out, so no
 finding on the kernel does not mean it is up to date.  Upgrade it with the system's packages
 and start the machine again.  The same goes for an SBOM you upload that lists such a kernel.
+
+On Debian and Ubuntu the pages and the script's answer also say when **a reboot is due**: a
+newer kernel is installed than the one that ran at the last report.  A daily job installed
+before the script sent the running kernel does not send it: use **new command** on the
+machine's row and run the new daily command to have it do so.
 
 ## Suppressed vulnerabilities
 

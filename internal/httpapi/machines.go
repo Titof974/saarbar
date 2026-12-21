@@ -318,6 +318,7 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []byte, doc sbom.Document) (store.SBOM, error) {
 	by := "machine " + cmp.Or(report.Hostname, b.Repository)
 	stored := storedSBOM(raw, doc, by)
+	kernel := store.MachineKernel{Running: report.Running, Newest: report.NewestKernel()}
 	var db *store.PackageDatabase
 	if report.Database != nil {
 		osRelease, err := report.OSRelease()
@@ -327,7 +328,7 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 		db = &store.PackageDatabase{Path: report.Database.Path, Body: report.Database.Gzip,
 			Size: report.Database.Size, Digest: report.Database.Digest, OSRelease: osRelease}
 	}
-	if err := s.Store.PutMachineReport(b.ID, stored, db); err != nil {
+	if err := s.Store.PutMachineReport(b.ID, stored, db, kernel); err != nil {
 		return store.SBOM{}, err
 	}
 	s.Log.Info("machine reported", "repository", b.Repository, "branch", b.Name, "components", doc.Components,
@@ -337,7 +338,7 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 }
 
 // reportSummary is what the script shows whoever ran it: what was sent, what the check
-// found, which kernels it left out, and where to read it.
+// found, which kernels it left out, whether a reboot is due, and where to read it.
 func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any,
 	kernels []store.Package) string {
 	var out strings.Builder
@@ -362,6 +363,10 @@ func reportSummary(address string, b store.Branch, report machines.Report, store
 	}
 	if len(kernels) > 0 {
 		fmt.Fprintf(&out, "saarbar: the kernel is not scanned: %s.\n", kernelNames(kernels))
+	}
+	if newest := report.NewestKernel(); newest != "" && newest != report.Running {
+		fmt.Fprintf(&out, "saarbar: a reboot is due: this machine runs the kernel %s, and %s is installed.\n",
+			report.Running, newest)
 	}
 	fmt.Fprintf(&out, "saarbar: %s/dashboard/%s/%s\n", address, url.PathEscape(b.Repository), url.PathEscape(b.Name))
 	return out.String()
