@@ -33,8 +33,8 @@ type globalView struct {
 	Start                         bool
 	MayAddBranches, MayUploadSBOM bool
 	// WatchesImages offers to watch a container image, to those who may add branches, on
-	// a server that watches them.
-	WatchesImages bool
+	// a server that watches them; WatchesTags, to watch a git repository's tags.
+	WatchesImages, WatchesTags bool
 	pageHead
 }
 
@@ -212,7 +212,7 @@ func (s *Server) renderGlobal(w http.ResponseWriter, r *http.Request, scope stor
 	var sources []choice
 	for _, k := range []struct{ source, label string }{
 		{"", "all"}, {store.SourceDashboard, "added"}, {store.SourceRequest, "requested"}, {store.SourceSBOM, "SBOMs"},
-		{store.SourceImage, "images"},
+		{store.SourceImage, "images"}, {store.SourceTag, "tags"},
 	} {
 		sources = append(sources, choice{k.label, link(k.source, grouped), k.source == source})
 	}
@@ -236,6 +236,7 @@ func (s *Server) renderGlobal(w http.ResponseWriter, r *http.Request, scope stor
 		view.Organization = s.Org.Name()
 	}
 	view.WatchesImages = s.Images != nil && view.MayAddBranches
+	view.WatchesTags = s.Tags != nil && view.MayAddBranches
 	if threats, err := s.assessed(scope, store.ThreatQuery{}); err != nil {
 		s.Log.Error("reading the threats for the overview", "err", err)
 	} else {

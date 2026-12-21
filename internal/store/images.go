@@ -32,9 +32,9 @@ const (
 // one: a git repository, or an SBOM subject.
 var ErrNotImageWatch = errors.New("not an image watch")
 
-// ErrWatchChanged is a reading of an image's tags made for a watch changed since, which is
-// dropped: the change reads the tags as the watch now says.
-var ErrWatchChanged = errors.New("the image watch changed since its tags were read")
+// ErrWatchChanged is a reading of an image's tags, or of a repository's, made for a watch
+// changed since, which is dropped: the change reads the tags as the watch now says.
+var ErrWatchChanged = errors.New("the watch changed since its tags were read")
 
 // ImageWatch is an image the server watches, as a repository whose branches are its tags.
 type ImageWatch struct {
@@ -217,49 +217,71 @@ func (s *Store) SetImageBranches(repositoryID int64, l Listing) (added, removed 
 	if err := json.Unmarshal([]byte(targets), &watch); err != nil {
 		return nil, nil, err
 	}
+	added, removed, _, err = followBranches(tx, repositoryID, SourceImage, l.Branches, watch)
+	if err != nil {
+		return nil, nil, err
+	}
+	return added, removed, tx.Commit()
+}
+
+// followBranches gives a repository a branch of a source for each name followed that has
+// none, with the targets given, and deletes its branches of that source no longer followed,
+// with what was recorded against them; a branch disabled stays disabled.  A name a branch of
+// another source holds is left to that branch, and returned as taken.
+func followBranches(tx *sql.Tx, repositoryID int64, source string, names []string, targets []Target) (
+	added, removed, taken []string, err error) {
 	held := map[string]int64{}
-	for rows, err := range eachRow(tx, `SELECT id, name FROM branch WHERE repository_id = ?`, repositoryID) {
+	other := map[string]bool{}
+	for rows, err := range eachRow(tx, `SELECT id, name, source FROM branch WHERE repository_id = ?`, repositoryID) {
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		var id int64
-		var name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, nil, err
+		var name, of string
+		if err := rows.Scan(&id, &name, &of); err != nil {
+			return nil, nil, nil, err
 		}
-		held[name] = id
+		if of == source {
+			held[name] = id
+		} else {
+			other[name] = true
+		}
 	}
-	for _, name := range l.Branches {
+	for _, name := range names {
 		if _, ok := held[name]; ok {
 			continue
 		}
-		res, err := tx.Exec(`INSERT INTO branch (repository_id, name, source) VALUES (?, ?, ?)`, repositoryID, name, SourceImage)
+		if other[name] {
+			taken = append(taken, name)
+			continue
+		}
+		res, err := tx.Exec(`INSERT INTO branch (repository_id, name, source) VALUES (?, ?, ?)`, repositoryID, name, source)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		id, err := res.LastInsertId()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		for _, t := range watch {
+		for _, t := range targets {
 			if _, err := tx.Exec(`INSERT INTO notification_target (branch_id, medium, address) VALUES (?, ?, ?)
 				ON CONFLICT(branch_id, medium, address) DO NOTHING`, id, t.Medium, t.Address); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		}
 		added = append(added, name)
 	}
 	for name, id := range held {
-		if slices.Contains(l.Branches, name) {
+		if slices.Contains(names, name) {
 			continue
 		}
 		if _, err := deleteBranch(tx, id); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		removed = append(removed, name)
 	}
 	slices.Sort(removed)
-	return added, removed, tx.Commit()
+	return added, removed, taken, nil
 }
 
 // DeleteImageWatch stops watching an image: its branches go, with what was recorded against

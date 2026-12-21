@@ -168,11 +168,17 @@ func followed(w store.ImageWatch) string {
 
 // imageTargets reads the targets a watch gives the branches it adds.
 func imageTargets(in imageWatchInput) ([]store.Target, error) {
-	addresses, err := emailAddresses(in.Notify)
+	return watchTargets(in.Notify, in.GoogleChat)
+}
+
+// watchTargets reads the addresses and the Google Chat webhooks a watch, of an image or of a
+// repository's tags, gives the branches it adds.
+func watchTargets(notify, googleChat []string) ([]store.Target, error) {
+	addresses, err := emailAddresses(notify)
 	if err != nil {
 		return nil, err
 	}
-	hooks, err := chatWebhooks(in.GoogleChat)
+	hooks, err := chatWebhooks(googleChat)
 	if err != nil {
 		return nil, err
 	}

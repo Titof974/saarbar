@@ -39,6 +39,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/scanner"
 	"github.com/canarytech-io/saarbar/internal/scheduler"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/tagwatch"
 	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
@@ -73,6 +74,8 @@ type subsystems struct {
 	// logins logins keeps, which get the secret key once the models have opened it.
 	images *images.Watcher
 	logins *images.Logins
+	// tags reads the tags of the git repositories watched, as their checks clone them.
+	tags *tagwatch.Watcher
 
 	// What the configuration may leave out, nil when it does.
 	dtrack       *dependencytrack.Connector
@@ -183,6 +186,8 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	cfg := s.cfg
 	s.repositories = &gitaccess.Keeper{Store: s.db}
 	s.buildImages()
+	s.tags = &tagwatch.Watcher{Store: s.db, GitHubToken: cfg.GitHub.Token, Access: s.repositories,
+		Period: tagwatch.DefaultPeriod, Workdir: cfg.Workdir, Log: s.log}
 	s.matcher = newMatcher(cfg, s.db, s.notifier, s.counted, s.log)
 	check := &checker.Checker{
 		Store:                  s.db,
@@ -274,6 +279,7 @@ func (s *subsystems) buildAPI(watch string) error {
 		Repositories:    s.repositories,
 		Images:          s.images,
 		Logins:          s.logins,
+		Tags:            s.tags,
 		Assets:          assets,
 		Build:           build,
 		Log:             s.log,

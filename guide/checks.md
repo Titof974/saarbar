@@ -1,6 +1,6 @@
 # Checks, images, SBOMs and VEX
 
-What a check reads and reports, how a pipeline asks for one, how a forge's webhook does, how a container image is watched from its registry or monitored from its SBOM, how a machine reports its packages, how a finding is suppressed, and how Dependency-Track is read.
+What a check reads and reports, how a pipeline asks for one, how a forge's webhook does, how a repository's tags are followed by version, how a container image is watched from its registry or monitored from its SBOM, how a machine reports its packages, how a finding is suppressed, and how Dependency-Track is read.
 
 ## Asking for a check
 
@@ -205,6 +205,39 @@ saying so.  Watching many large tags calls for more:
 ```yaml
 images:
   max_disk_gib: 100   # 0 keeps no image once scanned, and pulls it again at every check
+```
+
+### Watching a repository's tags
+
+A project that ships from tags is followed by rules rather than by hand: **Tag watch**, in the
+menu of any branch of a git repository the server holds, for whoever may add branches to its
+project.  Each tag the rules select is a branch, marked **tag** and listed under **tags**,
+beside the repository's own branches: checked on the default period, matched by every watch,
+notified like a branch.  The tags are read when the watch is saved and every quarter of an
+hour, with what the repository is cloned with: a tag released that the rules select becomes a
+branch, and one they no longer select goes with its history.  **Preview** says what the rules
+would select before anything is kept.
+
+A rule takes the version out of a tag's name, then keeps some versions:
+
+| Field | Says | Example |
+|---|---|---|
+| tag pattern | a regular expression the tag matches; the version is its group named `version`, its first group, or the whole match.  Empty, a version with or without a `v` | `^release-(.+)$`, `^api/v(?P<version>.+)$` |
+| versions | the range kept, as npm writes one; empty keeps every version | `>=1.2.0 <1.4.0`, `2.x \|\| >=3.1`, `~1.4`, `^2.1.0` |
+| latest | how many of the highest are kept, 0 or empty for all | `3` |
+| counted | each version, or one per major, minor or patch line, its highest | per minor line |
+| pre-releases | keeps `2.0.0-rc.1` and the like, otherwise left out | |
+
+A version is up to four numbers, so `1.2.3.4` is one as `v1.2` is.  **latest** 3 counted **per
+minor line** follows the newest patch of each of the three newest minor lines, `1.4.7`, `1.3.9`
+and `1.2.12`; with no line, the three newest tags.  A watch may have several rules: a tag is
+followed when any of them selects it, the 50 highest versions at most.  A tag of the name of a
+branch the repository has otherwise is left to that branch, which the watch says.
+
+```sh
+curl -sf -X PUT -H "Authorization: Bearer $SAARBAR_PERSONAL_TOKEN" -H "Content-Type: application/json" \
+  -d '{"rules": [{"range": ">=2.0.0", "latest": 3, "per": "minor"}, {"range": "1.9.4"}]}' \
+  https://saarbar.example.org/v1/tag-watches/api
 ```
 
 ### Monitoring an SBOM

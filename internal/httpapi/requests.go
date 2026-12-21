@@ -91,14 +91,15 @@ func (s *Server) branchAs(w http.ResponseWriter, r *http.Request, repository, br
 
 // sourceOf reads which kind of branch a listing is about: the ones added from the
 // dashboard, the ones a request created, the SBOM subjects, the tags of the images watched,
-// every one but a request's, or all of them.
+// the git tags a tag watch follows, every one but a request's, or all of them.
 func sourceOf(r *http.Request) (string, error) {
 	switch v := r.URL.Query().Get("source"); v {
-	case "", store.SourceDashboard, store.SourceRequest, store.SourceSBOM, store.SourceImage, store.Monitored:
+	case "", store.SourceDashboard, store.SourceRequest, store.SourceSBOM, store.SourceImage, store.SourceTag,
+		store.Monitored:
 		return v, nil
 	default:
-		return "", fmt.Errorf("source %q is none of %q, %q, %q, %q and %q", v, store.SourceDashboard,
-			store.SourceRequest, store.SourceSBOM, store.SourceImage, store.Monitored)
+		return "", fmt.Errorf("source %q is none of %q, %q, %q, %q, %q and %q", v, store.SourceDashboard,
+			store.SourceRequest, store.SourceSBOM, store.SourceImage, store.SourceTag, store.Monitored)
 	}
 }
 

@@ -68,6 +68,11 @@ var apiRoutes = []RouteGroup{
 		{"GET /v1/images/{name}", "One of them."},
 		{"PUT /v1/images/{name}", "Watches an image under a name, or changes its watch, {\"image\", \"mode\": all, pattern, tag or digest, \"pattern\", \"platform\", \"project\", \"notify\", \"google_chat\"}, and reads its tags at once.  Answers 201 for a watch made."},
 		{"DELETE /v1/images/{name}", "Stops watching it: its branches go, with everything recorded against them."},
+		{"GET /v1/tag-watches", "The git repositories whose tags are watched, in the projects the caller sees, each with its rules and the tags it follows as branches."},
+		{"GET /v1/tag-watches/{repository}", "One of them."},
+		{"PUT /v1/tag-watches/{repository}", "Watches the tags of a repository the server holds, or changes its watch, {\"rules\": [{\"pattern\", \"range\", \"latest\", \"per\": major, minor or patch, \"prereleases\"}], \"notify\", \"google_chat\"}, and reads its tags at once.  Answers 201 for a watch made."},
+		{"POST /v1/tag-watches/{repository}/preview", "Which tags the rules sent would follow, {\"followed\", \"note\", \"tags\"}, keeping nothing."},
+		{"DELETE /v1/tag-watches/{repository}", "Stops watching them: the tags' branches go, with everything recorded against them; the repository's own branches stay."},
 	}},
 	{"Notifications", []Route{
 		{"GET /v1/vulns/{repository}/{branch}/notify", "The targets a branch notifies, a webhook by its label, never its address."},

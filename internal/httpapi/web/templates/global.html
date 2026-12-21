@@ -128,6 +128,38 @@
   </section>
 </dialog>
 {{end}}
+{{if .WatchesTags}}
+<dialog id="tag-watcher" class="modal wide">
+  <h2 id="tag-title">Watch the tags</h2>
+  <section id="tag-form">
+  <p class="muted">Each tag the rules select is a branch, checked on every period and matched by every watch like one,
+  beside the repository's own branches.  The tags are read again every quarter of an hour: a tag selected is added, and
+  one no longer selected goes with its history.  A tag is selected when any rule selects it, the 50 highest versions at
+  most.</p>
+  <p class="muted">A rule's pattern takes the version out of a tag's name: its group named <code>version</code>, its
+  first group, or the whole match.  Left empty, it takes a version with or without a <code>v</code>, as
+  <code>v1.2.3</code> or <code>1.2</code>.  Versions are kept as <code>&gt;=1.2.0 &lt;2.0.0 || 3.x</code>,
+  <code>~1.4</code> or <code>^2.1.0</code> say, then the latest of them, or of their lines.</p>
+  <ol id="tag-rules" class="tag-rules"></ol>
+  <p><button id="tag-add-rule" type="button" class="btn quiet">add a rule</button></p>
+  <label class="field">Notify by e-mail
+    <textarea id="tag-notify" rows="2" placeholder="one address per line"></textarea>
+  </label>
+  <label class="field">Post to Google Chat (webhook URLs)
+    <textarea id="tag-chat" rows="2" placeholder="one URL per line"></textarea>
+  </label>
+  <p id="tag-read" class="muted" hidden></p>
+  <p id="tag-preview-what" role="status" hidden></p>
+  <p id="tag-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="tag-stop" type="button" class="btn quiet destructive" hidden>Stop watching</button>
+    <button id="tag-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="tag-preview" type="button" class="btn quiet">Preview</button>
+    <button id="tag-send" type="button" class="btn quiet">Watch</button>
+  </div>
+  </section>
+</dialog>
+{{end}}
 <dialog id="notifier" class="modal wide">
   <h2 id="notifier-what"></h2>
   <div id="notifier-tabs" class="segmented" role="group" aria-label="the means of notification"></div>
@@ -214,7 +246,7 @@
 {{range .Rows}}
 {{$b := .Branch}}{{$c := .Latest}}
 <tr{{if .Pending}} data-pending{{end}}>
-  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}{{if fromImage $b}} <span class="tag" title="pulled from its registry, a tag of an image watched">image</span>{{end}}</td>
+  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}{{if fromImage $b}} <span class="tag" title="pulled from its registry, a tag of an image watched">image</span>{{end}}{{if fromTag $b}} <span class="tag" title="a git tag the rules of the tag watch of its repository select">tag</span>{{end}}</td>
   <td class="checked">
     {{- if not $c}}<span class="muted">never</span>
     {{- else if inprogress $c}}<span class="progress">in progress</span>
@@ -247,6 +279,8 @@
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Notifications</button>
         {{if and (fromImage $b) $.WatchesImages}}<button class="image-watch" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}">Image watch</button>{{end}}
+        {{if and $b.RepoURL $.WatchesTags}}<button class="tag-watch" type="button" role="menuitem" tabindex="-1"
+          data-repository="{{$b.Repository}}">Tag watch</button>{{end}}
         <button class="delete destructive" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
       </span>

@@ -435,3 +435,62 @@ func TestFetchReadsABranchAsAName(t *testing.T) {
 		t.Error("git ran the command the branch named")
 	}
 }
+
+// A tag is fetched by its ref into the checkout of its name, even where a branch carries the
+// same name, and an annotated tag checks out the commit it points to.
+func TestFetchRefTakesTheTagOverABranchOfItsName(t *testing.T) {
+	src := origin(t)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = src
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@x",
+			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@x")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	git("tag", "-a", "v1.0.0", "-m", "one")
+	git("branch", "v1.0.0", "feature/x")
+	root := t.TempDir()
+	co, err := FetchRef(context.Background(), root, "p", src, "v1.0.0", "refs/tags/v1.0.0", "", Auth{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := head(t, src, "main"); co.Commit != want {
+		t.Errorf("commit = %s, want the tag's %s", co.Commit, want)
+	}
+	if co.Dir != filepath.Join(root, "p", "v1.0.0") {
+		t.Errorf("dir = %s, want the checkout of the name", co.Dir)
+	}
+	if _, err := os.Stat(filepath.Join(co.Dir, "feature.txt")); err == nil {
+		t.Error("the branch of the tag's name was checked out")
+	}
+}
+
+// Tags names every tag of a remote once, lightweight or annotated, with no history fetched.
+func TestTagsListsTheRemotesTags(t *testing.T) {
+	src := origin(t)
+	for _, args := range [][]string{{"tag", "v1.0.0"}, {"tag", "-a", "api/v2.0.0", "-m", "two"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = src
+		cmd.Env = append(os.Environ(), "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@x")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	tags, _, err := Tags(context.Background(), src, Auth{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(tags, " ") != "api/v2.0.0 v1.0.0" {
+		t.Errorf("tags = %v", tags)
+	}
+	if _, _, err := Tags(context.Background(), filepath.Join(t.TempDir(), "none"), Auth{}); err == nil ||
+		!strings.Contains(err.Error(), "reading the tags") {
+		t.Errorf("a remote that is not there: %v", err)
+	}
+	if _, _, err := Tags(context.Background(), "file://"+src, Auth{Restrict: true}); err == nil {
+		t.Error("a restricted auth read a local path")
+	}
+}

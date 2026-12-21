@@ -186,3 +186,29 @@ func Branches(ctx context.Context, url string, auth Auth) (branches []string, he
 	}
 	return branches, head, s.hostKeys(auth.KnownHosts), nil
 }
+
+// Tags lists the tags of the repository at url, by name, as the remote holds them: one
+// exchange of refs, as Branches makes, with no history fetched.  The host keys are those ssh
+// recorded at the first contact, for the caller to keep.
+func Tags(ctx context.Context, url string, auth Auth) (tags []string, hostKeys string, err error) {
+	s, err := auth.open()
+	if err != nil {
+		return nil, "", err
+	}
+	defer s.close()
+	// --refs leaves out the ^{} lines that name what an annotated tag points to.
+	out, err := output(ctx, os.TempDir(), s.env, "ls-remote", "--tags", "--refs", "--end-of-options", url)
+	if err != nil {
+		return nil, "", s.mask(fmt.Errorf("reading the tags of %s: %w", url, err))
+	}
+	for line := range strings.SplitSeq(out, "\n") {
+		_, ref, ok := strings.Cut(line, "\t")
+		if !ok {
+			continue
+		}
+		if name, isTag := strings.CutPrefix(ref, "refs/tags/"); isTag && name != "" {
+			tags = append(tags, name)
+		}
+	}
+	return tags, s.hostKeys(auth.KnownHosts), nil
+}

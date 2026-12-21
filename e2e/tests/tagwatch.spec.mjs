@@ -1,0 +1,90 @@
+// A git branch's menu opens the watch of its repository's tags: rules are added and taken
+// away, a preview says what they would select, and saving keeps the watch, which says why the
+// repository could not be read.  The repository is one added by hand over SSH at a host that
+// does not answer, so that nothing leaves the machine; the preview, which would read it, is
+// answered here.
+import {test, expect} from "@playwright/test";
+import {consoleErrors} from "./helpers.mjs";
+
+const REPOSITORY = "tagged-lib";
+const ADDRESS = "git@git.example.org:team/tagged-lib.git";
+
+async function call(base, method, path, body) {
+  const res = await fetch(base + path, {method, headers: {"Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  if (!res.ok && res.status !== 409) {
+    throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+  }
+  return res;
+}
+
+// The repository, and a branch of it a pipeline asked for, whose check fails at once.
+test.beforeAll(async ({}, info) => {
+  const base = info.project.use.baseURL;
+  await call(base, "POST", "/v1/settings/repositories", {address: ADDRESS, method: "ssh", name: REPOSITORY});
+  await call(base, "POST", "/v1/checks", {repository: ADDRESS, branch: "main"});
+});
+
+for (const scheme of ["light", "dark"]) {
+  test(`a repository's tags are watched by rules, in the ${scheme} theme`, async ({page}) => {
+    await page.emulateMedia({colorScheme: scheme});
+    const errors = consoleErrors(page);
+    const previewed = [];
+    await page.route(`**/v1/tag-watches/${REPOSITORY}/preview`, async (route) => {
+      previewed.push(route.request().postDataJSON());
+      await route.fulfill({json: {followed: ["v2.1.0", "v2.0.3"], note: "", tags: 7}});
+    });
+    await page.goto("/dashboard");
+    const row = page.locator("tr", {has: page.locator(`button.trigger[data-repository="${REPOSITORY}"]`)});
+    await row.locator("button.more").click();
+    await row.locator("button.tag-watch").click();
+
+    const dialog = page.locator("#tag-watcher");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".tag-rule")).toHaveCount(1);
+
+    // A second rule, then taken away; with none left, the dialog asks for one.
+    await dialog.locator("#tag-add-rule").click();
+    await expect(dialog.locator(".tag-rule")).toHaveCount(2);
+    for (let n = 2; n > 0; n--) {
+      await dialog.locator(".tag-rule").last().getByRole("button", {name: "remove"}).click();
+      await expect(dialog.locator(".tag-rule")).toHaveCount(n - 1);
+    }
+    await dialog.locator("#tag-preview").click();
+    await expect(dialog.locator("#tag-error")).toHaveText("Give at least one rule.");
+
+    await dialog.locator("#tag-add-rule").click();
+    const rule = dialog.locator(".tag-rule");
+    await rule.locator(".rule-range").fill(">=2.0.0");
+    await rule.locator(".rule-latest").fill("2");
+    await rule.locator(".rule-per").selectOption("minor");
+    await dialog.locator("#tag-preview").click();
+    await expect(dialog.locator("#tag-preview-what")).toHaveText(
+      "Of the 7 tags, these would be followed: v2.1.0, v2.0.3.");
+    expect(previewed[0].rules).toEqual([{pattern: "", range: ">=2.0.0", latest: 2, per: "minor", prereleases: false}]);
+
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    // The host does not answer: the watch is kept, and says so.
+    await dialog.locator("#tag-send").click();
+    await expect(dialog.locator("#tag-error")).toContainText("Kept, but the tags could not be read");
+    await expect(dialog.locator("#tag-stop")).toBeVisible();
+    expect(errors).toEqual([]);
+
+    // Opened again, the dialog shows the rules kept, and the watch is stopped.
+    await page.reload();
+    await row.locator("button.more").click();
+    await row.locator("button.tag-watch").click();
+    await expect(dialog.locator(".rule-range")).toHaveValue(">=2.0.0");
+    await expect(dialog.locator("#tag-read")).toContainText("The last reading failed");
+    await dialog.locator("#tag-stop").click();
+    await expect(page.locator("#confirm-go")).toHaveText("Stop watching");
+    await page.locator("#confirm-go").click();
+    const origin = new URL(page.url()).origin;
+    await expect.poll(async () => (await (await call(origin, "GET", "/v1/tag-watches")).json()).tag_watches.length)
+      .toBe(0);
+    expect(errors).toEqual([]);
+  });
+}
