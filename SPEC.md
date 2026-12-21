@@ -2453,7 +2453,7 @@ A virtual machine or a server, which the server can neither clone nor pull, repo
 packages installed on it.  The machines page, `/machines`, under *monitor* in the sidebar,
 lists the machines the reader sees: each with its project, the operating system it last
 reported, its source packages, when it reported and from which host, what its last check
-found, and the first characters of its token.  Whoever holds `sbom` on a project, or an admin,
+found, which opens that check, and the first characters of its token.  Whoever holds `sbom` on a project, or an admin,
 adds a machine from **add machine**, by a name and an environment, `production` unless another
 is given, each at most 100 letters, digits, `.`, `_` and `-`, starting with a letter or a
 digit.  It is a new branch of an SBOM subject, `<name>/<environment>`, of source `sbom`: it

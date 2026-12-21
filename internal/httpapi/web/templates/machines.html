@@ -21,7 +21,8 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   {{- else}}
   <td colspan="2" class="muted">waiting for its first report</td>
   {{- end}}
-  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Readings}}{{range .Readings}}<div class="muted">{{readingLine .}}</div>{{end}}{{else if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
+  {{- $b := .Branch}}
+  <td class="result">{{with .Latest}}{{if eq .Status "succeeded"}}<a href="{{dashboardPath $b.Repository $b.Name}}#check={{.ID}}"><span class="sevbar" aria-hidden="true">{{range findingsBar .Counts}}<span class="{{.Level}}" data-grow="{{.N}}"></span>{{end}}</span>{{template "counts" .Counts}}</a>{{else if eq .Status "failed"}}<a class="failed" href="{{dashboardPath $b.Repository $b.Name}}#check={{.ID}}">failed</a>{{else}}<span class="muted">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Readings}}{{range .Readings}}<div class="muted">{{readingLine .}}</div>{{end}}{{else if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
   <td class="action"><div class="row-actions">{{if .MayToken}}<button type="button" class="btn new-token">new command</button>{{end}}{{if .MayRemove}}<button type="button" class="btn destructive remove-machine">remove</button>{{end}}</div></td>
 </tr>
 {{else}}

@@ -100,6 +100,7 @@ What changes for someone running Saarbar, or reading its code, release by releas
 
 ### Fixed
 
+- On the machines page, a machine's findings open its last check, under the bar of their levels, as a repository's do; a failed check opens too.  They were shown with no link.
 - A push arriving while the branch is being checked is no longer dropped as "already queued", which left the branch showing the older commit until its next period: another check is queued once the one running ends, at the commit pushed last, and the delivery is answered 202 with `status` `following` and `running_check_id`.  A pull request's new head does the same while a check of its branch is queued or running.  New JSON fields: `running_check_id` and `status` `following` in the answer to `POST /v1/webhooks/{forge}`.
 
 - A container registry is not trusted to answer as its API says.  A manifest whose layers' sizes add up past what a number holds, or give one a negative size, is too large rather than light enough to pull.  A listing of tags that leads back to a page already read, or runs past 1,000 pages, fails rather than reading for ever, and each image's tags are read within a minute, so that one registry holds up the other watches no longer.  A listing that names no tags, `"tags": null`, fails rather than deleting every branch of the watch with its history.
