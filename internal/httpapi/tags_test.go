@@ -240,8 +240,8 @@ func TestAServerThatWatchesNoTags(t *testing.T) {
 	}
 }
 
-// The dashboard offers a tag watch from a git branch's menu to whoever may add branches, marks
-// a tag's branch and lists the tags apart.
+// The dashboard offers a tag watch from its bar to whoever may add branches, marks a tag's
+// branch and lists the tags apart.
 func TestTheTagsOnThePages(t *testing.T) {
 	w, _ := tagServer(t)
 	if code, a := tagCall(t, w, projectAdder, "PUT", "/v1/tag-watches/lib",
@@ -250,12 +250,16 @@ func TestTheTagsOnThePages(t *testing.T) {
 	}
 	_, raw := w.send(t, projectAdder, "GET", "/dashboard", "")
 	page := string(raw)
-	for _, want := range []string{`id="tag-watcher"`, `class="tag-watch"`, `source=tag`, `id="tag-open"`,
-		`<option value="lib">lib</option>`, `>Tags of lib</button>`,
+	for _, want := range []string{`id="tag-watcher"`, `source=tag`, `id="tag-open"`,
+		`<option value="lib">lib</option>`,
 		`title="a git tag the rules of the tag watch of its repository select">tag</span>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the dashboard lacks %s", want)
 		}
+	}
+	// The watch is the repository's, which no branch's menu offers.
+	if strings.Contains(page, `class="tag-watch"`) {
+		t.Error("a branch's menu offers the tag watch")
 	}
 	// Another project's repository is not offered to choose from, though an owner is.
 	if strings.Contains(page, `<option value="vault">`) {

@@ -2343,10 +2343,10 @@ the audit log, kind `images` or `registries`, with who made it and never a secre
 
 The tags of a git repository the server holds are followed by rules, for those holding
 `branches` on its project: **watch tags** on the dashboard, which offers the git repositories
-of the projects where the reader holds it; **Tags of** the repository in the menu of any of its
-branches; **tags** beside a repository added by hand on the settings page's **repositories**
-tab, an admin's; or `PUT /v1/tag-watches/<repository>`.  The watch is the repository's, whatever
-branch it is opened from: a tag names a commit, not a branch.  Each tag the rules select is a branch of source `tag`, beside
+of the projects where the reader holds it; **tags** beside a repository added by hand on the
+settings page's **repositories** tab, an admin's; or `PUT /v1/tag-watches/<repository>`.  The
+watch is the repository's, and no branch's menu offers it: a tag names a commit, not a
+branch.  Each tag the rules select is a branch of source `tag`, beside
 the repository's own branches: checked on the default period, its packages matched by the
 advisory, article and exploitation watches, its threats triaged, its targets notified, as any
 branch is.  A tag's branch is fetched by its ref, `refs/tags/<name>`, so that a branch of the

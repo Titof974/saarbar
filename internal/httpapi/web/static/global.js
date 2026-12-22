@@ -219,12 +219,6 @@ applyFolds();
       imageWatch?.edit(watched.dataset.repository);
       return;
     }
-    const tagged = e.target.closest("button.tag-watch");
-    if (tagged) {
-      closeMenus(null);
-      tagWatch?.edit(tagged.dataset.repository);
-      return;
-    }
     const remove = e.target.closest("button.delete");
     if (!remove) return;
     closeMenus(null);

@@ -1,4 +1,4 @@
-// A git branch's menu opens the watch of its repository's tags: rules are added and taken
+// The dashboard's bar opens the watch of a repository's tags: rules are added and taken
 // away, a preview says what they would select, and saving keeps the watch, which says why the
 // repository could not be read.  The repository is one added by hand over SSH at a host that
 // does not answer, so that nothing leaves the machine; the preview, which would read it, is
@@ -35,12 +35,13 @@ for (const scheme of ["light", "dark"]) {
       await route.fulfill({json: {followed: ["v2.1.0", "v2.0.3"], note: "", tags: 7}});
     });
     await page.goto("/dashboard");
-    const row = page.locator("tr", {has: page.locator(`button.trigger[data-repository="${REPOSITORY}"]`)});
-    await row.locator("button.more").click();
-    await row.locator("button.tag-watch").click();
+    // No branch's menu offers it: the watch is the repository's.
+    await expect(page.locator("button.tag-watch")).toHaveCount(0);
+    await page.locator("#tag-open").click();
 
     const dialog = page.locator("#tag-watcher");
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator("#tag-repository")).toHaveValue(REPOSITORY);
     await expect(dialog.locator(".tag-rule")).toHaveCount(1);
 
     // A second rule, then taken away; with none left, the dialog asks for one.
@@ -77,8 +78,7 @@ for (const scheme of ["light", "dark"]) {
 
     // Opened again, the dialog shows the rules kept, and the watch is stopped.
     await page.reload();
-    await row.locator("button.more").click();
-    await row.locator("button.tag-watch").click();
+    await page.locator("#tag-open").click();
     await expect(dialog.locator(".rule-range")).toHaveValue(">=2.0.0");
     await expect(dialog.locator("#tag-read")).toContainText("The last reading failed");
     await dialog.locator("#tag-stop").click();

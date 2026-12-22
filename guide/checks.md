@@ -210,9 +210,8 @@ images:
 ### Watching a repository's tags
 
 A project that ships from tags is followed by rules rather than by hand, by whoever may add
-branches to its project: **watch tags** on the dashboard, where the repository is chosen;
-**Tags of** the repository in the menu of any of its branches; or, for an admin, **tags** beside
-a repository added by hand on the settings page.  The watch is the repository's: a tag names a
+branches to its project: **watch tags** on the dashboard, where the repository is chosen, or,
+for an admin, **tags** beside a repository added by hand on the settings page.  The watch is the repository's: a tag names a
 commit, whatever branch it was made on.  Each tag the rules select is a branch, marked **tag** and listed under **tags**,
 beside the repository's own branches: checked on the default period, matched by every watch,
 notified like a branch.  The tags are read when the watch is saved and every quarter of an

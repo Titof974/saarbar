@@ -249,8 +249,6 @@
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Notifications</button>
         {{if and (fromImage $b) $.WatchesImages}}<button class="image-watch" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}">Image watch</button>{{end}}
-        {{if and $b.RepoURL $.WatchesTags}}<button class="tag-watch" type="button" role="menuitem" tabindex="-1"
-          data-repository="{{$b.Repository}}">Tags of {{$b.Repository}}</button>{{end}}
         <button class="delete destructive" type="button" role="menuitem" tabindex="-1"
           data-repository="{{$b.Repository}}" data-branch="{{$b.Name}}">Delete</button>
       </span>

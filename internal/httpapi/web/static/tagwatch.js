@@ -1,10 +1,9 @@
 // Watching a git repository's tags: rules that take a version out of each tag's name and keep
 // some, read from the repository as soon as the watch is saved, the answer saying what they
 // selected.  A preview reads them without keeping anything.  The dashboard opens the dialog
-// from a git branch's menu, and the settings page from a repository added by hand: both pages
-// load this file, before their own, which call tagWatch.edit with the repository's name.  From
-// the dashboard's bar, the dialog offers the repositories to choose from, and shows the watch of
-// the one chosen.
+// from its bar, offering the repositories to choose from and showing the watch of the one
+// chosen; the settings page opens it from a repository added by hand, calling tagWatch.edit with
+// its name.  Both pages load this file before their own.
 const tagWatch = (() => {
   const dialog = document.getElementById("tag-watcher");
   if (!dialog) return null;

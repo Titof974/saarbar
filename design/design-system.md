@@ -662,7 +662,7 @@ Every dialog is a `<dialog class="modal">` opened with `showModal()`, and is sty
 | `#notifier` | who a branch notifies: a switch per medium, each with its targets, a test and a way to add one | `.modal.wide`: `min(40rem, 92vw)` |
 | `#sbom-uploader` | uploading an SBOM: its project, subject, version and file | `.modal` |
 | `#image-watcher` | watching a container image: its project, image, name, the tags followed, platform, e-mail and Google Chat fields; opened from a branch's menu, its watch, to change or to stop | `.modal` |
-| `#tag-watcher` | watching a repository's tags: its rules, a `.tag-rule` box each, e-mail and Google Chat fields, a preview; opened from the dashboard's bar, with the repositories to choose from, from a git branch's menu or from a repository added by hand in the settings, to make, change or stop the watch | `.modal.wide` |
+| `#tag-watcher` | watching a repository's tags: its rules, a `.tag-rule` box each, e-mail and Google Chat fields, a preview; opened from the dashboard's bar, with the repositories to choose from, or from a repository added by hand in the settings, to make, change or stop the watch | `.modal.wide` |
 | `#icon-setter` | a project's icon: a file or a Gravatar | `.modal` |
 | `#provider-setter` | a model provider: its preset, name, kind, address and key | `.modal` |
 | `#repository-setter` | adding a repository by hand, one step at a time: how it is reached, its public key, its branches | `.modal.wide` |
