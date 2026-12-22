@@ -1,7 +1,7 @@
 #!/bin/sh
 # Reports the packages installed on this machine to saarbar, which checks them for known
-# vulnerabilities.  It reads /etc/os-release and the package database, dpkg's, apk's or
-# rpm's, and needs no root: the daily job runs it as nobody.
+# vulnerabilities.  It reads /etc/os-release, the package database, dpkg's, apk's or rpm's,
+# and the names of the kernel's modules, and needs no root: the daily job runs it as nobody.
 #
 # Where to send the report, and the machine's token, it reads as curl's configuration on its
 # descriptor 3, so that the token is never on a command line, where any user reads it with ps.
@@ -12,6 +12,33 @@ if ! { true <&3; } 2>/dev/null; then
 	exit 2
 fi
 
+# SAARBAR_ROOT is where the tests have the kernel's files read; on a machine it is empty.
+root=${SAARBAR_ROOT:-}
+
+# modules names the modules of the kernel that runs: those loaded, those it can load, those
+# built in it, and those modprobe is told never to load.  Of modprobe's configuration nothing
+# else is sent: an "install" line may hold any command.
+modules() {
+	if [ -r "$root/proc/modules" ]; then
+		echo '[modules]'
+		cut -d ' ' -f 1 "$root/proc/modules"
+	fi
+	for list in dep builtin; do
+		file=$root/lib/modules/$(uname -r)/modules.$list
+		if [ -r "$file" ]; then
+			echo "[modules-$list]"
+			sed -e 's/:.*//' -e 's,.*/,,' -e 's/\.ko.*//' "$file"
+		fi
+	done
+	# modprobe is root's to run, and out of the path of nobody, who may read what it is told.
+	PATH=$PATH:/usr/sbin:/sbin
+	if command -v modprobe >/dev/null 2>&1; then
+		echo '[modules-blocked]'
+		modprobe --showconfig 2>/dev/null |
+			grep -E '^install +[^ ]+ +(/usr)?/bin/(true|false)( |$)' | tr -s ' ' | cut -d ' ' -f 2
+	fi
+}
+
 report() {
 	echo '# saarbar machine report 1'
 	echo "hostname: $(uname -n)"
@@ -21,6 +48,7 @@ report() {
 	# The kernel that runs, which is the one installed last only once the machine is rebooted.
 	echo '[kernel]'
 	uname -r
+	modules
 	if command -v dpkg-query >/dev/null 2>&1; then
 		echo '[dpkg]'
 		dpkg-query -W -f '${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n'

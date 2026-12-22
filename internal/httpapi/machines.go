@@ -47,6 +47,8 @@ type machineView struct {
 	Latest *store.Check `json:"latest,omitempty"`
 	// The kernels its last check left out of its scan.
 	unscanned
+	// Modules are the modules of the kernel it runs, nil where it reported none.
+	Modules *store.MachineModules `json:"modules,omitempty"`
 	// MayToken and MayRemove say whether the reader may give it a new token, and remove it.
 	MayToken  bool `json:"-"`
 	MayRemove bool `json:"-"`
@@ -71,6 +73,9 @@ func (s *Server) machinesOf(c caller) ([]machineView, error) {
 		out[i] = machineView{Machine: m, Latest: latest[m.Branch.ID],
 			MayToken:  c.may(m.Branch.ProjectID, store.PermSBOM),
 			MayRemove: c.may(m.Branch.ProjectID, store.PermBranches)}
+		if out[i].Modules, err = s.Store.MachineModulesOf(m.Branch.ID); err != nil {
+			return nil, err
+		}
 		if check := latest[m.Branch.ID]; check != nil {
 			if out[i].unscanned, err = s.kernelsOf(*check); err != nil {
 				return nil, err
@@ -320,6 +325,10 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 	by := "machine " + cmp.Or(report.Hostname, b.Repository)
 	stored := storedSBOM(raw, doc, by)
 	kernel := store.MachineKernel{Running: report.Running, Newest: report.NewestKernel()}
+	var modules *store.MachineModules
+	if m := report.Modules; m != nil {
+		modules = &store.MachineModules{Loaded: m.Loaded, Installed: m.Installed, Builtin: m.Builtin, Blocked: m.Blocked}
+	}
 	var db *store.PackageDatabase
 	if report.Database != nil {
 		osRelease, err := report.OSRelease()
@@ -329,7 +338,7 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 		db = &store.PackageDatabase{Path: report.Database.Path, Body: report.Database.Gzip,
 			Size: report.Database.Size, Digest: report.Database.Digest, OSRelease: osRelease}
 	}
-	if err := s.Store.PutMachineReport(b.ID, stored, db, kernel); err != nil {
+	if err := s.Store.PutMachineReport(b.ID, stored, db, kernel, modules); err != nil {
 		return store.SBOM{}, err
 	}
 	s.Log.Info("machine reported", "repository", b.Repository, "branch", b.Name, "components", doc.Components,

@@ -150,7 +150,10 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"kernel known to be exploited, exploited_kernel_flaws_checked of them, were " +
 			"looked up.  kernel_flaws counts all the " +
 			"flaws of each of those kernels, none of which is in the findings: fixable " +
-			"those a later version fixes, unfixed those nothing fixes yet.",
+			"those a later version fixes, unfixed those nothing fixes yet.  kernel_modules " +
+			"says which module of the kernel a finding is in, and how it stood when " +
+			"the machine last reported: loaded, builtin, loadable (not loaded, but the " +
+			"kernel may load it on demand), blocked or not_installed.",
 		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in findingsInput) (*sdk.CallToolResult, Result, error) {
 		r, err := c.Findings(ctx, in.Repository, in.Branch)

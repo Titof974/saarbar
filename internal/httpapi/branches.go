@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/canarytech-io/saarbar/internal/git"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/scheduler"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -183,6 +184,14 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 		body["exploited_kernel_flaws_checked"] = left.Exploited
 		if len(left.Readings) > 0 {
 			body["kernel_flaws"] = left.Readings
+		}
+		reported, err := s.Store.MachineModulesOf(check.BranchID)
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		if modules := kernel.ModulesOf(findings, reported); len(modules) > 0 {
+			body["kernel_modules"] = modules
 		}
 	}
 	s.writeTagged(w, r, body)

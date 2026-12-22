@@ -31,7 +31,7 @@ func TestAMachinesKernel(t *testing.T) {
 		{MachineKernel{}, nil},
 	} {
 		doc := SBOM{Format: "cyclonedx", SpecVersion: "1.6", Digest: "sha256:one", UploadedAt: Now(), Body: []byte(`{}`)}
-		if err := s.PutMachineReport(b.ID, doc, nil, c.said); err != nil {
+		if err := s.PutMachineReport(b.ID, doc, nil, c.said, nil); err != nil {
 			t.Fatal(err)
 		}
 		got, err := s.KernelOfMachine(b.ID)

@@ -1248,8 +1248,9 @@ requested checks accept.
 
 Both return the check, the findings the checkout's configuration does not suppress, and,
 in a separate list, the ones it suppresses, with the reason and the date it gives.  They name
-the kernels the check left out of its scan under `kernels_not_scanned`, and how many exploited flaws were looked up on them under
-`exploited_kernel_flaws_checked`.
+the kernels the check left out of its scan under `kernels_not_scanned`, how many exploited flaws
+were looked up on them under `exploited_kernel_flaws_checked`, and which module of the kernel
+such a flaw is in, and whether it is loaded, under `kernel_modules`.
 
 - `packages` searches the inventory, as `GET /v1/inventory` does.
 - `advisories` returns what the advisory watch matched, as `GET /v1/advisories` does.
@@ -2477,8 +2478,8 @@ its standard input, from the shell's own `printf`, so that no command line holds
 user of the machine reads it with `ps`.
 
 The first command reads the machine's script and runs it, as any user: the script runs its
-reporter once, which sends what `/etc/os-release` says, the kernel that runs, by `uname -r`, and
-what dpkg, apk or rpm lists as installed, in plain text, and prints what the server answered, failing when it refused.  It
+reporter once, which sends what `/etc/os-release` says, the kernel that runs, by `uname -r`, the
+names of its modules, and what dpkg, apk or rpm lists as installed, in plain text, and prints what the server answered, failing when it refused.  It
 needs nothing on the machine but `curl` and what a minimal install of a distribution checked
 has; an RPM machine also sends rpm's database, compressed with `gzip` where it is installed,
 in base64.  The
@@ -2625,6 +2626,36 @@ kernel that runs is no package installed, as in a container or with one built by
 `kernel` is absent for a machine whose reporter was installed before it sent its kernel, until
 its daily command is run again.  A kernel upgraded under the same release is not told apart,
 nor is a newer kernel the distribution offers and the machine has not installed.
+
+Much of the kernel is in modules, loaded as they are needed, and a flaw of one that is not loaded
+is not in the kernel that runs.  The report names, for that kernel, the modules loaded, from
+`/proc/modules`; those it can load and those built in it, from `modules.dep` and
+`modules.builtin` in `/lib/modules/<release>`; and those `modprobe --showconfig` gives an
+`install` line running `/bin/false` or `/bin/true`, which are never loaded.  No other line of
+modprobe's configuration is sent, since an `install` line may hold any command.  `nobody` may
+read all of it.  The machine's page lists the modules loaded and blocked, under *SBOM & VEX*,
+and `GET /v1/machines` answers them under `modules`.
+
+Each flaw known to be exploited that is in a module says which, and how that module stood at the
+last report, whichever check is read:
+
+- `loaded`: in the kernel that runs, even if it was blocked since;
+- `builtin`: part of that kernel, which nothing unloads or blocks;
+- `loadable`, *not loaded, but can be*: the kernel loads many modules by itself, as a program of
+  any user asks for what they do.  A `blacklist` line stops it for some and not for others, and
+  is not taken for a block.  The page gives the `install` lines that block these modules;
+- `blocked`: not loaded, and never to be.  Root can still load it by hand;
+- `not_installed`: the kernel that runs has no such module.
+
+The check's result and the MCP tools answer them under `kernel_modules`, each with its
+`advisory`, `module` and `status`.  It is information: whatever the status, the flaw stays a
+finding, counted and notified, since the kernel installed has it still.  A VEX statement is what
+suppresses one.  No advisory names the module: `internal/kernel/modules.go` does, by CVE, for the
+seventeen exploited flaws that are in one.  Nothing is said of the others, which are in the
+kernel's own code, of one the catalog lists since, of the thousands of flaws only counted, nor
+where the machine cannot say what its kernel loads, as in a container.  `modules` and
+`kernel_modules` are absent for a machine whose reporter was installed before it sent them,
+until its daily command is run again.
 
 ### Reading an SBOM
 

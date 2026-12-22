@@ -970,6 +970,8 @@ nav.branches > .swatch { width: 24px; height: 24px; border-radius: 6px; font-siz
   padding: .75rem var(--gutter) 0; font-size: var(--text-md); color: var(--muted); }
 .sbom-bar strong { color: var(--fg); }
 .sbom-bar + .sbom-bar { padding-top: .35rem; }
+.sbom-bar summary { cursor: pointer; width: max-content; max-width: 100%; }
+.sbom-bar details p { margin: .35rem 0; overflow-wrap: anywhere; }
 
 #timeline {
   display: flex; align-items: stretch; gap: .5rem; padding: 1rem var(--gutter) .4rem;
@@ -1364,7 +1366,7 @@ a.external svg { width: 1em; height: 1em; margin-left: .2em; vertical-align: -.1
 /* An ecosystem whose findings the configuration all suppresses, while they are hidden. */
 #result p.empty { margin: 0; }
 /* FIRST's score: a likelihood, read after the level and the mark, over a bar of it. */
-.epss { color: var(--muted); font-size: var(--text-xs); cursor: help; }
+.epss, .flaw-module { color: var(--muted); font-size: var(--text-xs); cursor: help; }
 td.exploit .epss, td.exploit .quality { margin-top: .3rem; }
 td.exploit .epss .meter { margin-top: .2rem; width: 6rem; }
 /* A measure out of a whole, as a thin bar: the accent's, or the clean colour's for what is
@@ -2118,6 +2120,7 @@ details.about p + p { padding-top: calc(1em - .2rem); }
 /* Notes, and what a reader marked. */
 .note { border-left: 3px solid var(--line); padding: .2rem .75rem; margin: .5rem 0; }
 .note p { margin: .2rem 0; white-space: pre-wrap; }
+.note pre { margin: .35rem 0; overflow-x: auto; font-size: var(--mono-size); line-height: 1.5; }
 .note-form { display: grid; gap: .4rem; max-width: 40rem; margin-top: .5rem; }
 .note-form textarea { padding: .4rem .5rem; }
 .note-form .btn { justify-self: start; }

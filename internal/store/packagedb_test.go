@@ -23,7 +23,7 @@ func TestAMachinesPackageDatabase(t *testing.T) {
 		UploadedAt: Now(), UploadedBy: "machine db-01", Body: []byte(`{}`)}
 	db := &PackageDatabase{Path: "/var/lib/rpm/rpmdb.sqlite", Body: []byte("gzip"), Size: 10, Digest: "abc",
 		OSRelease: "ID=\"rocky\"\n"}
-	if err := s.PutMachineReport(b.ID, doc, db, MachineKernel{}); err != nil {
+	if err := s.PutMachineReport(b.ID, doc, db, MachineKernel{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.PackageDatabaseOf(b.ID, "sha256:one")
@@ -44,7 +44,7 @@ func TestAMachinesPackageDatabase(t *testing.T) {
 	}
 	// A report of a machine whose SBOM the scanner matches keeps no database.
 	doc.Digest = "sha256:three"
-	if err := s.PutMachineReport(b.ID, doc, nil, MachineKernel{}); err != nil {
+	if err := s.PutMachineReport(b.ID, doc, nil, MachineKernel{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.PackageDatabaseOf(b.ID, "sha256:three"); !errors.Is(err, ErrNotFound) {
@@ -62,7 +62,7 @@ func TestAMachinesPackageDatabase(t *testing.T) {
 	}
 	// Removing the machine removes its database.
 	doc.Digest = "sha256:four"
-	if err := s.PutMachineReport(b.ID, doc, db, MachineKernel{}); err != nil {
+	if err := s.PutMachineReport(b.ID, doc, db, MachineKernel{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.DeleteBranch(b.ID); err != nil {

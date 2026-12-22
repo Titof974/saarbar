@@ -903,6 +903,7 @@ type requester struct {
 	id          int64
 	packages    []store.Package
 	kernel      *store.KernelScan
+	findings    []store.Finding
 }
 
 func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequest string) (int64, bool, error) {
@@ -919,7 +920,8 @@ func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequ
 			return 0, false, err
 		}
 	}
-	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit, Packages: rq.packages, Kernel: rq.kernel}); err != nil {
+	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit, Packages: rq.packages, Kernel: rq.kernel,
+		Findings: rq.findings}); err != nil {
 		return 0, false, err
 	}
 	return id, true, rq.err

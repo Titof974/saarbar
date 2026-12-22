@@ -22,8 +22,9 @@ type PackageDatabase struct {
 
 // PutMachineReport records what a machine reported, at once: the SBOM written from it, and
 // rpm's database it is scanned from, or none for a machine whose SBOM the scanner matches, and
-// its kernel.
-func (s *Store) PutMachineReport(branchID int64, doc SBOM, db *PackageDatabase, kernel MachineKernel) error {
+// its kernel with the modules of it, nil for none.
+func (s *Store) PutMachineReport(branchID int64, doc SBOM, db *PackageDatabase, kernel MachineKernel,
+	modules *MachineModules) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -34,6 +35,9 @@ func (s *Store) PutMachineReport(branchID int64, doc SBOM, db *PackageDatabase, 
 	}
 	if _, err := tx.Exec(`UPDATE machine SET running_kernel = ?, newest_kernel = ? WHERE branch_id = ?`,
 		kernel.Running, kernel.Newest, branchID); err != nil {
+		return err
+	}
+	if err := putMachineModules(tx, branchID, modules); err != nil {
 		return err
 	}
 	if db == nil {

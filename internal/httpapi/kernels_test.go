@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -212,6 +213,72 @@ func TestTheFirstLoadOfAnUbuntuKernelIsWarnedOf(t *testing.T) {
 		_, text := sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
 		if strings.Contains(text, warning) != c.warned {
 			t.Errorf("%+v, the answer:\n%s", c, text)
+		}
+	}
+}
+
+// A flaw known to be exploited is told by the module it is in and how that stands on the
+// machine, by what it last reported, whichever check is read.  The modules loaded are on its
+// page and in the API, for those who see the machine alone.
+func TestTheModulesOfAMachinesKernel(t *testing.T) {
+	ts, _, rq := requestServer(t)
+	_, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	made := madeOf(t, string(raw))
+	k := store.Package{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.128-1", SourcePath: "bom.cdx.json"}
+	rq.packages, rq.kernel = []store.Package{k}, &store.KernelScan{Exploited: 38}
+	for _, id := range []string{"DEBIAN-CVE-2024-1086", "DEBIAN-CVE-2025-39682", "DEBIAN-CVE-2010-3904", "DEBIAN-CVE-2022-0847"} {
+		rq.findings = append(rq.findings, store.Finding{Ecosystem: k.Ecosystem, Package: k.Name, Version: k.Version,
+			OSVID: id, Severity: "high", SourcePath: k.SourcePath})
+	}
+	const modules = "[modules]\nnf_tables\n[modules-dep]\nnf_tables\ntls\nrds\n[modules-blocked]\nrds\n[dpkg]"
+	machine := ts.URL + "/v1/machines/web-01/production/report"
+	for _, c := range []struct{ body, want string }{
+		{strings.Replace(report, "[dpkg]", modules, 1), "DEBIAN-CVE-2010-3904 rds blocked, DEBIAN-CVE-2024-1086 nf_tables loaded, DEBIAN-CVE-2025-39682 tls loadable"},
+		// The reporter of an earlier build, installed again: nothing is known any more.
+		{report, ""},
+	} {
+		if res, text := sendAs(t, "POST", machine, made.Token, c.body, asText); res.StatusCode != http.StatusOK {
+			t.Fatalf("report = %d %s", res.StatusCode, text)
+		}
+		var said struct {
+			Modules []struct{ Advisory, Module, Status string } `json:"kernel_modules"`
+		}
+		_, raw := send(t, "GET", ts.URL+"/v1/vulns/web-01/production/checks/latest", token, "")
+		if err := json.Unmarshal(raw, &said); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, m := range said.Modules {
+			got = append(got, m.Advisory+" "+m.Module+" "+m.Status)
+		}
+		slices.Sort(got)
+		if strings.Join(got, ", ") != c.want {
+			t.Errorf("modules = %v, want %s", got, c.want)
+		}
+		_, listed := send(t, "GET", ts.URL+"/v1/machines", token, "")
+		_, page := send(t, "GET", ts.URL+"/dashboard/web-01/production", token, "")
+		if strings.Contains(string(listed), `"modules"`) != (c.want != "") ||
+			strings.Contains(string(page), "<strong>Kernel modules</strong> 1 loaded, 1 blocked") != (c.want != "") {
+			t.Errorf("the machines or the page, with modules %q: %s", c.want, listed)
+		}
+	}
+}
+
+// Modules that cannot be read fail the answers that would tell of them, rather than leave them
+// out as if the machine had reported none.
+func TestModulesThatCannotBeRead(t *testing.T) {
+	ts, db, rq := requestServer(t)
+	_, raw := send(t, "POST", ts.URL+"/v1/machines", token, `{"name":"web-01"}`)
+	made := madeOf(t, string(raw))
+	rq.packages = []store.Package{{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.128-1", SourcePath: "bom.cdx.json"}}
+	rq.kernel = &store.KernelScan{}
+	sendAs(t, "POST", ts.URL+"/v1/machines/web-01/production/report", made.Token, report, asText)
+	if _, err := db.DB().Exec(`DROP TABLE machine_modules`); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/v1/machines", "/v1/vulns/web-01/production/checks/latest", "/dashboard/web-01/production"} {
+		if res, raw := send(t, "GET", ts.URL+path, token, ""); res.StatusCode != http.StatusInternalServerError {
+			t.Errorf("%s = %d %s", path, res.StatusCode, raw)
 		}
 	}
 }

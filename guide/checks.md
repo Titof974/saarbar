@@ -258,8 +258,8 @@ printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'http
 printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
 ```
 
-Run the first on the machine, as any user: it sends `/etc/os-release`, the kernel that runs and
-the packages dpkg or apk lists, and prints what the check found, with the machine's page.  The dialog that
+Run the first on the machine, as any user: it sends `/etc/os-release`, the kernel that runs
+with the names of its modules, and the packages dpkg or apk lists, and prints what the check found, with the machine's page.  The dialog that
 showed the command says so too once the machine has reported.  The token goes to `curl` on its
 standard input, so that the machine's other users do not see it in `ps`.
 
@@ -309,6 +309,23 @@ On Debian and Ubuntu the pages and the script's answer also say when **a reboot 
 newer kernel is installed than the one that ran at the last report.  A daily job installed
 before the script sent the running kernel does not send it: use **new command** on the
 machine's row and run the new daily command to have it do so.
+
+A flaw known to be exploited may be in a **module** of the kernel, which does no harm while it is
+not loaded.  The finding then names the module and says how it stood at the last report:
+**loaded**, **part of the kernel**, **not loaded, but can be**, **blocked** or **not
+installed**.  Not loaded is not out of reach: the kernel loads many modules by itself when a
+program asks for what they do.  Until you can upgrade and reboot, block one that nothing on the
+machine needs, with the line the page gives, in a file of `/etc/modprobe.d`:
+
+```
+install nf_tables /bin/false
+```
+
+Every module that depends on it is blocked too: without `hid`, for one, a USB keyboard no longer
+works.  A `blacklist` line is not enough, and a module already loaded stays so until it is removed with
+`modprobe -r` or the machine is rebooted.  The finding stays: upload a [VEX](#vex)
+statement if you want it suppressed.  The modules loaded are listed on the machine's page, under
+**SBOM & VEX**.  This too needs the new daily command to be run once.
 
 ## Suppressed vulnerabilities
 

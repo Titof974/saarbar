@@ -81,6 +81,15 @@
   {{end}}
   <span id="sbom-replace-state" class="muted"></span>
 </section>
+{{with $.Modules}}
+<section class="sbom-bar" aria-label="the kernel's modules">
+  <details id="kernel-modules">
+    <summary><strong>Kernel modules</strong> {{len .Loaded}} loaded{{with .Blocked}}, {{len .}} blocked{{end}}</summary>
+    <p>Loaded when the machine last reported: <span class="mono">{{range $i, $m := .Loaded}}{{if $i}}, {{end}}{{$m}}{{else}}none{{end}}</span></p>
+    {{with .Blocked}}<p>Never to be loaded, by modprobe's configuration: <span class="mono">{{range $i, $m := .}}{{if $i}}, {{end}}{{$m}}{{end}}</span></p>{{end}}
+  </details>
+</section>
+{{end}}
 </div>
 {{end}}
 <div class="branch-panel" data-panel="notify" role="tabpanel" hidden>

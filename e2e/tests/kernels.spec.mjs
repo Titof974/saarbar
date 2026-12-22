@@ -133,3 +133,51 @@ test("the first load of an Ubuntu kernel is warned of on its page", async ({page
   }
   expect(errors).toEqual([]);
 });
+
+// A flaw known to be exploited says which module it is in and how that stood on the machine,
+// and the page gives the lines that block those only waiting to be loaded.  The tests' server
+// reads no catalog of exploited flaws: which module each finding is in is given here.
+test("the module of a kernel's flaw is told, with how to block it", async ({page, request}, info) => {
+  const errors = consoleErrors(page);
+  const name = `vm-modules-${info.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const made = await request.post("/v1/machines", {data: {name, project: "shop"}});
+  expect(made.ok()).toBe(true);
+  const loaded = Array.from({length: 120}, (_, i) => `module_${i}`);
+  const report = ["# saarbar machine report 1", "[os-release]", "ID=ubuntu", 'VERSION_ID="24.04"', "[modules]", ...loaded,
+    "[modules-dep]", "tls", "rds", "[modules-blocked]", "rds", "[dpkg]",
+    "ii \tbash\t5.2.21-2ubuntu4\tamd64\tbash\t5.2.21-2ubuntu4", ""].join("\n");
+  expect((await request.post(`/v1/machines/${name}/production/report`,
+    {data: report, headers: {Authorization: `Bearer ${(await made.json()).made.token}`, "Content-Type": "text/plain"}})).ok()).toBe(true);
+  const finding = (osv_id, more) => ({osv_id, ecosystem: "Ubuntu:24.04:LTS", package: "linux", version: "6.8.0-155.155",
+    severity: "high", summary: "A flaw", source_path: "bom.cdx.json", ...more});
+  await page.route(`**/v1/vulns/${name}/production/checks/*`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(),
+      findings: [finding("UBUNTU-CVE-2024-1086"), finding("UBUNTU-CVE-2025-39682"), finding("UBUNTU-CVE-2010-3904"),
+        finding("UBUNTU-CVE-2022-0847"), finding("UBUNTU-CVE-2024-53104", {ignored: true, ignore_reason: "no camera"})],
+      kernel_modules: [{advisory: "UBUNTU-CVE-2024-1086", module: "nf_tables", status: "loaded"},
+        {advisory: "UBUNTU-CVE-2025-39682", module: "tls", status: "loadable"},
+        {advisory: "UBUNTU-CVE-2010-3904", module: "rds", status: "blocked"},
+        {advisory: "UBUNTU-CVE-2024-53104", module: "uvcvideo", status: "loadable"}]}});
+  });
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({colorScheme});
+    await page.goto(`/dashboard/${name}/production`);
+    for (const [cve, said] of [["2024-1086", "module nf_tables: loaded"], ["2025-39682", "module tls: not loaded, but can be"],
+      ["2010-3904", "module rds: blocked"]]) {
+      await expect(page.getByRole("row", {name: `UBUNTU-CVE-${cve}`}).locator(".flaw-module")).toHaveText(said);
+    }
+    // One in the kernel's own code says nothing, and one suppressed is not to be blocked.
+    await expect(page.getByRole("row", {name: "UBUNTU-CVE-2022-0847"}).locator(".flaw-module")).toHaveCount(0);
+    await expect(page.locator(".module-blocking pre")).toHaveText("install tls /bin/false");
+    await page.getByRole("tab", {name: "SBOM & VEX"}).click();
+    const modules = page.locator("#kernel-modules");
+    await expect(modules.locator("summary")).toHaveText("Kernel modules 120 loaded, 1 blocked");
+    await modules.locator("summary").click();
+    await expect(modules).toContainText("module_0, module_1,");
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  expect(errors).toEqual([]);
+});

@@ -39,7 +39,7 @@ var apiRoutes = []RouteGroup{
 		{"POST /v1/vulns/{repository}/{branch}/enable", "Checks the branch on its period again."},
 		{"DELETE /v1/vulns/{repository}/{branch}", "Removes the branch and everything recorded against it."},
 		{"GET /v1/vulns/{repository}/{branch}/checks", "The branch's checks, most recent first, a page at a time: limit, and before with the next_before of the page read."},
-		{"GET /v1/vulns/{repository}/{branch}/checks/{id}", "One check and its findings; latest for the most recent.  kernels_not_scanned names the kernels of an Ubuntu or a Debian SBOM the check left out, and exploited_kernel_flaws_checked how many of their flaws known to be exploited it looked up."},
+		{"GET /v1/vulns/{repository}/{branch}/checks/{id}", "One check and its findings; latest for the most recent.  kernels_not_scanned names the kernels of an Ubuntu or a Debian SBOM the check left out, and exploited_kernel_flaws_checked how many of their flaws known to be exploited it looked up.  kernel_modules says which module of the kernel such a flaw is in, and how it stood when the machine last reported."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/packages", "The packages a check found installed."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom", "A succeeded check as a CycloneDX 1.6 SBOM, or SPDX 2.3 with format=spdx."},
 		{"GET /v1/vulns/{repository}/{branch}/checks/{id}/sbom/contents", "What that SBOM holds, read as the SBOM page draws it, with what the check found on each component."},
@@ -57,11 +57,11 @@ var apiRoutes = []RouteGroup{
 		{"DELETE /v1/vulns/{repository}/{branch}/vex", "Removes it, and checks the subject without it."},
 	}},
 	{"Machines", []Route{
-		{"GET /v1/machines", "The machines the caller sees: what each last reported, the kernel it runs and whether a reboot is due, its token's first characters, and its last check."},
+		{"GET /v1/machines", "The machines the caller sees: what each last reported, the kernel it runs and whether a reboot is due, the modules of it loaded and blocked, its token's first characters, and its last check."},
 		{"POST /v1/machines", "Makes a machine, {\"name\", \"environment\", \"project\"}, a branch of an SBOM subject, for whoever may upload SBOMs there: the only answer holding its token, with the commands it reports with.  Answers 201."},
 		{"POST /v1/machines/{repository}/{branch}/token", "Gives a machine a new token, which the one before stops at once, and answers it with the commands."},
 		{"GET /v1/machines/{repository}/{branch}/script", "The script a machine reports with, its token written in.  The machine's token alone lets it in."},
-		{"POST /v1/machines/{repository}/{branch}/report", "What the script sends, the machine's operating system, running kernel and packages, which becomes the SBOM it is checked from; waits for the check.  The machine's token alone lets it in, and Accept: text/plain answers in words."},
+		{"POST /v1/machines/{repository}/{branch}/report", "What the script sends, the machine's operating system, running kernel with the names of its modules, and packages, which becomes the SBOM it is checked from; waits for the check.  The machine's token alone lets it in, and Accept: text/plain answers in words."},
 	}},
 	{"Container images", []Route{
 		{"GET /v1/images", "The images watched in the projects the caller sees, each with the tags it follows as branches."},

@@ -17,8 +17,11 @@
 //	ii <tab> libssl3 <tab> 3.0.11-1~deb12u2 <tab> amd64 <tab> openssl <tab> 3.0.11-1~deb12u2
 //
 // The kernel section is the kernel that runs, as uname -r prints it, which the scripts
-// installed before it was read do not send.  The dpkg section is dpkg-query's ${db:Status-Abbrev}, ${Package}, ${Version},
-// ${Architecture}, ${source:Package} and ${source:Version}, separated by tabs; the apk
+// installed before it was read do not send.  The sections modules, modules-dep,
+// modules-builtin and modules-blocked name that kernel's modules, one to a line: those loaded,
+// those it can load, those built in it, and those modprobe is told never to load.  The dpkg
+// section is dpkg-query's ${db:Status-Abbrev}, ${Package}, ${Version}, ${Architecture},
+// ${source:Package} and ${source:Version}, separated by tabs; the apk
 // section is the P:, V:, A: and o: lines of /lib/apk/db/installed, a blank line between
 // packages.  The rpm section is rpm's NAME, EPOCH, VERSION-RELEASE, ARCH and SOURCERPM,
 // separated by tabs, and the section "[rpmdb <path>]" the database rpm keeps at that path,
@@ -50,6 +53,8 @@ type Report struct {
 	OS map[string]string
 	// Running is the release of the kernel the machine runs, empty where it did not say.
 	Running string
+	// Modules are the modules of that kernel, nil for a report that lists none.
+	Modules *Modules
 	// Packages are the packages installed, from dpkg's database, apk's or rpm's.
 	Packages []Package
 	// Database is rpm's database, which an RPM distribution is matched from; nil for none.
@@ -104,6 +109,10 @@ func Read(body []byte) (Report, error) {
 			if release := strings.TrimSpace(line); releaseRE.MatchString(release) {
 				r.Running = release
 			}
+		case "modules", "modules-dep", "modules-builtin", "modules-blocked":
+			if err := r.module(section, line); err != nil {
+				return Report{}, err
+			}
 		case "dpkg":
 			if p, ok := dpkgPackage(line); ok {
 				r.Packages = append(r.Packages, p)
@@ -123,6 +132,9 @@ func Read(body []byte) (Report, error) {
 	}
 	if err := lines.Err(); err != nil {
 		return Report{}, fmt.Errorf("reading the report: %w", err)
+	}
+	if r.Modules != nil {
+		r.Modules.sort()
 	}
 	r.Packages = append(r.Packages, apkPackages(apk)...)
 	if len(r.Packages) > MaxPackages {

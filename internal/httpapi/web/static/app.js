@@ -577,11 +577,38 @@ function render(data) {
         + 'The last kernel, once the machine is rebooted, has the fixes released so far; many flaws have none yet.'
         + (looked ? `  Only its ${looked} flaws known to be exploited are looked up.` : '')));
   }
+  // Which module a flaw of the kernel is in, and how it stands on the machine.
+  const modules = new Map((data.kernel_modules ?? []).map((m) => [m.advisory, m]));
+  for (const f of data.findings ?? []) f.module = modules.get(f.osv_id);
+  const loadable = [...new Set((data.findings ?? []).filter((f) => !f.ignored && f.module?.status === 'loadable')
+    .map((f) => f.module.module))];
+  if (loadable.length) parts.push(blockingNote(loadable));
   if (c.status === 'succeeded') parts.push(changesOf(c));
 
   // Every finding the check reported, whatever its ecosystem, in one table to sort and filter.
   if ((data.findings ?? []).length > 0) parts.push(findingsTable(data.findings));
   result.replaceChildren(...parts);
+}
+
+// How a module of the kernel stood when the machine last reported: in a few words, and why.
+const MODULE_STATUS = {
+  loaded: ['loaded', 'It is in the kernel that runs, and the flaw with it.'],
+  builtin: ['part of the kernel', 'It is built in the kernel that runs, and can be neither unloaded nor blocked.'],
+  loadable: ['not loaded, but can be', 'The kernel loads many modules by itself, as a program asks for what they do.  '
+    + "A blacklist line does not stop it all: an install line running /bin/false does."],
+  blocked: ['blocked', "It was not loaded, and modprobe's configuration keeps it from being.  Root can still load it, and the flaw stays until a fixed kernel runs."],
+  not_installed: ['not installed', 'The kernel that runs has no such module to load.'],
+};
+
+// The modules with a flaw known to be exploited that are not loaded and can be, and the lines
+// that keep them from it until a fixed kernel runs.
+function blockingNote(names) {
+  return el('div', {class: 'note module-blocking', role: 'note'},
+    el('p', {}, el('b', {text: 'Not loaded, but can be: '}), `${names.join(', ')}.  Where nothing on the machine needs `
+      + `${names.length > 1 ? 'them' : 'it'}, these lines in a file of /etc/modprobe.d, blocked.conf for one, keep `
+      + `${names.length > 1 ? 'them' : 'it'}, and every module that depends on ${names.length > 1 ? 'one of them' : 'it'}, `
+      + 'from being loaded until a fixed kernel runs:'),
+    el('pre', {}, el('code', {text: names.map((n) => `install ${n} /bin/false`).join('\n')})));
 }
 
 // Every flaw of the kernels, read apart from the checks: a line for each
@@ -834,7 +861,9 @@ function findingRow(f) {
     el('td', {class: 'version', text: f.fixed_version ?? '—'}),
     el('td', {}, el('a', {href: `/threats/${encodeURIComponent(f.osv_id)}`}, f.osv_id), ' ', askAbout(f),
       ...(f.exploitation?.epss ? [el('div', {class: 'epss', title: describeExploitation(f.exploitation),
-        text: `EPSS ${percent(f.exploitation.epss.score)}`})] : [])),
+        text: `EPSS ${percent(f.exploitation.epss.score)}`})] : []),
+      ...(f.module && MODULE_STATUS[f.module.status] ? [el('div', {class: 'flaw-module', title: MODULE_STATUS[f.module.status][1],
+        text: `module ${f.module.module}: ${MODULE_STATUS[f.module.status][0]}`})] : [])),
     el('td', {class: 'num', text: f.source_path ?? ''}),
     el('td', {text: f.summary ?? ''}));
 }
