@@ -901,6 +901,9 @@ type requester struct {
 	finished    bool
 	err         error
 	id          int64
+	packages    []store.Package
+	kernel      *store.KernelScan
+	findings    []store.Finding
 }
 
 func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequest string) (int64, bool, error) {
@@ -917,13 +920,14 @@ func (rq *requester) Request(_ context.Context, b store.Branch, commit, pullRequ
 			return 0, false, err
 		}
 	}
-	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit}); err != nil {
+	if err := rq.store.CompleteCheck(id, store.Result{Revision: commit, Packages: rq.packages, Kernel: rq.kernel,
+		Findings: rq.findings}); err != nil {
 		return 0, false, err
 	}
 	return id, true, rq.err
 }
 
-func requestServer(t *testing.T) (*httptest.Server, *store.Store, *requester) {
+func requestServer(t *testing.T, set ...func(*Server)) (*httptest.Server, *store.Store, *requester) {
 	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "db"))
 	if err != nil {
@@ -937,6 +941,9 @@ func requestServer(t *testing.T) (*httptest.Server, *store.Store, *requester) {
 		Integrations: []Integration{{Name: "pipeline", Token: pipelineToken,
 			Routes: []string{"PUT /v1/vulns/{repository}/{branch}/sbom"}}},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	for _, f := range set {
+		f(srv)
+	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return ts, s, rq

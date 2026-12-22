@@ -103,6 +103,8 @@ type Result struct {
 	Findings       []Finding
 	Packages       []Package
 	RawOutput      []byte
+	// Kernel is set when the scan left the kernels among Packages out.
+	Kernel *KernelScan
 }
 
 // CompleteCheck stores the findings of a succeeded check together with its counts, and
@@ -174,6 +176,9 @@ func (s *Store) CompleteCheck(id int64, r Result) error {
 		}
 	}
 
+	if err := putKernelScan(tx, id, r.Kernel); err != nil {
+		return err
+	}
 	inventoryID, err := storeInventory(tx, r.Packages)
 	if err != nil {
 		return err

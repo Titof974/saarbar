@@ -292,8 +292,8 @@ printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'http
 printf 'header = "Authorization: Bearer %s"\n' 'sbrm_…' | curl -fsS -K - 'https://saarbar.example.org/v1/machines/web-01/production/script' | sudo sh -s daily
 ```
 
-Run the first on the machine, as any user: it sends `/etc/os-release` and the packages dpkg
-or apk lists, and prints what the check found, with the machine's page.  The dialog that
+Run the first on the machine, as any user: it sends `/etc/os-release`, the kernel that runs
+with the names of its modules, and the packages dpkg or apk lists, and prints what the check found, with the machine's page.  The dialog that
 showed the command says so too once the machine has reported.  The token goes to `curl` on its
 standard input, so that the machine's other users do not see it in `ps`.
 
@@ -323,6 +323,43 @@ then a subject like an uploaded SBOM: its page shows the SBOM written from its r
 changed since the one before, and takes a VEX.  **new command** on its row makes a new token,
 which stops the old one at once, a daily job's included: run the new daily command to install
 it again.  **remove** deletes it with its checks.
+
+The Linux kernel of an Ubuntu or a Debian machine is scanned **apart from its checks**: its
+advisories run to thousands, too many to read at once.  The server reads them a few at a time,
+and the machine's page counts, for each kernel installed, the flaws a later version fixes and
+those nothing fixes yet.  The first reading of an Ubuntu release's kernel downloads several
+gigabytes and takes a quarter of an hour or more, which **add machine**, the machine's page and
+the script's answer warn of; after it, only new and modified advisories are read, once
+a day.  The flaws counted there are not findings, and notify no one.  With `advisories.disabled`
+they are not read, and the pages say that the kernel is not scanned.
+
+The kernel's flaws **known to be exploited**, some forty in CISA's catalog, are looked up at each
+check on every kernel installed, and are findings as any other; none is when `exploitation` is
+disabled.  An old kernel kept beside the new one is reported until you remove it.  Upgrade the
+kernel with the system's packages and start the machine again.  The same goes for an SBOM you
+upload that lists such a kernel.
+
+On Debian and Ubuntu the pages and the script's answer also say when **a reboot is due**: a
+newer kernel is installed than the one that ran at the last report.  A daily job installed
+before the script sent the running kernel does not send it: use **new command** on the
+machine's row and run the new daily command to have it do so.
+
+A flaw known to be exploited may be in a **module** of the kernel, which does no harm while it is
+not loaded.  The finding then names the module and says how it stood at the last report:
+**loaded**, **part of the kernel**, **not loaded, but can be**, **blocked** or **not
+installed**.  Not loaded is not out of reach: the kernel loads many modules by itself when a
+program asks for what they do.  Until you can upgrade and reboot, block one that nothing on the
+machine needs, with the line the page gives, in a file of `/etc/modprobe.d`:
+
+```
+install nf_tables /bin/false
+```
+
+Every module that depends on it is blocked too: without `hid`, for one, a USB keyboard no longer
+works.  A `blacklist` line is not enough, and a module already loaded stays so until it is removed with
+`modprobe -r` or the machine is rebooted.  The finding stays: upload a [VEX](#vex)
+statement if you want it suppressed.  The modules loaded are listed on the machine's page, under
+**SBOM & VEX**.  This too needs the new daily command to be run once.
 
 ## Suppressed vulnerabilities
 

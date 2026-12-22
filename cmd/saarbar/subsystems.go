@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/claude"
+	"github.com/canarytech-io/saarbar/internal/advisories"
 	"github.com/canarytech-io/saarbar/internal/articles"
 	"github.com/canarytech-io/saarbar/internal/checker"
 	"github.com/canarytech-io/saarbar/internal/config"
@@ -26,6 +28,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/gravatar"
 	"github.com/canarytech-io/saarbar/internal/httpapi"
 	"github.com/canarytech-io/saarbar/internal/images"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/logging"
 	"github.com/canarytech-io/saarbar/internal/maturity"
 	"github.com/canarytech-io/saarbar/internal/mcp"
@@ -76,6 +79,8 @@ type subsystems struct {
 	logins *images.Logins
 	// tags reads the tags of the git repositories watched, as their checks clone them.
 	tags *tagwatch.Watcher
+	// kernels reads the advisories of the kernels the checks leave out of their scan.
+	kernels *kernel.Lookup
 
 	// What the configuration may leave out, nil when it does.
 	dtrack       *dependencytrack.Connector
@@ -189,6 +194,8 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 	s.tags = &tagwatch.Watcher{Store: s.db, GitHubToken: cfg.GitHub.Token, Access: s.repositories,
 		Period: tagwatch.DefaultPeriod, Workdir: cfg.Workdir, Log: s.log}
 	s.matcher = newMatcher(cfg, s.db, s.notifier, s.counted, s.log)
+	s.kernels = &kernel.Lookup{Exploited: s.db.ExploitedKernelCVEs,
+		API: cmp.Or(cfg.Advisories.OSVAPI, advisories.DefaultAPI), HTTP: &http.Client{Timeout: time.Minute}}
 	check := &checker.Checker{
 		Store:                  s.db,
 		Scanner:                scan,
@@ -204,6 +211,7 @@ func (s *subsystems) buildChecks(scan *scanner.Scanner) {
 		UntrustedRepositoryVEX: cfg.VEX.RepositoryUntrusted(),
 		Inventoried:            s.matcher,
 		Images:                 s.images,
+		Kernels:                s.kernels,
 	}
 	s.sched = scheduler.New(s.db, check, cfg.DefaultPeriod, cfg.MaxConcurrentChecks, s.log)
 	s.sched.RetryDelay = cfg.RetryDelay

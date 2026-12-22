@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/canarytech-io/saarbar/internal/machines"
@@ -44,6 +45,10 @@ func isMachineCall(r *http.Request) bool {
 type machineView struct {
 	store.Machine
 	Latest *store.Check `json:"latest,omitempty"`
+	// The kernels its last check left out of its scan.
+	unscanned
+	// Modules are the modules of the kernel it runs, nil where it reported none.
+	Modules *store.MachineModules `json:"modules,omitempty"`
 	// MayToken and MayRemove say whether the reader may give it a new token, and remove it.
 	MayToken  bool `json:"-"`
 	MayRemove bool `json:"-"`
@@ -68,6 +73,14 @@ func (s *Server) machinesOf(c caller) ([]machineView, error) {
 		out[i] = machineView{Machine: m, Latest: latest[m.Branch.ID],
 			MayToken:  c.may(m.Branch.ProjectID, store.PermSBOM),
 			MayRemove: c.may(m.Branch.ProjectID, store.PermBranches)}
+		if out[i].Modules, err = s.Store.MachineModulesOf(m.Branch.ID); err != nil {
+			return nil, err
+		}
+		if check := latest[m.Branch.ID]; check != nil {
+			if out[i].unscanned, err = s.kernelsOf(*check); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }
@@ -294,9 +307,16 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, answer)
 		return
 	}
+	var left unscanned
+	if check, ok := answer["check"].(store.Check); ok {
+		if left, err = s.kernelsOf(check); err != nil {
+			s.machineFail(w, r, http.StatusInternalServerError, err)
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
-	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer))
+	io.WriteString(w, reportSummary(s.machineAddress(r), b, report, stored, answer, left))
 }
 
 // putMachineReport records the SBOM written from a machine's report, and with it rpm's
@@ -304,6 +324,11 @@ func (s *Server) handleMachineReport(w http.ResponseWriter, r *http.Request) {
 func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []byte, doc sbom.Document) (store.SBOM, error) {
 	by := "machine " + cmp.Or(report.Hostname, b.Repository)
 	stored := storedSBOM(raw, doc, by)
+	kernel := store.MachineKernel{Running: report.Running, Newest: report.NewestKernel()}
+	var modules *store.MachineModules
+	if m := report.Modules; m != nil {
+		modules = &store.MachineModules{Loaded: m.Loaded, Installed: m.Installed, Builtin: m.Builtin, Blocked: m.Blocked}
+	}
 	var db *store.PackageDatabase
 	if report.Database != nil {
 		osRelease, err := report.OSRelease()
@@ -313,7 +338,7 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 		db = &store.PackageDatabase{Path: report.Database.Path, Body: report.Database.Gzip,
 			Size: report.Database.Size, Digest: report.Database.Digest, OSRelease: osRelease}
 	}
-	if err := s.Store.PutMachineReport(b.ID, stored, db); err != nil {
+	if err := s.Store.PutMachineReport(b.ID, stored, db, kernel, modules); err != nil {
 		return store.SBOM{}, err
 	}
 	s.Log.Info("machine reported", "repository", b.Repository, "branch", b.Name, "components", doc.Components,
@@ -323,8 +348,9 @@ func (s *Server) putMachineReport(b store.Branch, report machines.Report, raw []
 }
 
 // reportSummary is what the script shows whoever ran it: what was sent, what the check
-// found, and where to read it.
-func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any) string {
+// found, which kernels it left out, whether a reboot is due, and where to read it.
+func reportSummary(address string, b store.Branch, report machines.Report, stored store.SBOM, answer map[string]any,
+	left unscanned) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "saarbar: %s/%s reported %d packages of %s, built from %d source packages.\n",
 		b.Repository, b.Name, len(report.Packages), report.Name(), stored.Components)
@@ -344,6 +370,27 @@ func reportSummary(address string, b store.Branch, report machines.Report, store
 		c := check.Counts
 		fmt.Fprintf(&out, "saarbar: the check found %d critical, %d high, %d medium, %d low and %d unrated vulnerabilities.\n",
 			c.Critical, c.High, c.Medium, c.Low, c.Unknown)
+	}
+	if len(left.Kernels) > 0 {
+		if len(left.Readings) > 0 {
+			out.WriteString("saarbar: the kernel is scanned apart from this check, and its flaws are counted on the page.\n")
+		} else {
+			fmt.Fprintf(&out, "saarbar: the kernel is not scanned: %s.\n", left.Names())
+		}
+		if looked := left.Looked(); looked != "" {
+			fmt.Fprintf(&out, "saarbar: %s.\n", looked)
+		}
+		for _, k := range left.Readings {
+			fmt.Fprintf(&out, "saarbar: %s.\n", readingLine(k))
+		}
+		if slices.ContainsFunc(left.Readings, firstLoad) {
+			out.WriteString("saarbar: the first scan of an Ubuntu release's kernel has the server download several gigabytes, " +
+				"and takes a quarter of an hour or more.\n")
+		}
+	}
+	if newest := report.NewestKernel(); newest != "" && newest != report.Running {
+		fmt.Fprintf(&out, "saarbar: a reboot is due: this machine runs the kernel %s, and %s is installed.\n",
+			report.Running, newest)
 	}
 	fmt.Fprintf(&out, "saarbar: %s/dashboard/%s/%s\n", address, url.PathEscape(b.Repository), url.PathEscape(b.Name))
 	return out.String()
@@ -378,6 +425,9 @@ func deref(s *string) string {
 type machinesView struct {
 	Machines []machineView
 	MayAdd   bool
+	// ReadsKernels is whether the server reads every flaw of the kernels, whose first load the
+	// dialog that adds a machine warns of.
+	ReadsKernels bool
 	pageHead
 }
 
@@ -390,5 +440,6 @@ func (s *Server) handleMachinesDashboard(w http.ResponseWriter, r *http.Request)
 		s.fail(w, http.StatusInternalServerError, err)
 		return
 	}
-	s.render(w, r, "machines.html", machinesView{Machines: list, MayAdd: c.mayAnywhere(store.PermSBOM), pageHead: s.pageHead()})
+	s.render(w, r, "machines.html", machinesView{Machines: list, MayAdd: c.mayAnywhere(store.PermSBOM),
+		ReadsKernels: s.AdvisoryPeriod > 0, pageHead: s.pageHead()})
 }

@@ -216,3 +216,35 @@ func TestADisabledBranchIsNotMatched(t *testing.T) {
 		t.Errorf("a disabled branch was notified: %+v", rec.calls)
 	}
 }
+
+// A machine's kernel is left out of its checks, and an advisory of it is told no one; the
+// machine's other packages are watched as any.
+func TestAMachinesKernelIsNotWatched(t *testing.T) {
+	w, s, o, rec, _ := setup(t)
+	b, err := s.EnsureSBOMBranch(store.Unassigned, "web-01", "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, _ := s.QueueCheck(b.ID, store.TriggerSchedule)
+	if err := s.CompleteCheck(check, store.Result{Packages: []store.Package{
+		{Ecosystem: "Debian:12", Name: "linux", Version: "6.1.140-1", SourcePath: "bom.cdx.json"},
+		{Ecosystem: "Debian:12", Name: "openssl", Version: "3.0.11-1", SourcePath: "bom.cdx.json"}}}); err != nil {
+		t.Fatal(err)
+	}
+	o.index["Debian"] = []string{"2026-10-22T08:00:00Z,DEBIAN-before"}
+	if err := w.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"linux", "openssl"} {
+		o.advisories["DEBIAN-"+name] = `{"id":"DEBIAN-` + name + `","affected":[{"package":{"ecosystem":"Debian:12","name":"` + name + `"},
+			"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"}]}]}]}`
+	}
+	o.publish("Debian", "2026-10-23T08:00:00Z,DEBIAN-linux")
+	o.publish("Debian", "2026-10-23T09:00:00Z,DEBIAN-openssl")
+	if err := w.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.calls) != 1 || len(rec.calls[0].matches) != 1 || rec.calls[0].matches[0].OSVID != "DEBIAN-openssl" {
+		t.Errorf("notified %+v, want openssl's advisory alone", rec.calls)
+	}
+}

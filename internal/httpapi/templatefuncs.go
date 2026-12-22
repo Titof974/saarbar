@@ -158,7 +158,8 @@ var funcs = template.FuncMap{
 	"findingsBar": findingsBar,
 	"failure":     failureOf,
 	// findingsTotal is a check's findings at every level, the suppressed ones left out.
-	"findingsTotal": func(c store.Counts) int { return c.Critical + c.High + c.Medium + c.Low + c.Unknown },
+	"findingsTotal": findingsTotal,
+	"readingLine":   readingLine,
 	"projectColour": projectColour,
 	// initial is the first letter of a name, as a project's mark shows it.
 	"initial": func(name string) string {
@@ -217,3 +218,6 @@ func codeSpans(text string) template.HTML {
 	}
 	return template.HTML(b.String())
 }
+
+// findingsTotal is how many findings counts hold, those suppressed left out.
+func findingsTotal(c store.Counts) int { return c.Critical + c.High + c.Medium + c.Low + c.Unknown }

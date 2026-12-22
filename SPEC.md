@@ -456,7 +456,8 @@ ecosystem and the installed version lies in one of its ranges, or in its list of
 as the OSV schema defines them.  A version the ranges cannot be compared with is matched and
 marked undetermined, as the inventory search does.  A withdrawn advisory affects nothing.
 An advisory the branch's last check already reports for the package, under any of its ids,
-is not matched: the check notified about it.
+is not matched: the check notified about it.  Nor is an advisory of the kernel an SBOM lists,
+which its checks leave out: see [The kernel](#the-kernel).
 
 A match is recorded once per branch and installed package, so an advisory modified again
 is not matched twice; it takes what the advisory says at its last modification.  The
@@ -1247,7 +1248,10 @@ requested checks accept.
   another commit.
 
 Both return the check, the findings the checkout's configuration does not suppress, and,
-in a separate list, the ones it suppresses, with the reason and the date it gives.
+in a separate list, the ones it suppresses, with the reason and the date it gives.  They name
+the kernels the check left out of its scan under `kernels_not_scanned`, how many exploited flaws
+were looked up on them under `exploited_kernel_flaws_checked`, and which module of the kernel
+such a flaw is in, and whether it is loaded, under `kernel_modules`.
 
 - `packages` searches the inventory, as `GET /v1/inventory` does.
 - `advisories` returns what the advisory watch matched, as `GET /v1/advisories` does.
@@ -2552,8 +2556,8 @@ its standard input, from the shell's own `printf`, so that no command line holds
 user of the machine reads it with `ps`.
 
 The first command reads the machine's script and runs it, as any user: the script runs its
-reporter once, which sends what `/etc/os-release` says and what dpkg, apk or rpm lists as
-installed, in plain text, and prints what the server answered, failing when it refused.  It
+reporter once, which sends what `/etc/os-release` says, the kernel that runs, by `uname -r`, the
+names of its modules, and what dpkg, apk or rpm lists as installed, in plain text, and prints what the server answered, failing when it refused.  It
 needs nothing on the machine but `curl` and what a minimal install of a distribution checked
 has; an RPM machine also sends rpm's database, compressed with `gzip` where it is installed,
 in base64.  The
@@ -2619,17 +2623,117 @@ machine's host name, and the digest of rpm's database it was sent with, records 
 subject's SBOM, uploaded by `machine <hostname>`, and checks it, waiting as an upload does.  The SBOM holds no time, so a machine reporting the
 same packages writes the same SBOM, which its checks record as the same revision.  The answer
 is an upload's; asked with `Accept: text/plain`, as the script asks, it is what the script
-prints: how many packages of which system, what the check found by severity, and the
-machine's page.
+prints: how many packages of which system, what the check found by severity, the kernels left
+out, whether a reboot is due, and the machine's page.
 
 `GET /v1/machines` lists the machines the caller sees, with what each last reported, its
-token's first characters and its last check.  `POST /v1/machines` with `{"name",
+`kernel`, its token's first characters and its last check.  `POST /v1/machines` with `{"name",
 "environment", "project"}` makes one, the project chosen as for a new SBOM subject, and
 answers 201 with `made`, the machine, the token, `command`, `daily_command` and `script_url`,
 and `warning` when the commands would send the token over `http`, beside the project it
 landed in.  `POST /v1/machines/<name>/<environment>/token` makes it a
 new token, for whoever holds `sbom` on its project, and answers the same `made`; a subject
 that is no machine is answered 404.
+
+### The kernel
+
+The Linux kernel an SBOM lists, a machine's or an uploaded one, is left out of the scan when it
+is Ubuntu's or Debian's.  Both record each flaw of the kernel as an advisory of its own,
+thousands for one version, and Ubuntu's take half a megabyte each: the scanner reads them all
+at once, and the check of one machine took several gigabytes.  The server reads them itself
+instead, apart from the checks, as said below.  The last kernel, once the
+machine is rebooted, has the fixes released so far, and many flaws have none yet.  The kernels are
+the source packages `linux`, `linux-<version>` and `linux-<flavour>`, `linux-aws-6.8` for one;
+`linux-firmware` and `linux-base` are none, and are scanned.  The kernels of the RPM
+distributions have about a hundred small advisories, and are scanned as any package.  The
+scanner itself leaves the kernel out of a container image, which runs its host's.
+
+The kernels left out are in the check's inventory, so that a search finds them and an article
+is matched against them.  The advisory watch leaves them out as a check does.  Nothing found on
+the kernel is then not a kernel with nothing to fix, and whoever reads the check is told: the
+branch's page says it above the findings, the machines page beside the counts, and the script
+prints it.  `GET /v1/vulns/<repository>/<branch>/checks/<id>`, `GET /v1/machines` and the MCP
+tools answer the kernels under `kernels_not_scanned`, each with its `ecosystem`, `package` and
+`version`.  The field is absent when there is none, and for a check made before the kernel was
+left out.
+
+Of the kernel's flaws, those known to be exploited are looked up all the same, some forty of
+the thousands: the ones CISA's catalog, which the [exploitation watch](#exploitation-watch) keeps,
+lists for the Linux or the Android kernel.  The distribution's advisory of each,
+`UBUNTU-CVE-…` or `DEBIAN-CVE-…`, is read by itself from OSV, or from `advisories.osv_api`, and
+matched against every kernel installed as the advisory watch matches any.  What it finds is a
+finding as any other, counted, notified and suppressed alike.  A flaw the catalog adds later
+is found at the next check.  Every kernel installed is matched, not only the one that runs: an
+old one kept to start from is reported until it is removed.  An advisory that cannot be read,
+asked twice, fails the check, since the findings it leaves out would be taken for fixed ones.
+`exploited_kernel_flaws_checked` says how many were looked up, and the pages and the script say
+it too; with `exploitation.disabled`, or before the catalog is first read, it is 0 and none is.
+
+All the kernel's flaws are read apart from the checks, which neither wait for that nor fail with
+it, for a machine and for an uploaded SBOM alike.  Within a minute of the check, then every day,
+the server asks OSV, or `advisories.osv_api`, which advisories match each version of a kernel the
+last check left out, by id, and reads those it does not keep or that were modified since, ten at a
+time.  Of each it keeps the severity and the versions that fix it, by the distribution's release
+and the kernel's package, so that neither another version nor another machine reads them again.  A
+reading stopped by a restart goes on from the advisories kept.  One that fails does too, five
+minutes later, each request having been made four times; what the last one counted stands
+meanwhile.  A kernel no enabled branch has had for thirty days is deleted.  A first reading of
+Ubuntu's downloads several gigabytes, once for all the machines of a release, which the dialog
+that adds a machine warns of, as do the branch's page and the script until it is over.  With
+`advisories.disabled` nothing is read, and the pages and the script say *kernel not scanned* and
+name the kernels.
+
+What is read is counted and not listed: how many flaws a later version fixes and how many nothing
+fixes yet, by severity, for each kernel installed.  They are no findings: no count of the check
+holds them, no target is notified of them, and those known to be exploited are looked up as
+findings all the same.  The branch's page shows them above the findings, the machines page and
+the script's answer their totals, and the check's result, `GET /v1/machines` and the MCP tools
+answer them under `kernel_flaws`: for each kernel its `flaws`, how many were `read`, `fixable`
+and `unfixed` by severity, `read_at`, absent until a first reading is over, and `error` when the
+last one failed.  They say what is known now, whichever check is read.
+
+A machine keeps running the kernel it started with until it is rebooted, whatever has been
+installed since.  Its report says which one that is, and on Debian and Ubuntu the server
+compares it with the kernels installed, the packages `linux-image-<release>`: **a reboot is
+due** when the newest of them, by its version, is newer than the one that runs.  The script's
+answer, the machines page and the machine's own page say so, as of the last report, and
+`GET /v1/machines` answers under `kernel` the release `running`, the `newest_installed` and
+`reboot_due`.  It is a warning on the page alone: no target is notified of it.  Nothing is said
+where it cannot be told: `newest_installed` is absent on another distribution, and where the
+kernel that runs is no package installed, as in a container or with one built by hand; and
+`kernel` is absent for a machine whose reporter was installed before it sent its kernel, until
+its daily command is run again.  A kernel upgraded under the same release is not told apart,
+nor is a newer kernel the distribution offers and the machine has not installed.
+
+Much of the kernel is in modules, loaded as they are needed, and a flaw of one that is not loaded
+is not in the kernel that runs.  The report names, for that kernel, the modules loaded, from
+`/proc/modules`; those it can load and those built in it, from `modules.dep` and
+`modules.builtin` in `/lib/modules/<release>`; and those `modprobe --showconfig` gives an
+`install` line running `/bin/false` or `/bin/true`, which are never loaded.  No other line of
+modprobe's configuration is sent, since an `install` line may hold any command.  `nobody` may
+read all of it.  The machine's page lists the modules loaded and blocked, under *SBOM & VEX*,
+and `GET /v1/machines` answers them under `modules`.
+
+Each flaw known to be exploited that is in a module says which, and how that module stood at the
+last report, whichever check is read:
+
+- `loaded`: in the kernel that runs, even if it was blocked since;
+- `builtin`: part of that kernel, which nothing unloads or blocks;
+- `loadable`, *not loaded, but can be*: the kernel loads many modules by itself, as a program of
+  any user asks for what they do.  A `blacklist` line stops it for some and not for others, and
+  is not taken for a block.  The page gives the `install` lines that block these modules;
+- `blocked`: not loaded, and never to be.  Root can still load it by hand;
+- `not_installed`: the kernel that runs has no such module.
+
+The check's result and the MCP tools answer them under `kernel_modules`, each with its
+`advisory`, `module` and `status`.  It is information: whatever the status, the flaw stays a
+finding, counted and notified, since the kernel installed has it still.  A VEX statement is what
+suppresses one.  No advisory names the module: `internal/kernel/modules.go` does, by CVE, for the
+seventeen exploited flaws that are in one.  Nothing is said of the others, which are in the
+kernel's own code, of one the catalog lists since, of the thousands of flaws only counted, nor
+where the machine cannot say what its kernel loads, as in a container.  `modules` and
+`kernel_modules` are absent for a machine whose reporter was installed before it sent them,
+until its daily command is run again.
 
 ### Reading an SBOM
 

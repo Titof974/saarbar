@@ -10,18 +10,18 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
 <div class="wrap inset scrolls wide"><table class="grid machines">
 <thead><tr><th>Machine</th><th>Project</th><th>System</th><th>Last report</th><th>Findings</th><th class="action"></th></tr></thead>
 <tbody>
-{{range .Machines}}
+{{range $m := .Machines}}
 <tr data-repository="{{.Branch.Repository}}" data-branch="{{.Branch.Name}}"{{with .Report}} data-reported="{{.UploadedAt}}"{{end}}>
   <td><a href="{{dashboardPath .Branch.Repository .Branch.Name}}">{{.Branch.Repository}}</a> <span class="mono muted">{{.Branch.Name}}</span>{{if .Branch.Disabled}} <span class="muted">disabled</span>{{end}}
     <div class="muted" title="its token's first characters, made by {{.TokenMadeBy}}">token <span class="mono">{{.TokenHint}}…</span></div></td>
   <td>{{with .Branch.Project}}{{.}}{{else}}<span class="muted">no project</span>{{end}}</td>
   {{- with .Report}}
-  <td>{{.Name}} {{.Version}}<div class="muted">{{.Components}} source packages</div></td>
+  <td>{{.Name}} {{.Version}}<div class="muted">{{.Components}} source packages</div>{{with $m.Kernel}}{{if .RebootDue}}<div title="it runs the kernel {{.Running}}, and {{.Newest}} is installed"><b>reboot due</b></div>{{end}}{{end}}</td>
   <td><time datetime="{{.UploadedAt}}">{{.UploadedAt}}</time><div class="muted">{{.UploadedBy}}</div></td>
   {{- else}}
   <td colspan="2" class="muted">waiting for its first report</td>
   {{- end}}
-  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}</td>
+  <td>{{with .Latest}}{{if eq .Status "succeeded"}}{{template "counts" .Counts}}{{else}}<span class="{{if eq .Status "failed"}}failed{{else}}muted{{end}}">{{.Status}}</span>{{end}}{{else}}<span class="muted">none yet</span>{{end}}{{if .Readings}}{{range .Readings}}<div class="muted">{{readingLine .}}</div>{{end}}{{else if .Kernels}}<div class="muted" title="{{.Names}}{{with .Looked}}: {{.}}{{end}}">kernel not scanned{{if .Exploited}}, exploited flaws only{{end}}</div>{{end}}</td>
   <td class="action"><div class="row-actions">{{if .MayToken}}<button type="button" class="btn new-token">new command</button>{{end}}{{if .MayRemove}}<button type="button" class="btn destructive remove-machine">remove</button>{{end}}</div></td>
 </tr>
 {{else}}
@@ -43,7 +43,8 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   <label class="field">Environment
     <input id="machine-environment" autocomplete="off" value="production" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" required>
   </label>
-  <p id="machine-error" class="failed" hidden></p>
+  {{if .ReadsKernels}}<p id="machine-first-load" class="muted"><b>Ubuntu:</b> the first machine of a release has the server download the advisories of its kernel, several gigabytes, for a quarter of an hour or more.  Its other findings do not wait for them, and the next machines with that kernel reuse them.</p>
+  {{end}}<p id="machine-error" class="failed" hidden></p>
   <div class="actions">
     <button id="machine-cancel" type="button" class="btn quiet">Cancel</button>
     <button type="submit" class="btn quiet">Add</button>
@@ -57,7 +58,7 @@ Add the machine here, then run the command it gives on the machine.  Debian, Ubu
   <p id="command-warning" class="warning inline" role="alert" hidden></p>
   <section class="machine-command">
     <h3>Report once</h3>
-    <p>On the machine, as any user: it sends <code>/etc/os-release</code> and the packages dpkg, apk or rpm lists, with rpm's database, and needs nothing installed but curl.</p>
+    <p>On the machine, as any user: it sends <code>/etc/os-release</code>, the kernel that runs and the packages dpkg, apk or rpm lists, with rpm's database, and needs nothing installed but curl.</p>
     <div class="code"><pre><code id="command-once"></code></pre></div>
     <h3>Report now and every day</h3>
     <p>As root, it also installs the reporter it runs in <code>/usr/local/lib/saarbar</code>, the token in <code>/etc/saarbar</code>, which root alone reads, and a job in <code>/etc/cron.daily</code>, or <code>/etc/periodic/daily</code> on Alpine, that runs the reporter as <code>nobody</code> every day.  Deleting the job stops it.</p>

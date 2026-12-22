@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/canarytech-io/saarbar/internal/httpapi"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/rag"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -35,6 +36,14 @@ type Result struct {
 	Check    store.Check     `json:"check"`
 	Findings []store.Finding `json:"findings"`
 	Ignored  []store.Finding `json:"ignored"`
+	// Kernels are the kernels installed that the check left out of its scan.
+	Kernels []store.Package `json:"kernels_not_scanned,omitempty"`
+	// Exploited is how many flaws of the kernel known to be exploited were looked up on them.
+	Exploited int `json:"exploited_kernel_flaws_checked,omitempty"`
+	// Readings count every flaw of those kernels, read apart from the check.
+	Readings []store.KernelReading `json:"kernel_flaws,omitempty"`
+	// Modules are the modules of the kernel the findings are in, and how each stands.
+	Modules []kernel.FlawModule `json:"kernel_modules,omitempty"`
 }
 
 // Inventory is where a package is installed, and the branches that cannot say.

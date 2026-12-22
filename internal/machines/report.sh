@@ -20,10 +20,10 @@ root=${SAARBAR_ROOT:-}
 reporter=$root/usr/local/lib/saarbar/$job
 secret=$root/etc/saarbar/$job
 
-code=$(cat <<'SAARBAR_REPORTER'
-{{.Code}}
-SAARBAR_REPORTER
-)
+# The reporter, quoted as the configuration is.  A here-document inside $( ) would do, but
+# the bash 3.2 that is macOS's sh reads one for parentheses, and the reporter's case
+# patterns, whose ")" opens nothing, would end the substitution there.
+code={{quote .Code}}
 
 # cron finds where the daily jobs are: Debian's, Ubuntu's and RHEL's /etc/cron.daily, or
 # Alpine's /etc/periodic/daily.

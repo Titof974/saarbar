@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/canarytech-io/saarbar/internal/git"
+	"github.com/canarytech-io/saarbar/internal/kernel"
 	"github.com/canarytech-io/saarbar/internal/scheduler"
 	"github.com/canarytech-io/saarbar/internal/store"
 )
@@ -172,6 +173,26 @@ func (s *Server) handleCheckResult(w http.ResponseWriter, r *http.Request) {
 	if ecosystems == nil {
 		ecosystems = []string{}
 	}
-	s.writeTagged(w, r,
-		map[string]any{"check": check, "ecosystems": ecosystems, "findings": findings})
+	body := map[string]any{"check": check, "ecosystems": ecosystems, "findings": findings}
+	left, err := s.kernelsOf(check)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, err)
+		return
+	}
+	if len(left.Kernels) > 0 {
+		body["kernels_not_scanned"] = left.Kernels
+		body["exploited_kernel_flaws_checked"] = left.Exploited
+		if len(left.Readings) > 0 {
+			body["kernel_flaws"] = left.Readings
+		}
+		reported, err := s.Store.MachineModulesOf(check.BranchID)
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, err)
+			return
+		}
+		if modules := kernel.ModulesOf(findings, reported); len(modules) > 0 {
+			body["kernel_modules"] = modules
+		}
+	}
+	s.writeTagged(w, r, body)
 }

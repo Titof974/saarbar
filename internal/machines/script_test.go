@@ -48,6 +48,17 @@ func reporter(server string) Reporter {
 		Page:      server + "/dashboard/web-01/production"}
 }
 
+// The reporter reaches the script as one quoted word, which no shell reads for parentheses.
+// In a here-document inside $( ), the bash 3.2 of macOS ends the substitution at the first
+// case pattern of the reporter, and the shells the tests run with elsewhere do not: this
+// holds the script to the word wherever the tests run.
+func TestTheReporterIsQuoted(t *testing.T) {
+	text := Script(reporter("https://saarbar.example.org"))
+	if want := "\ncode=" + Quote(strings.TrimSuffix(reporterText, "\n")) + "\n"; !strings.Contains(text, want) {
+		t.Errorf("the script does not hold the reporter as one quoted word:\n%s", text)
+	}
+}
+
 // The script quotes what it is given, and the shell reads it.  A Host header can hold
 // anything, and the addresses are made from it.
 func TestTheScriptIsShell(t *testing.T) {

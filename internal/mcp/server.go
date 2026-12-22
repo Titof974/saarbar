@@ -144,7 +144,16 @@ func addBranchTools(s *sdk.Server, c *Client) {
 			"checked, its counts per severity, the findings not suppressed by the " +
 			"checkout's scanner configuration, and, apart, the suppressed ones with " +
 			"the reason and the date the configuration gives.  A check whose status " +
-			"is not \"succeeded\" reports no findings.",
+			"is not \"succeeded\" reports no findings.  kernels_not_scanned names the " +
+			"kernels of a Debian or an Ubuntu machine the check left out: no finding " +
+			"on them does not mean they have no vulnerability.  Only the flaws of the " +
+			"kernel known to be exploited, exploited_kernel_flaws_checked of them, were " +
+			"looked up.  kernel_flaws counts all the " +
+			"flaws of each of those kernels, none of which is in the findings: fixable " +
+			"those a later version fixes, unfixed those nothing fixes yet.  kernel_modules " +
+			"says which module of the kernel a finding is in, and how it stood when " +
+			"the machine last reported: loaded, builtin, loadable (not loaded, but the " +
+			"kernel may load it on demand), blocked or not_installed.",
 		Annotations: reads(),
 	}, func(ctx context.Context, _ *sdk.CallToolRequest, in findingsInput) (*sdk.CallToolResult, Result, error) {
 		r, err := c.Findings(ctx, in.Repository, in.Branch)

@@ -20,6 +20,37 @@ type Machine struct {
 	// Report is the SBOM written from what the machine last reported, without its body;
 	// nil before the first report.
 	Report *SBOM `json:"report,omitempty"`
+	// Kernel is what it said of its kernel with that report, nil where it said nothing.
+	Kernel *MachineKernel `json:"kernel,omitempty"`
+}
+
+// MachineKernel is the kernel a machine runs and the newest installed on it, by release.
+// Newest is empty where it cannot be told, and RebootDue is whether it is another than the
+// one that runs.
+type MachineKernel struct {
+	Running   string `json:"running"`
+	Newest    string `json:"newest_installed,omitempty"`
+	RebootDue bool   `json:"reboot_due"`
+}
+
+// kernelOf makes a machine's kernel of its columns, nil for a machine that said nothing.
+func kernelOf(running, newest string) *MachineKernel {
+	if running == "" {
+		return nil
+	}
+	return &MachineKernel{Running: running, Newest: newest, RebootDue: newest != "" && newest != running}
+}
+
+// KernelOfMachine is what a machine last said of its kernel, nil for one that said nothing
+// and for a branch that is no machine.
+func (s *Store) KernelOfMachine(branchID int64) (*MachineKernel, error) {
+	var running, newest string
+	err := s.db.QueryRow(`SELECT running_kernel, newest_kernel FROM machine WHERE branch_id = ?`, branchID).
+		Scan(&running, &newest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return kernelOf(running, newest), err
 }
 
 // AuditMachines is a machine made, or given a new token.
@@ -91,10 +122,13 @@ func (s *Store) Machines(scope Scope) ([]Machine, error) {
 		var m Machine
 		var format, spec, name, version, digest, at, by sql.NullString
 		var components, identified sql.NullInt64
+		var running, newest string
 		err := row.Scan(&m.Branch.ID, &m.Branch.RepositoryID, &m.Branch.Repository, &m.Branch.RepoURL,
 			&m.Branch.Name, &m.Branch.PeriodS, &m.Branch.Disabled, &m.Branch.Source, &m.Branch.ProjectID,
 			&m.Branch.Project, &m.TokenHint, &m.CreatedBy, &m.CreatedAt, &m.TokenMadeBy, &m.TokenMadeAt,
+			&running, &newest,
 			&format, &spec, &name, &version, &components, &identified, &digest, &at, &by)
+		m.Kernel = kernelOf(running, newest)
 		if format.Valid {
 			m.Report = &SBOM{Format: format.String, SpecVersion: spec.String, Name: name.String,
 				Version: version.String, Components: int(components.Int64), Identified: int(identified.Int64),
@@ -102,6 +136,7 @@ func (s *Store) Machines(scope Scope) ([]Machine, error) {
 		}
 		return m, err
 	}, `SELECT `+branchCols+`, m.token_hint, m.created_by, m.created_at, m.token_made_by, m.token_made_at,
+		m.running_kernel, m.newest_kernel,
 		d.format, d.spec, d.name, d.version, d.components, d.identified, d.digest, d.uploaded_at, d.uploaded_by
 		FROM machine m
 		JOIN branch b ON b.id = m.branch_id
