@@ -468,6 +468,31 @@ func TestFetchRefTakesTheTagOverABranchOfItsName(t *testing.T) {
 	}
 }
 
+// A name that is a full ref already is fetched as it is: the head of a pull request, which is
+// no branch of the repository, and HEAD, which a pipeline on a detached checkout sends.
+func TestFetchTakesAFullRefAsItIs(t *testing.T) {
+	src := origin(t)
+	cmd := exec.Command("git", "update-ref", "refs/pull/7/head", "feature/x")
+	cmd.Dir = src
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git update-ref: %v: %s", err, out)
+	}
+	for name, at := range map[string]string{
+		"refs/pull/7/head": "feature/x",
+		"refs/heads/main":  "main",
+		"HEAD":             "main",
+	} {
+		co, err := Fetch(context.Background(), t.TempDir(), "p", src, name, "", Auth{})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if want := head(t, src, at); co.Commit != want {
+			t.Errorf("%s: commit = %s, want %s", name, co.Commit, want)
+		}
+	}
+}
+
 // Tags names every tag of a remote once, lightweight or annotated, with no history fetched.
 func TestTagsListsTheRemotesTags(t *testing.T) {
 	src := origin(t)
