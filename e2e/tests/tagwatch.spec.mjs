@@ -1,8 +1,10 @@
-// The dashboard's bar opens the watch of a repository's tags: rules are added and taken
-// away, a preview says what they would select, and saving keeps the watch, which says why the
-// repository could not be read.  The repository is one added by hand over SSH at a host that
-// does not answer, so that nothing leaves the machine; the preview, which would read it, is
-// answered here.
+// The dialog that watches a repository's tags, opened from the dashboard's bar and from the
+// settings page: rules are added and removed, previewed, saved, and the watch is stopped.
+//
+// The tests have no git server.  The repository's address, git.example.org, leads to none, so
+// the server can never read its tags, and two things follow:
+// - saving a watch succeeds, but the dialog reports that the tags could not be read;
+// - a preview could only fail, so the tests answer that request themselves, with made-up tags.
 import {test, expect} from "@playwright/test";
 import {consoleErrors} from "./helpers.mjs";
 
