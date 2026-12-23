@@ -215,10 +215,14 @@ branches to its project: **watch tags** on the dashboard, where the repository i
 for an admin, **tags** beside a repository added by hand on the settings page.  The watch is the repository's: a tag names a
 commit, whatever branch it was made on.  Each tag the rules select is a branch, marked **tag** and listed under **tags**,
 beside the repository's own branches: checked on the default period, matched by every watch,
-notified like a branch.  The tags are read when the watch is saved and every quarter of an
-hour, with what the repository is cloned with: a tag released that the rules select becomes a
-branch, and one they no longer select goes with its history.  **Preview** says what the rules
-would select before anything is kept.
+notified like a branch.
+
+The tags are read when the watch is saved. Then, every 15 minutes, the server reads them again
+with the same credentials it clones the repository with: the GitHub token, or the login
+information given for a repository added by hand. A new tag that the rules select becomes a
+branch, and a tag they no longer select has its branch deleted, history included.
+
+**Preview** says what the rules would select before anything is kept.
 
 A rule takes the version out of a tag's name, then keeps some versions:
 
