@@ -468,6 +468,37 @@ func TestFetchRefTakesTheTagOverABranchOfItsName(t *testing.T) {
 	}
 }
 
+// A branch is fetched at its own tip where a tag carries the same name, and so it is when the
+// remote refuses the commit asked for and the branch is read instead.
+func TestFetchTakesTheBranchOverATagOfItsName(t *testing.T) {
+	src := origin(t)
+	for _, args := range [][]string{{"tag", "v1.0.0", "main"}, {"branch", "v1.0.0", "feature/x"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = src
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	root := t.TempDir()
+	want := head(t, src, "refs/heads/v1.0.0")
+	co, err := Fetch(context.Background(), root, "p", src, "v1.0.0", "", Auth{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if co.Commit != want {
+		t.Errorf("commit = %s, want the branch's %s", co.Commit, want)
+	}
+	if co.Dir != filepath.Join(root, "p", "v1.0.0") {
+		t.Errorf("dir = %s, want the checkout of the name", co.Dir)
+	}
+
+	absent := strings.Repeat("0", 40)
+	_, err = Fetch(context.Background(), root, "p", src, "v1.0.0", absent, Auth{})
+	if err == nil || !strings.Contains(err.Error(), "is at "+want) {
+		t.Errorf("error = %v, want it to say the branch is at %s", err, want)
+	}
+}
+
 // A name that is a full ref already is fetched as it is: the head of a pull request, which is
 // no branch of the repository, and HEAD, which a pipeline on a detached checkout sends.
 func TestFetchTakesAFullRefAsItIs(t *testing.T) {

@@ -36,7 +36,8 @@ back to what asked for it.  It has to be a page of the repository being checked.
 
 The repository has to be one the server holds; the branch does not, and is created on
 demand.  A pull request from a fork proposes a branch the repository does not
-carry, which GitHub publishes as `refs/pull/<n>/head` — name that as the branch.
+carry, which GitHub publishes as `refs/pull/<n>/head` — name that as the branch, in full: any
+name that does not start with `refs/`, `HEAD` aside, is a branch's, never a tag's.
 
 ## Checking on a push, by webhook
 

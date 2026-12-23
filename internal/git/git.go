@@ -39,12 +39,23 @@ type Checkout struct {
 //
 // auth is what the remote is read with: see Auth.
 func Fetch(ctx context.Context, root, repository, url, branch, commit string, auth Auth) (Checkout, error) {
-	return FetchRef(ctx, root, repository, url, branch, branch, commit, auth)
+	return FetchRef(ctx, root, repository, url, branch, branchRef(branch), commit, auth)
+}
+
+// branchRef is the ref a branch's name stands for.  git reads a bare name as a tag's before
+// a branch's, so the branch is asked for in full.  A name that is a full ref already, as
+// refs/pull/7/head or the HEAD a pipeline on a detached checkout sends, is kept as it is.
+func branchRef(name string) string {
+	if name == "HEAD" || strings.HasPrefix(name, "refs/") {
+		return name
+	}
+	return "refs/heads/" + name
 }
 
 // FetchRef is Fetch of the ref the remote names, as refs/tags/v1.2.0, into the checkout of
-// the branch of a name, so that a tag is never taken for a branch of the same name and its
-// checkout is found by the name as any other is.
+// the branch of a name, so that a tag is never taken for a branch of the same name, nor a
+// branch for a tag, and its checkout is found by the name as any other is.  The ref is given
+// in full: git would read a bare name as a tag's first.
 func FetchRef(ctx context.Context, root, repository, url, branch, ref, commit string, auth Auth) (_ Checkout, err error) {
 	dir := filepath.Join(root, repository, checkoutDir(branch))
 	if err := os.MkdirAll(dir, 0o755); err != nil {

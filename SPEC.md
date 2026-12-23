@@ -2888,7 +2888,9 @@ finding with its reason and date, and can hide them.
 
 To perform the check of a repository's branch, the server performs a shallow checkout
 of the branch (cloning the repository first if need be), then runs `osv-scanner` on
-that checkout.
+that checkout.  The branch is fetched by its ref, `refs/heads/<name>`, so that a tag of the
+same name on the remote is never checked in its place; a name that is a full ref already, as
+`refs/pull/<n>/head` or `HEAD`, is fetched as it is.
 
 It also names the tags the remote points at the scanned commit, reading them from the
 remote's refs rather than fetching them, which would pull the history they point into.
