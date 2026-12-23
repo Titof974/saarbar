@@ -822,6 +822,11 @@ form.new-project strong { margin-right: .5rem; }
 /* Its two buttons stand one over the other, as wide as each other, so that the row keeps to
    the page's width; on a phone they stand side by side. */
 .machines .row-actions { display: grid; gap: .35rem; }
+/* Its last check opens on its page, the bar of its findings over their counts, as a
+   repository's does. */
+.machines td.result a { display: flex; flex-direction: column; gap: .3rem; }
+.machines td.result .sevbar { width: 100%; max-width: 15rem; }
+.machines td.result a.failed { display: inline; color: var(--red-text); font-weight: 600; }
 .machine-command pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .machine-command p { font-size: var(--text-md); }
 @media (max-width: 700px) {

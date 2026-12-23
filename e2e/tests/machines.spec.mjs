@@ -38,3 +38,26 @@ for (const warning of ["These commands reach the server over http: the machine's
     expect(errors).toEqual([]);
   });
 }
+
+// A machine's findings open its check, as a branch's do on the repositories page.  The
+// machine is made and reports through the API, as the script would, with an Alpine system:
+// the stand-in scanner finds nothing there, and the check's counts are still shown.
+test("a machine's findings open its check", async ({page, request}, info) => {
+  const errors = consoleErrors(page);
+  const name = `vm-edge-${info.project.name}`;
+  const res = await request.post("/v1/machines", {data: {name, environment: "e2e", project: "shop"}});
+  expect(res.status()).toBe(201);
+  const {made} = await res.json();
+  const report = await request.post(made.script_url.replace(/\/script$/, "/report"), {
+    headers: {Authorization: `Bearer ${made.token}`, "Content-Type": "text/plain"},
+    data: "# saarbar machine report 1\nhostname: edge.example.org\n[os-release]\nID=alpine\n" +
+      "VERSION_ID=3.20.3\nPRETTY_NAME=\"Alpine Linux v3.20\"\n[apk]\nP:musl\nV:1.2.5-r0\nA:x86_64\no:musl\n\n",
+  });
+  expect(report.ok()).toBe(true);
+
+  await page.goto("/machines");
+  const row = page.locator(`tr[data-repository="${name}"]`);
+  await row.locator(".counts").click();
+  await expect(page).toHaveURL(new RegExp(`/dashboard/${name}/e2e#check=\\d+$`));
+  expect(errors).toEqual([]);
+});
