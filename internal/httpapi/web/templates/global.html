@@ -5,6 +5,7 @@
 <span class="bar-actions">
 {{if .Organization}}<button id="add" type="button" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>add branch</button>{{end}}
 {{if .WatchesImages}}<button id="image-open" type="button" class="btn" title="pull a container image from its registry and check its tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.7 1.7 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.7 1.7 0 0 0 1.8 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg>watch image</button>{{end}}
+{{if and .WatchesTags .TagRepositories}}<button id="tag-open" type="button" class="btn" title="follow a git repository's tags by version"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>watch tags</button>{{end}}
 <button id="sbom-open" type="button" class="btn" title="monitor what no repository holds: an image, a vendor's software"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>upload SBOM</button>
 </span>
 </div>
@@ -128,6 +129,7 @@
   </section>
 </dialog>
 {{end}}
+{{if .WatchesTags}}{{template "tagWatcher" .TagRepositories}}{{end}}
 <dialog id="notifier" class="modal wide">
   <h2 id="notifier-what"></h2>
   <div id="notifier-tabs" class="segmented" role="group" aria-label="the means of notification"></div>
@@ -214,7 +216,7 @@
 {{range .Rows}}
 {{$b := .Branch}}{{$c := .Latest}}
 <tr{{if .Pending}} data-pending{{end}}>
-  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}{{if fromImage $b}} <span class="tag" title="pulled from its registry, a tag of an image watched">image</span>{{end}}</td>
+  <td class="branch"><span class="dot{{if inprogress $c}} running{{end}}"></span>{{if not $.Grouped}}{{template "projectMark" .Mark}} {{end}}<a href="{{dashboardPath $b.Repository $b.Name}}"><span class="repository">{{$b.Repository}}</span> <span class="mono branch-name">/ {{$b.Name}}</span></a>{{if requested $b}} <span class="requested" title="requested: checked when asked for, not on a period">req</span>{{end}}{{if fromSBOM $b}} <span class="tag" title="checked from the SBOM last uploaded for it">SBOM</span>{{end}}{{if fromImage $b}} <span class="tag" title="pulled from its registry, a tag of an image watched">image</span>{{end}}{{if fromTag $b}} <span class="tag" title="a git tag the rules of the tag watch of its repository select">tag</span>{{end}}</td>
   <td class="checked">
     {{- if not $c}}<span class="muted">never</span>
     {{- else if inprogress $c}}<span class="progress">in progress</span>
@@ -287,5 +289,6 @@
 </div>{{else}}<p class="muted">Nothing to show.</p>{{end}}
 {{end}}
 </div></main>
+{{if .WatchesTags}}<script defer src="/static/tagwatch.js"></script>{{end}}
 <script defer src="/static/global.js"></script>
 {{template "foot"}}

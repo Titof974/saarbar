@@ -27,6 +27,7 @@ server makes, or with a token or a password.  Its branches are then checked as a
     {{range .HostKeys}}<div class="muted mono">host {{.}}</div>{{end}}</td>
   <td class="branches">{{$name := .Repository}}{{range .Branches}}<a href="{{dashboardPath $name .}}">{{.}}</a>{{else}}<span class="muted">none yet</span>{{end}}</td>
   <td class="action"><button type="button" class="watch-repository btn">branches</button>
+    {{if $.Repositories.WatchesTags}}<button type="button" class="tag-watch btn" title="follow its tags by version">tags</button>{{end}}
     <button type="button" class="change-repository btn">{{if eq .Method "ssh"}}key{{else}}credentials{{end}}</button>
     <button type="button" class="remove-repository btn destructive">remove</button></td>
 </tr>
@@ -443,7 +444,9 @@ another admin sees and revokes only theirs.</p>
     <button id="repository-next" type="button" class="btn quiet">Add</button>
   </div>
 </dialog>
+{{if .WatchesTags}}{{template "tagWatcher"}}{{end}}
 {{end}}
+{{if and .Repositories .Repositories.WatchesTags}}<script defer src="/static/tagwatch.js"></script>{{end}}
 <script defer src="/static/connect.js"></script>
 <script defer src="/static/settings.js"></script>
 {{template "foot"}}

@@ -21,6 +21,7 @@ import (
 	"github.com/canarytech-io/saarbar/internal/notify"
 	"github.com/canarytech-io/saarbar/internal/quality"
 	"github.com/canarytech-io/saarbar/internal/store"
+	"github.com/canarytech-io/saarbar/internal/tagwatch"
 	"github.com/canarytech-io/saarbar/internal/webhooks"
 )
 
@@ -129,6 +130,8 @@ type Server struct {
 	// logins registries are read with, which the settings page changes; nil keeps none.
 	Images *images.Watcher
 	Logins *images.Logins
+	// Tags reads the tags of the git repositories watched; nil watches none.
+	Tags *tagwatch.Watcher
 	// MCPTools are the tools `saarbar mcp` serves, which the API page lists; Skills holds the
 	// Claude Code skills it serves, a directory each.  Nil for none.
 	MCPTools []MCPTool
@@ -219,6 +222,11 @@ func (s *Server) routes() *router {
 	mux.HandleFunc("GET /v1/images/{name}", s.handleImageWatch)
 	mux.HandleFunc("PUT /v1/images/{name}", s.handlePutImageWatch)
 	mux.HandleFunc("DELETE /v1/images/{name}", s.handleDeleteImageWatch)
+	mux.HandleFunc("GET /v1/tag-watches", s.handleTagWatches)
+	mux.HandleFunc("GET /v1/tag-watches/{repository}", s.handleTagWatch)
+	mux.HandleFunc("PUT /v1/tag-watches/{repository}", s.handlePutTagWatch)
+	mux.HandleFunc("POST /v1/tag-watches/{repository}/preview", s.handlePreviewTagWatch)
+	mux.HandleFunc("DELETE /v1/tag-watches/{repository}", s.handleDeleteTagWatch)
 	mux.HandleFunc("GET /v1/inventory", s.handleInventory)
 	mux.HandleFunc("GET /v1/advisories", s.handleAdvisories)
 	mux.HandleFunc("GET /v1/articles", s.handleArticles)

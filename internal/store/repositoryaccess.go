@@ -175,6 +175,7 @@ func (s *Store) DeleteRepository(name string) error {
 	}
 	for _, statement := range []string{
 		`DELETE FROM repository_access WHERE repository_id = ?`,
+		`DELETE FROM tag_watch WHERE repository_id = ?`,
 		`DELETE FROM repository WHERE id = ?`,
 	} {
 		if _, err := tx.Exec(statement, id); err != nil {

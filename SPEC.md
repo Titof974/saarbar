@@ -33,7 +33,8 @@ The image is built for the architecture that runs it, x86_64 included.
 A check covers one branch of one repository.  Repositories are addressed by the name the
 organization gives them, or the one an admin gives a repository added by hand, unique among
 those stored; branches by their git name.  Every route, dashboard row and history
-entry names both.  A branch named by a caller, asking for a check or adding branches, must be
+entry names both.  A git tag the rules of a tag watch select is a branch too, under its name:
+see [Watched tags](#watched-tags).  A branch named by a caller, asking for a check or adding branches, must be
 a name `git check-ref-format --branch` takes, which never starts with a dash: anything else is
 refused with 400 before git is run.  git is also told where its options end, so a name is
 never read as one.
@@ -1535,6 +1536,10 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /v1/images[/<name>]`                           | The images watched, or one.  See [Watched images](#watched-images). |
 | `PUT /v1/images/<name>`                             | Watch an image, or change its watch.  201 when new. |
 | `DELETE /v1/images/<name>`                          | Stop watching it, its branches going with it.      |
+| `GET /v1/tag-watches[/<repository>]`                | The repositories whose tags are watched, or one.  See [Watched tags](#watched-tags). |
+| `PUT /v1/tag-watches/<repository>`                  | Watch a repository's tags by rules, or change its watch.  201 when new. |
+| `POST /v1/tag-watches/<repository>/preview`         | The tags rules would follow, keeping nothing.      |
+| `DELETE /v1/tag-watches/<repository>`               | Stop watching them, their branches going with them. |
 | `GET /v1/vulns/<repository>/<branch>/checks`        | History, most recent first.  Paged.                |
 | `GET /v1/vulns/<repository>/<branch>/checks/latest` | Result of the most recent check.                   |
 | `GET /v1/vulns/<repository>/<branch>/checks/<id>`   | Result of one check.                               |
@@ -1602,8 +1607,8 @@ are files, and the server's values reach them through data attributes or a JSON 
 | `GET /healthz`                                      | Liveness, and the version of the running build.    |
 | `GET /metrics`                                      | Prometheus metrics.  See [Metrics](#metrics).      |
 
-The listings take `source=dashboard`, `source=request`, `source=sbom` or `source=image` to show
-one kind of branch, `source=monitored` for every one but a request's, and all of them when it is absent.
+The listings take `source=dashboard`, `source=request`, `source=sbom`, `source=image` or
+`source=tag` to show one kind of branch, `source=monitored` for every one but a request's, and all of them when it is absent.
 
 `GET /v1/inventory` searches the inventory.  `package` is required; `contains=true` matches
 any name holding it; `ecosystem`, `introduced` and `fixed` narrow the answer as described
@@ -2338,6 +2343,79 @@ and a `PUT` takes them alike, 400 for a project the server does not hold, those 
 when it leaves them out.  Every change is in
 the audit log, kind `images` or `registries`, with who made it and never a secret.
 
+## Watched tags
+
+The tags of a git repository the server holds are followed by rules, for those holding
+`branches` on its project: **watch tags** on the dashboard, which offers the git repositories
+of the projects where the reader holds it; **tags** beside a repository added by hand on the
+settings page's **repositories** tab, an admin's; or `PUT /v1/tag-watches/<repository>`.  The
+watch is the repository's, and no branch's menu offers it: a tag names a commit, not a
+branch.  Each tag the rules select is a branch of source `tag`, beside
+the repository's own branches: checked on the default period, its packages matched by the
+advisory, article and exploitation watches, its threats triaged, its targets notified, as any
+branch is.  A tag's branch is fetched by its ref, `refs/tags/<name>`, so that a branch of the
+same name on the remote is never checked in its place; its revision is the commit the tag
+names.
+
+A watch has one rule or more, at most 20, and follows every tag one of them selects, the 50
+highest versions at most, saying how many it left out.  A rule has:
+
+- `pattern`, how the tags are named, which takes the version out of a tag's name.  A template
+  writes the version `$X`, `$X.$Y`, `$X.$Y.$Z` or `$X.$Y.$Z.$W`, the major, minor, patch and a
+  fourth number, which a pre-release after a dash may follow; `*` is any text, and the rest is
+  matched as it is written: `v$X.$Y.$Z` reads `v1.2.3`, `release-$X.$Y` `release-2.4`, and
+  `*/v$X.$Y.$Z` `api/v1.2.3`.  A pattern holding no `$X` is a regular expression in Go's syntax
+  that a tag's name has to match, the version being the group named `version`, as in
+  `^api/v(?P<version>.+)$`, else the first group, as in `^release-(.+)$`, else the whole
+  match.  Empty, it takes a version with or without a `v` before it,
+  `^[vV]?(\d+(?:\.\d+){0,3}(?:-[0-9A-Za-z.-]+)?)$`.
+- `range`, the versions kept, as npm writes a range: alternatives apart with `||`, comparisons
+  within one apart with spaces, each an operator, `=`, `!=`, `>`, `>=`, `<` or `<=`, and a
+  version, or a version alone, which is that one.  `1.2.x`, `1.2.*` and a short `1.2` are the
+  versions starting so; `~1.2.3` the versions of its minor line from it; `^1.2.3` those up to
+  the next change of its first number that is not 0, `^0.2.3` those of `0.2`.  Empty keeps
+  every version.
+- `latest`, how many of the highest versions are kept, from 1 to 50, or 0 for every one.
+- `per`, `major`, `minor` or `patch`, which counts the latest by line, the highest version of
+  each line standing for it: `latest` 3 `per` minor is the newest patch of each of the three
+  newest minor lines.  Empty counts each version.
+- `prereleases`, which keeps the versions marked as pre-releases, otherwise left out.
+
+A version is one to four numbers, `1`, `1.2`, `1.2.3` or `1.2.3.4`, a missing number counting
+as 0, then a pre-release after a dash, `1.2.3-rc.1`, or starting with a letter right after the
+numbers, `2.0b2`; what follows a `+` is ignored.  A release comes after its pre-releases, which
+are ordered as semantic versioning orders them, and `<1.4.0` is below the pre-releases of
+1.4.0 too.  A tag whose name carries no version the rule reads is not selected by it, and one
+whose name git takes for no branch is left out, which the watch says.
+
+The tags are read with `git ls-remote`, which fetches no history, with what the repository's
+checks are cloned with: the organization's token, or the key or credentials of a repository
+added by hand.  They are read when the watch is made or changed, the answer saying what they
+gave, then every 15 minutes, one repository giving up after a minute: a tag selected that has
+no branch is given one, with the addresses and Google Chat webhooks the watch names, and the
+branch of a tag no longer selected, gone from the repository or no longer kept by the rules,
+is deleted with everything recorded against it.  A tag of the name of a branch the repository
+has otherwise is left to that branch, and the watch says so.  A reading that fails changes no
+branch, and the watch says why; one made of a watch changed while it was under way is dropped,
+as an image's is.  A branch disabled stays disabled; one deleted comes back at the next reading
+while the rules select its tag.  A repository whose tags are watched outlives its last branch,
+and goes with the watch when nothing else holds it.  A tag's branches are listed under
+**tags** among the kinds of branch, each marked **tag**.
+
+`GET /v1/tag-watches` answers the watches in the projects the caller sees, each with
+`repository`, `address`, `project`, `rules`, `targets`, `branches`, and how the last reading
+went: `listed_at`, `list_error` and `list_note`; `GET /v1/tag-watches/<repository>` one of them.
+`PUT /v1/tag-watches/<repository>` takes `{"rules": [{"pattern", "range", "latest", "per",
+"prereleases"}], "notify", "google_chat"}` and answers the watch, 201 when it made it and 200
+when it changed it; 400 for a rule or a target refused, 404 for a repository the server does
+not hold or the caller does not see, 409 for an image watched or an SBOM subject.  The targets
+changed are given to the branches added from then on.  `POST
+/v1/tag-watches/<repository>/preview` takes the same and answers which tags the rules would
+follow, `{"followed", "note", "tags"}`, `tags` being how many the repository holds, keeping
+nothing; 502 when the repository could not be read.  `DELETE /v1/tag-watches/<repository>`
+stops the watch, its tags' branches and their checkouts going with it, the repository's own
+branches staying, answering 204.  Every change is in the audit log, kind `tags`.
+
 ## Checks
 
 The server performs a vulnerability check of each branch on the configured period, or on
@@ -2810,7 +2888,9 @@ finding with its reason and date, and can hide them.
 
 To perform the check of a repository's branch, the server performs a shallow checkout
 of the branch (cloning the repository first if need be), then runs `osv-scanner` on
-that checkout.
+that checkout.  The branch is fetched by its ref, `refs/heads/<name>`, so that a tag of the
+same name on the remote is never checked in its place; a name that is a full ref already, as
+`refs/pull/<n>/head` or `HEAD`, is fetched as it is.
 
 It also names the tags the remote points at the scanned commit, reading them from the
 remote's refs rather than fetching them, which would pull the history they point into.

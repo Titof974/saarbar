@@ -23,7 +23,7 @@
   <dl class="band-facts">
     <div><dt>last check</dt><dd>{{if $c}}<time datetime="{{$c.QueuedAt}}">{{$c.QueuedAt}}</time>{{else}}never{{end}}</dd></div>
     <div><dt>checked</dt><dd>{{if $b.Disabled}}disabled{{else if requested $b}}when asked{{else}}every {{period $b.PeriodS $.DefaultPeriod}}{{end}},
-      {{if fromSBOM $b}}from its SBOM{{else if requested $b}}requested by a pipeline{{else}}added from the dashboard{{end}}</dd></div>
+      {{if fromSBOM $b}}from its SBOM{{else if requested $b}}requested by a pipeline{{else if fromTag $b}}a tag its repository's tag watch selects{{else}}added from the dashboard{{end}}</dd></div>
     <div><dt>project</dt><dd><a href="/dashboard?project={{or .Project.Slug "unassigned"}}">{{or .Project.Name "Unassigned"}}</a></dd></div>
     {{if or (fromSBOM $b) (and $c (eq $c.Status "succeeded"))}}<div><dt>SBOM</dt><dd><a href="{{dashboardPath .Repository .Branch}}/sbom">what it holds</a></dd></div>{{end}}
     {{with .Kernel}}<div><dt>kernel</dt><dd class="mono">{{.Running}}</dd></div>{{end}}

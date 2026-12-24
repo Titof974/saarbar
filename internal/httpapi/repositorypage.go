@@ -13,6 +13,8 @@ type repositorySettingsView struct {
 	Rows       []repositoryRow
 	// Projects are those a repository may be added to.
 	Projects []store.Project
+	// WatchesTags offers each repository a watch of its tags, on a server that watches them.
+	WatchesTags bool
 }
 
 // repositoryRow is one repository added by hand, as its row shows it.
@@ -33,7 +35,7 @@ func (s *Server) repositorySettings() (*repositorySettingsView, error) {
 	if s.Repositories == nil {
 		return nil, nil
 	}
-	view := &repositorySettingsView{Encryption: s.Repositories.Sealer != nil}
+	view := &repositorySettingsView{Encryption: s.Repositories.Sealer != nil, WatchesTags: s.Tags != nil}
 	list, err := s.Store.ManualRepositories()
 	if err != nil {
 		return nil, err

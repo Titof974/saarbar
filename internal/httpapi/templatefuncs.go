@@ -53,6 +53,7 @@ var funcs = template.FuncMap{
 	"requested": func(b store.Branch) bool { return b.Source == store.SourceRequest },
 	"fromSBOM":  func(b store.Branch) bool { return b.Source == store.SourceSBOM },
 	"fromImage": func(b store.Branch) bool { return b.Source == store.SourceImage },
+	"fromTag":   func(b store.Branch) bool { return b.Source == store.SourceTag },
 	// inprogress says whether a branch's last check is queued or running.  A branch
 	// never checked has none.
 	"inprogress": func(c *store.Check) bool {

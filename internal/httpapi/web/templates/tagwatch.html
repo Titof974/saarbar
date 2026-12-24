@@ -1,0 +1,42 @@
+{{/* The dialog that makes, changes or stops the watch of a repository's tags, which the dashboard
+     opens from its bar and the settings page from a repository added by hand.  It is given the repositories to choose from when opened from the bar, none
+     elsewhere.  tagwatch.js runs it. */}}
+{{define "tagWatcher"}}
+<dialog id="tag-watcher" class="modal wide">
+  <h2 id="tag-title">Watch the tags</h2>
+  <section id="tag-form">
+  <p class="muted">Each tag the rules select is a branch, checked on every period and matched by every watch like one,
+  beside the repository's own branches.  The tags are read again every quarter of an hour: a tag selected is added, and
+  one no longer selected goes with its history.  A tag is selected when any rule selects it, the 50 highest versions at
+  most.</p>
+  <p class="muted">A rule's tag pattern says how the tags are named, the version written <code>$X.$Y.$Z</code>:
+  <code>$X</code> is the major number, <code>$Y</code> the minor, <code>$Z</code> the patch, and <code>$W</code> a
+  fourth where the tags have one; <code>*</code> is any text.  <code>v$X.$Y.$Z</code> reads <code>v1.2.3</code>,
+  <code>release-$X.$Y</code> reads <code>release-2.4</code>, and <code>*/v$X.$Y.$Z</code> reads
+  <code>api/v1.2.3</code>.  Left empty, a version with or without a <code>v</code>.  A regular expression works too,
+  its group named <code>version</code>, or its first, being the version.</p>
+  <p class="muted">Versions are kept as <code>&gt;=1.2.0 &lt;2.0.0 || 3.x</code>, <code>~1.4</code> or
+  <code>^2.1.0</code> say, then the latest of them, or of their lines.</p>
+  {{if .}}<label class="field" id="tag-repository-field" hidden>Repository
+    <select id="tag-repository">{{range .}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+  </label>{{end}}
+  <ol id="tag-rules" class="tag-rules"></ol>
+  <p><button id="tag-add-rule" type="button" class="btn quiet">add a rule</button></p>
+  <label class="field">Notify by e-mail
+    <textarea id="tag-notify" rows="2" placeholder="one address per line"></textarea>
+  </label>
+  <label class="field">Post to Google Chat (webhook URLs)
+    <textarea id="tag-chat" rows="2" placeholder="one URL per line"></textarea>
+  </label>
+  <p id="tag-read" class="muted" hidden></p>
+  <p id="tag-preview-what" role="status" hidden></p>
+  <p id="tag-error" class="failed" hidden></p>
+  <div class="actions">
+    <button id="tag-stop" type="button" class="btn quiet destructive" hidden>Stop watching</button>
+    <button id="tag-cancel" type="button" class="btn quiet">Cancel</button>
+    <button id="tag-preview" type="button" class="btn quiet">Preview</button>
+    <button id="tag-send" type="button" class="btn quiet">Watch</button>
+  </div>
+  </section>
+</dialog>
+{{end}}

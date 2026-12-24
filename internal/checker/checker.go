@@ -176,7 +176,15 @@ func (c *Checker) scan(ctx context.Context, b store.Branch, commit string) (stor
 			auth = own
 		}
 	}
-	checkout, err := git.Fetch(ctx, c.Workdir, b.Repository, b.RepoURL, b.Name, commit, auth)
+	// A tag's branch is fetched by the tag's ref and any other by the branch's, so that
+	// neither is checked in the place of the other where the remote has both of one name.
+	var checkout git.Checkout
+	var err error
+	if b.Source == store.SourceTag {
+		checkout, err = git.FetchRef(ctx, c.Workdir, b.Repository, b.RepoURL, b.Name, "refs/tags/"+b.Name, commit, auth)
+	} else {
+		checkout, err = git.Fetch(ctx, c.Workdir, b.Repository, b.RepoURL, b.Name, commit, auth)
+	}
 	if err != nil {
 		return store.Result{}, err
 	}

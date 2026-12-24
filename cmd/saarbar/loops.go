@@ -22,6 +22,7 @@ func (s *subsystems) loops() []func(context.Context) {
 		s.readKernels,
 		s.watchArticles,
 		s.watchImages,
+		s.watchTags,
 		s.reconcileArticles,
 		s.runResearch,
 		s.buildThreatGraph,
@@ -83,6 +84,11 @@ func (s *subsystems) readKernels(ctx context.Context) {
 func (s *subsystems) watchImages(ctx context.Context) {
 	s.log.Info("watching images", "period", s.images.Period)
 	s.images.Run(ctx)
+}
+
+func (s *subsystems) watchTags(ctx context.Context) {
+	s.log.Info("watching repositories' tags", "period", s.tags.Period)
+	s.tags.Run(ctx)
 }
 
 func (s *subsystems) watchArticles(ctx context.Context) {

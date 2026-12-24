@@ -605,6 +605,7 @@
     field("add-repository")?.addEventListener("click", () => open("add", null));
     for (const row of document.querySelectorAll("tr.manual-repository")) {
       row.querySelector(".watch-repository").addEventListener("click", () => open("watch", row));
+      row.querySelector(".tag-watch")?.addEventListener("click", () => tagWatch?.edit(row.dataset.name));
       row.querySelector(".change-repository").addEventListener("click", () => open("change", row));
       const remove = row.querySelector(".remove-repository");
       remove.addEventListener("click", async () => {

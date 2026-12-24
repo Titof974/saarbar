@@ -11,12 +11,14 @@ import (
 // for it, on a period as well: it stands for what the server cannot clone, an image or a
 // vendor's software.  An image's branch is a tag, or a digest, an image watch follows: it is
 // pulled from its registry and scanned on a period, and added or deleted as the registry's
-// tags change.
+// tags change.  A tag's branch is a git tag a tag watch's rules select: checked on a period
+// as a dashboard's branch is, and added or deleted as the repository's tags change.
 const (
 	SourceDashboard = "dashboard"
 	SourceRequest   = "request"
 	SourceSBOM      = "sbom"
 	SourceImage     = "image"
+	SourceTag       = "tag"
 	// Monitored is no source but a filter of them: the branches the server watches on
 	// its own, every one but a request's.
 	Monitored = "monitored"

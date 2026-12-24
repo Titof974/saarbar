@@ -426,7 +426,7 @@ The horizontal gutter of the page is `--gutter`, `1.25rem`.  It is set by `heade
 |---|---|
 | `--badge-radius`, `4px` | `.sev` and every badge but the pills, `.picker` items, `kbd`, `.cite` |
 | `--pill-radius`, `999px` | the marks that are pills: `.kev`, `.status`, `.kind`, `.tool-kind`, `.member`, `.feed-chip`, `.pill-n`; `#reload-notice` |
-| `var(--field-radius)` | every field, `.picker`, `.icon-btn`, the items of `.segmented`, which itself adds `3px`; `.warning.inline` |
+| `var(--field-radius)` | every field, `.picker`, `.icon-btn`, the items of `.segmented`, which itself adds `3px`; `.warning.inline`; a tag watch's `.tag-rule` |
 | `var(--box-radius)` | the boxes (`.wrap`), `.modal` dialogs, `.menu-items`, `.account-menu`, `.ask-card` |
 | `var(--radius-float)` | `#finder` |
 | `var(--button-radius)` | every `.btn`, the filters' `.pill`s, the chips of `.chip-nav`: `999px`, pills, but `6px` in `light-skill` and `8px` in `light-slate` and `dark-slate`, where a control is a rounded square |
@@ -662,6 +662,7 @@ Every dialog is a `<dialog class="modal">` opened with `showModal()`, and is sty
 | `#notifier` | who a branch notifies: a switch per medium, each with its targets, a test and a way to add one | `.modal.wide`: `min(40rem, 92vw)` |
 | `#sbom-uploader` | uploading an SBOM: its project, subject, version and file | `.modal` |
 | `#image-watcher` | watching a container image: its project, image, name, the tags followed, platform, e-mail and Google Chat fields; opened from a branch's menu, its watch, to change or to stop | `.modal` |
+| `#tag-watcher` | watching a repository's tags: its rules, a `.tag-rule` box each, e-mail and Google Chat fields, a preview; opened from the dashboard's bar, with the repositories to choose from, or from a repository added by hand in the settings, to make, change or stop the watch | `.modal.wide` |
 | `#icon-setter` | a project's icon: a file or a Gravatar | `.modal` |
 | `#provider-setter` | a model provider: its preset, name, kind, address and key | `.modal` |
 | `#repository-setter` | adding a repository by hand, one step at a time: how it is reached, its public key, its branches | `.modal.wide` |

@@ -31,7 +31,8 @@ evidence can be relied on, lets people triage it per project, and tells them wha
 
 ## What it does
 
-- **Checks** branches, the tags of container images, uploaded SBOMs and the packages a
+- **Checks** branches, the tags a repository releases, chosen by version, the tags of
+  container images, uploaded SBOMs and the packages a
   virtual machine or a server reports with one command, keeps the history of every check,
   and says what changed since the last one.
 - **Watches** OSV advisories, CISA's known exploited vulnerabilities, EPSS, and security

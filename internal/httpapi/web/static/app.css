@@ -1300,6 +1300,17 @@ td.threat .summary { margin-top: .2rem; }
 .modal .field > .segmented { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: .25rem 0 .65rem; }
 .modal .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
 .modal form[method="dialog"] { display: flex; justify-content: flex-end; }
+/* A tag watch's rules: a box each, its fields side by side where there is room for them and
+   under one another on a phone. */
+.tag-rules { margin: 0 0 .25rem; padding: 0; list-style: none; }
+.tag-rule {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); column-gap: .75rem; align-items: end;
+  margin: 0 0 .75rem; padding: .75rem .75rem 0; border: 1px solid var(--line); border-radius: var(--field-radius);
+}
+.tag-rule .rule-check {
+  display: flex; align-items: center; gap: .4rem; margin-bottom: .65rem; color: var(--muted); font-size: var(--text-sm);
+}
+.tag-rule > .btn { justify-self: end; margin-bottom: .65rem; }
 /* A field whose list is being read shows a spinner at the right end of its input. */
 .field.loading::after {
   content: ""; position: absolute; right: .6rem; bottom: 1.15rem; width: .75rem; height: .75rem;
